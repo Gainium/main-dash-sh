@@ -1,5 +1,5 @@
  
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import { ethers, BrowserProvider } from 'ethers';
 
 // Wallet provider types
@@ -38,6 +38,19 @@ export const ARBITRUM_MAINNET_PARAMS: ArbitrumChainParams = {
   rpcUrls: ['https://arb1.arbitrum.io/rpc'],
   blockExplorerUrls: ['https://arbiscan.io'],
 };
+
+// A wallet that never answers (locked, popup lost, extension asleep) would
+// otherwise leave connectWallet pending forever. Past this bound the attempt
+// fails with a message and the caller can retry.
+export const WALLET_CONNECT_TIMEOUT_MS = 60_000;
+export const WALLET_NO_RESPONSE_ERROR =
+  'No response from your wallet. Open the extension and retry';
+// EIP-1193 / MetaMask: a previous eth_requestAccounts is still waiting.
+const REQUEST_ALREADY_PENDING = -32002;
+export const WALLET_REQUEST_PENDING_ERROR =
+  'A connection request is already waiting in your wallet. Open the extension to approve or reject it.';
+
+const TIMED_OUT = Symbol('walletConnectTimedOut');
 
 export interface WalletState {
   account: string | null;
@@ -153,6 +166,9 @@ export const useWeb3Wallet = (): UseWeb3WalletReturn => {
   });
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  // Identifies the latest connectWallet call, so an attempt that timed out
+  // cannot clear the loading state of a retry.
+  const connectAttempt = useRef(0);
 
   const checkIfWalletIsConnected = useCallback(async () => {
     try {
@@ -311,19 +327,35 @@ export const useWeb3Wallet = (): UseWeb3WalletReturn => {
         return null;
       }
 
+      const attempt = ++connectAttempt.current;
       setIsLoading(true);
       setError(null);
 
+      let timer: ReturnType<typeof setTimeout> | undefined;
       try {
-        // Request account access
-        await targetProvider.request({
-          method: 'eth_requestAccounts',
-        });
+        const connect = async () => {
+          // Request account access
+          await targetProvider.request({
+            method: 'eth_requestAccounts',
+          });
 
-        const provider = new BrowserProvider(targetProvider);
-        const signer = await provider.getSigner();
-        const network = await provider.getNetwork();
-        const account = await signer.getAddress();
+          const provider = new BrowserProvider(targetProvider);
+          const signer = await provider.getSigner();
+          const network = await provider.getNetwork();
+          const account = await signer.getAddress();
+          return { provider, signer, network, account };
+        };
+        const timeout = new Promise<typeof TIMED_OUT>((resolve) => {
+          timer = setTimeout(() => resolve(TIMED_OUT), WALLET_CONNECT_TIMEOUT_MS);
+        });
+        // A late answer from an attempt that already timed out is dropped:
+        // the race has settled, so nothing below runs for it.
+        const connected = await Promise.race([connect(), timeout]);
+        if (connected === TIMED_OUT) {
+          setError(WALLET_NO_RESPONSE_ERROR);
+          return null;
+        }
+        const { provider, signer, network, account } = connected;
         const chainId = Number(network.chainId);
 
         const isArbitrum = chainId === ARBITRUM_MAINNET_CHAIN_ID_DECIMAL;
@@ -341,12 +373,19 @@ export const useWeb3Wallet = (): UseWeb3WalletReturn => {
 
         return ws;
       } catch (err: unknown) {
+        if (
+          (err as { code?: unknown } | null)?.code === REQUEST_ALREADY_PENDING
+        ) {
+          setError(WALLET_REQUEST_PENDING_ERROR);
+          return null;
+        }
         const errorMessage =
           err instanceof Error ? err.message : 'Unknown error';
         setError(`Failed to connect wallet: ${errorMessage}`);
         return null;
       } finally {
-        setIsLoading(false);
+        clearTimeout(timer);
+        if (attempt === connectAttempt.current) setIsLoading(false);
       }
     },
     []

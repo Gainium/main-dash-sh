@@ -256,7 +256,11 @@ export const HyperliquidRenewDialog: React.FC = () => {
           </dl>
 
           {error && (stage === 'error' || stage === 'partial') && (
-            <InlineError message={error} />
+            // The hook's own reason (no response, request already pending)
+            // beats the generic "Could not connect" when the connect failed.
+            <InlineError
+              message={(stage === 'error' && web3Wallet.error) || error}
+            />
           )}
 
           <DialogFooter>
