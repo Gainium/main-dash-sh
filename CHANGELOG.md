@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.140.9] - 2026-11-29
+
+### Fixed
+
+- Move SL trigger is now checked against the highest take-profit target when multiple targets are on, instead of the hidden single-target value
+
 ## [2.140.8] - 2026-11-29
 
 ### Changed
