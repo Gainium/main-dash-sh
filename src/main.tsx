@@ -1,3 +1,5 @@
+// Must stay first: installs the React commit probe before react-dom loads.
+import './lib/commitLoopProbe';
 import ReactQueryProvider from '@/lib/reactQuery';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';

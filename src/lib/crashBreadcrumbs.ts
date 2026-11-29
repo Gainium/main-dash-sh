@@ -17,6 +17,8 @@
  *   under Vite HMR.
  */
 
+import { getCommitLoopReport } from './commitLoopProbe';
+
 export type CrashBreadcrumbType = 'route' | 'click' | 'resize' | 'socket';
 
 export interface CrashBreadcrumb {
@@ -312,6 +314,13 @@ export function buildCrashMeta(
   try {
     const state = collectCrashState();
     if (state) meta['state'] = state;
+  } catch {
+    /* noop */
+  }
+  try {
+    // Which components re-rendered in a runaway synchronous commit run (the
+    // driver of a React #185 loop), plus whether the probe was wired at all.
+    meta['commitLoop'] = getCommitLoopReport();
   } catch {
     /* noop */
   }
