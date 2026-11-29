@@ -49,6 +49,21 @@ export const agentRenewal = (
 };
 
 /**
+ * True when a live Hyperliquid connection's API wallet has expired, so its
+ * stored connection `status` (probed with a read that never uses the agent
+ * key) must not be shown as healthy.
+ */
+export const hyperliquidAgentExpired = (
+  connection:
+    | { provider?: string | null; hlAgent?: HyperliquidAgentInfo | null }
+    | null
+    | undefined,
+  now: number
+): boolean =>
+  isLiveHyperliquid(connection?.provider) &&
+  agentRenewal(connection?.hlAgent, now).status === 'expired';
+
+/**
  * Every Gainium approval uses the same agent name, and Hyperliquid keeps one
  * agent per name — so approving a new agent for a wallet deregisters the one
  * that wallet's OTHER connections hold (the two legs of a "Spot & Futures"

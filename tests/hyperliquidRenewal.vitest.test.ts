@@ -3,6 +3,7 @@ import {
   agentRenewal,
   findRenewTarget,
   hyperliquidSiblings,
+  hyperliquidAgentExpired,
   isHyperliquidAgentRejection,
 } from '@/utils/hyperliquidRenewal';
 import { botUrlFor } from '@/components/notifications/botUrl';
@@ -144,5 +145,62 @@ describe('notifications lead to the renewal', () => {
       isHyperliquidAgentRejection('User or API Wallet 0xab does not exist')
     ).toBe(true);
     expect(isHyperliquidAgentRejection('Insufficient margin')).toBe(false);
+  });
+});
+
+// spec 171 §1: the card's connection status must not read "OK" for a
+// connection whose API wallet Hyperliquid no longer accepts.
+describe('hyperliquidAgentExpired', () => {
+  const H = ExchangeEnum.hyperliquidLinear;
+  test('expired agent on a live connection → expired', () => {
+    expect(
+      hyperliquidAgentExpired(
+        conn('a', H, W, { state: 'expired', expiresAt: NOW - DAY }),
+        NOW
+      )
+    ).toBe(true);
+    // the stored reading may predate the expiry; the clock decides
+    expect(
+      hyperliquidAgentExpired(
+        conn('a', H, W, { state: 'active', expiresAt: NOW - 1 }),
+        NOW
+      )
+    ).toBe(true);
+  });
+  test('expiring, active, unknown or no reading → not expired', () => {
+    expect(
+      hyperliquidAgentExpired(
+        conn('a', H, W, { state: 'active', expiresAt: NOW + 3 * DAY }),
+        NOW
+      )
+    ).toBe(false);
+    expect(
+      hyperliquidAgentExpired(
+        conn('a', H, W, { state: 'missing', expiresAt: null }),
+        NOW
+      )
+    ).toBe(false);
+    expect(hyperliquidAgentExpired(conn('a', H, W), NOW)).toBe(false);
+    expect(hyperliquidAgentExpired(undefined, NOW)).toBe(false);
+  });
+  test('paper and other exchanges are never expired', () => {
+    expect(
+      hyperliquidAgentExpired(
+        conn('p', ExchangeEnum.paperHyperliquid, W, {
+          state: 'expired',
+          expiresAt: NOW - DAY,
+        }),
+        NOW
+      )
+    ).toBe(false);
+    expect(
+      hyperliquidAgentExpired(
+        conn('b', ExchangeEnum.binance, 'k', {
+          state: 'expired',
+          expiresAt: NOW - DAY,
+        }),
+        NOW
+      )
+    ).toBe(false);
   });
 });

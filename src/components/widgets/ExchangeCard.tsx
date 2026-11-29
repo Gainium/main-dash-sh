@@ -7,6 +7,7 @@ import { ExchangeEnum, type ExchangeInUser } from '@/types/exchange.types';
 import { StatusChip } from '@/components/ui/chip/StatusChip';
 import { RotationChip } from '@/components/ui/chip/RotationChip';
 import { HyperliquidAgentChip } from '@/components/ui/chip/HyperliquidAgentChip';
+import { hyperliquidAgentExpired } from '@/utils/hyperliquidRenewal';
 import {
   formatExchangeProvider,
   getProviderIcon,
@@ -283,6 +284,11 @@ export const ExchangeCard: React.FC<ExchangeCardProps> = ({
     exchange && exchange.id !== 'ALL' ? s.getExchange(exchange.id) : undefined
   );
 
+  // The stored status comes from a read that never uses a Hyperliquid API
+  // wallet, so it stays "OK" after the wallet expires; the expiry reading
+  // decides instead.
+  const agentExpired = hyperliquidAgentExpired(fullExchange, Date.now());
+
   const statusKey = useMemo(() => {
     if (!exchange || exchange.id === 'ALL') return null;
     if (
@@ -291,8 +297,9 @@ export const ExchangeCard: React.FC<ExchangeCardProps> = ({
     ) {
       return 'disabled';
     }
+    if (agentExpired) return 'error';
     return exchange.status ? 'ok' : 'error';
-  }, [exchange, fullExchange]);
+  }, [exchange, fullExchange, agentExpired]);
 
   const statusTooltip = fullExchange?.lastUpdated
     ? `Last status update: ${new Date(fullExchange.lastUpdated).toLocaleString()}`
@@ -369,6 +376,11 @@ export const ExchangeCard: React.FC<ExchangeCardProps> = ({
                           status={statusKey}
                           size="xs"
                           chipStyle="soft"
+                          {...(agentExpired && {
+                            label: 'Expired',
+                            tooltip:
+                              "This connection's Hyperliquid API wallet has expired, so Hyperliquid refuses its bots' orders. Renew it with Renew wallet.",
+                          })}
                         />
                       </span>
                     )}
