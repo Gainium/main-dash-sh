@@ -82,6 +82,7 @@ import {
 import {
   formatMinMoveSlTrigger,
   resolveMinMoveSlTrigger,
+  resolveMoveSlTpCap,
   resolveMoveSlTriggerMax,
   resolveMoveSlValueMax,
   validateMoveSlConfiguration,
@@ -1544,8 +1545,14 @@ const MoveSlRow: React.FC<{
   const moveSL = useBotFormSelector('moveSL');
   const moveSLTrigger = useBotFormSelector('moveSLTrigger');
   const moveSLValue = useBotFormSelector('moveSLValue');
-  const tpPerc = useBotFormSelector('tpPerc');
+  const singleTpPerc = useBotFormSelector('tpPerc');
+  const useMultiTp = useBotFormSelector('useMultiTp');
+  const multiTp = useBotFormSelector('multiTp');
   const dealCloseCondition = useBotFormSelector('dealCloseCondition');
+  const tpPerc = useMemo(
+    () => resolveMoveSlTpCap(singleTpPerc, useMultiTp, multiTp),
+    [singleTpPerc, useMultiTp, multiTp]
+  );
 
   const moveSlTriggerMax = useMemo(
     () =>

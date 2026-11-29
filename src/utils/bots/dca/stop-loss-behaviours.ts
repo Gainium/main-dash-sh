@@ -2,6 +2,27 @@ import { CloseConditionEnum } from '@/types';
 
 const EPSILON = 1e-6;
 
+/**
+ * The take-profit % that caps the Move SL trigger. With multiple targets the
+ * single `tpPerc` field is hidden (and may hold a stale value), and the deal
+ * stays open until its last target fills, so the cap is the highest target.
+ * Returns null when no target % is known (e.g. price-only targets): no cap.
+ */
+export const resolveMoveSlTpCap = (
+  tpPerc: string | number | null | undefined,
+  useMultiTp?: boolean | null,
+  multiTp?: ReadonlyArray<{ target?: string | number | null }> | null
+): number | null => {
+  if (useMultiTp) {
+    const targets = (multiTp ?? [])
+      .map((t) => Number(t?.target))
+      .filter((n) => Number.isFinite(n) && n > 0);
+    return targets.length ? Math.max(...targets) : null;
+  }
+  const numeric = Number(tpPerc);
+  return Number.isFinite(numeric) && numeric > 0 ? numeric : null;
+};
+
 export const resolveMoveSlTriggerMax = (
   takeProfitPercentage: string | number | null | undefined,
   dealCloseCondition?: CloseConditionEnum | null,
