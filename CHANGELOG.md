@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.140.7] - 2026-11-29
+
+### Fixed
+
+- Exchange card: a Hyperliquid connection whose API wallet has expired now shows "Expired" instead of "OK"
+
 ## [2.140.6] - 2026-11-29
 
 ### Fixed
