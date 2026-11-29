@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.140.6] - 2026-11-29
+
+### Fixed
+
+- Hyperliquid wallet connect and renewal no longer spin forever when the wallet never answers: after 60 seconds they stop, say the wallet did not respond, and can be retried. A request already waiting in the wallet is now named as such.
+
 ## [2.140.5] - 2026-11-28
 
 ### Fixed
