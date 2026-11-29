@@ -27,6 +27,7 @@ import {
   type PeriodValue,
 } from '@/components/ui/PeriodDatePicker'
 import { ProgressBar } from '@/components/ui/ProgressBar'
+import { OpposingSpotBotNotice } from './OpposingSpotBotNotice'
 import type { BacktestConfig } from './BacktestSettingsDialog'
 import { useBotFormPreloadStore } from '@/stores/botFormPreloadStore'
 import { botStartBacktestPeriod } from '../botStartBacktestPeriod'
@@ -955,6 +956,21 @@ export const BotFormFooter: React.FC<BotFormFooterProps> = React.memo(
       }
     }, [botType, formData, dcaTradingContext, dealCapital])
     const { preview: fundingPreview } = useFundingPreview(fundingInput)
+    // Opposite-direction spot bot on the same pair + account: a save-time
+    // notice only; never gates Save.
+    const opposingSlice =
+      botType === BotTypesEnum.combo
+        ? formData.combo
+        : botType === BotTypesEnum.dca
+          ? formData.dca
+          : null
+    const opposingActive =
+      !!opposingSlice && !opposingSlice.futures && !formData.terminal
+    const opposingStrategy = opposingSlice?.strategy
+    const opposingPairs = useMemo(
+      () => [formData.pair ?? []].flat().filter(Boolean),
+      [formData.pair],
+    )
     const computedFundsInfo = useMemo<FundsInfo | null>(() => {
       const quote = dcaTradingContext.quoteAsset
 
@@ -2025,6 +2041,13 @@ export const BotFormFooter: React.FC<BotFormFooterProps> = React.memo(
           ) : null
         }
       >
+        <OpposingSpotBotNotice
+          botId={bot?._id ?? null}
+          exchangeUUID={formData.exchangeUUID ?? null}
+          pairs={opposingPairs}
+          strategy={opposingStrategy ?? null}
+          active={opposingActive}
+        />
         <ResponsiveButtonRow
           buttons={buttonConfigs}
           gap={8}
