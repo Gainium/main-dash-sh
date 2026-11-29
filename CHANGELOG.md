@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.140.10] - 2026-11-29
+
+### Added
+
+- Bot form: saving a spot DCA or combo bot now shows a non-blocking notice when another of your bots on the same exchange account trades the same pair in the opposite direction
+
 ## [2.140.9] - 2026-11-29
 
 ### Fixed
