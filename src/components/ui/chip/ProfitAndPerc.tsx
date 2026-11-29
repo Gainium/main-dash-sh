@@ -38,6 +38,11 @@ export interface ProfitAndPercProps {
    */
   quoteAsset?: string | undefined;
   quoteValue?: number | undefined;
+  /**
+   * Short label naming what the percentage divides by, shown after the chip
+   * (e.g. "on margin, 25x"). Explanations belong in the column tooltip.
+   */
+  percLabel?: string | undefined;
 }
 
 /**
@@ -74,6 +79,7 @@ export const ProfitAndPerc: React.FC<ProfitAndPercProps> = ({
   pending = false,
   quoteAsset,
   quoteValue,
+  percLabel,
 }) => {
   const { holding, toReporting, format } = useReportingCurrency();
   const inReporting = (usd: number) =>
@@ -162,6 +168,11 @@ export const ProfitAndPerc: React.FC<ProfitAndPercProps> = ({
             showPercent={true}
             className={chipClassName}
           />
+        )}
+        {!hidePercentage && percLabel && (
+          <span className="text-xs leading-none text-muted-foreground whitespace-nowrap">
+            {percLabel}
+          </span>
         )}
       </div>
     </PendingLiveValue>

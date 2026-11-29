@@ -198,6 +198,14 @@ const statsMap: Map<string, Bot['stats']> = new Map();
  * position, `position.price` otherwise. Mirrors main-app's
  * `gridPositionEntry`.
  */
+/**
+ * Chip label naming the basis of a futures grid's percentages, e.g.
+ * "on margin, 25x". Undefined when the % already divides by the initial
+ * value (spot, or 1x).
+ */
+export const gridPnlBasisLabel = (pnlLeverage?: number): string | undefined =>
+  pnlLeverage && pnlLeverage > 1 ? `on margin, ${pnlLeverage}x` : undefined;
+
 export const gridPositionEntry = (
   position: { side: string; qty: number; price: number },
   closeEntry?: Bot['closeEntry']
@@ -333,6 +341,14 @@ export function transformGridBotToBot(
       ? (res.settings.leverage ?? 1)
       : 1;
   let usdRateBudget = 1;
+  // What every percentage of the row divides by. Net PnL % of a futures grid
+  // has always been measured on the margin the bot put up (initial value ÷
+  // leverage); Realized, Unrealized, free-profit and avg-daily % divided by
+  // the full initial value instead, so on a 25x bot the Net chip read 25
+  // times larger than the Realized chip beside it. Spot grids keep the
+  // initial value.
+  const pnlLeverage = res.settings.futures && leverage > 0 ? leverage : 1;
+  const pnlBasis = initialBalance / pnlLeverage;
 
   const findPrice = latestPrices.find(
     (p) => p.symbol === res.settings.pair && p.exchange === res.exchange
@@ -504,7 +520,7 @@ export function transformGridBotToBot(
     res.settings.profitCurrency === 'base' || res.settings.coinm
       ? basePrecision
       : quotePrecision;
-  let avgDailyPerc = avgDaily / initialBalance;
+  let avgDailyPerc = avgDaily / pnlBasis;
   let annualizedReturn = 0;
   if (!isNaN(avgDailyPerc) && isFinite(avgDailyPerc) && avgDailyPerc) {
     annualizedReturn = avgDailyPerc * 365 * 100;
@@ -515,6 +531,20 @@ export function transformGridBotToBot(
     }
   }
   avgDailyPerc = math.round(avgDailyPerc * 100, 2);
+  // Net minus realized. A grid books profit per completed pair and holds
+  // inventory between levels; what the inventory is worth beyond what it
+  // cost is the only part of `valueChange` that is not already booked.
+  //
+  // When the bot's pair has no price in the feed, `valueChangeUsd` above
+  // degrades to a fabricated 0 rather than a real net. Subtracting realized
+  // from that zero would report the bot's booked profit back as an open
+  // LOSS of the same size — seen live as "Net PnL $0.00 / Unrealized
+  // −$3.82" on a bot whose only movement was +$3.82 booked. Degrade to 0
+  // the same way Net PnL does instead of inventing a number.
+  const unrealizedPnlUsd =
+    !useLiveStats && notUseValueChange
+      ? 0
+      : math.round(valueChangeUsd - (res.profit?.totalUsd || 0), 2);
   res = {
     ...res,
     id: res._id,
@@ -554,20 +584,10 @@ export function transformGridBotToBot(
     valueChangeUsd: math.friendly(valueChangeUsd),
     valueChangeUsdNumber: math.round(valueChangeUsd, 2),
     initialBalanceUsd: math.round(initialBalance, 2),
-    // Net minus realized. A grid books profit per completed pair and holds
-    // inventory between levels; what the inventory is worth beyond what it
-    // cost is the only part of `valueChange` that is not already booked.
-    //
-    // When the bot's pair has no price in the feed, `valueChangeUsd` above
-    // degrades to a fabricated 0 rather than a real net. Subtracting realized
-    // from that zero would report the bot's booked profit back as an open
-    // LOSS of the same size — seen live as "Net PnL $0.00 / Unrealized
-    // −$3.82" on a bot whose only movement was +$3.82 booked. Degrade to 0
-    // the same way Net PnL does instead of inventing a number.
-    unrealizedPnlUsd:
-      !useLiveStats && notUseValueChange
-        ? 0
-        : math.round(valueChangeUsd - (res.profit?.totalUsd || 0), 2),
+    unrealizedPnlUsd,
+    unrealizedPnlPerc:
+      pnlBasis > 0 ? math.round((unrealizedPnlUsd / pnlBasis) * 100, 2) : 0,
+    pnlLeverage: pnlLeverage > 1 ? pnlLeverage : undefined,
     symbolProfit,
     profitTodayPerc: showToday
       ? `${math.round(
@@ -604,8 +624,8 @@ export function transformGridBotToBot(
             math.round(Math.abs(res.profit.total || -0))
           )} ${profitAsset}`
         : `${math.friendly(math.round(res.profit.total || 0))} ${profitAsset}`,
-    profitPerc: math.round((freeProfit / initialBalance) * 100, 2),
-    fullProfitPerc: math.round((res.profit.totalUsd / initialBalance) * 100, 2),
+    profitPerc: math.round((freeProfit / pnlBasis) * 100, 2),
+    fullProfitPerc: math.round((res.profit.totalUsd / pnlBasis) * 100, 2),
     avgDaily,
     avgDailyPerc,
     annualizedReturn,

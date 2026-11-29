@@ -1,5 +1,5 @@
 import type { DrawerBot } from '@/types/bots/drawer';
-import type { GridBot } from '@/types/gridBot';
+import { gridPnlBasisLabel, type GridBot } from '@/types/gridBot';
 import { BarChart2, DollarSign } from 'lucide-react';
 import React, { useMemo } from 'react';
 import { useParams } from 'react-router-dom';
@@ -756,6 +756,10 @@ const DrawerProfitTabs: React.FC<DrawerProfitTabsProps> = ({
   const overviewRealizedUsd = realizedUsd + openDealsRealizedUsd;
   const overviewUnrealizedUsd =
     valueMetrics.currentValue - openDealsRealizedUsd;
+  // Futures grids measure every % on margin; name it on the chip.
+  const basisLabel = isGrid
+    ? gridPnlBasisLabel(transformedBot?.pnlLeverage)
+    : undefined;
   const profitOverviewCards: MetricCardProps[] = [
     // Realized / Unrealized / Net, in that order, on every bot type — the
     // same three the bot lists show, from the same fields. Grid derives its
@@ -777,6 +781,7 @@ const DrawerProfitTabs: React.FC<DrawerProfitTabsProps> = ({
                 privacyMode={privacyMode}
                 chipPosition="right"
                 size="sm"
+                percLabel={basisLabel}
               />
             ),
             tooltip: BOT_METRIC_DESCRIPTIONS.grid.realizedPnl,
@@ -787,16 +792,11 @@ const DrawerProfitTabs: React.FC<DrawerProfitTabsProps> = ({
             value: (
               <ProfitAndPerc
                 value={transformedBot?.unrealizedPnlUsd || 0}
-                percentage={
-                  (transformedBot?.initialBalanceUsd || 0) > 0
-                    ? ((transformedBot?.unrealizedPnlUsd || 0) /
-                        (transformedBot?.initialBalanceUsd || 1)) *
-                      100
-                    : 0
-                }
+                percentage={transformedBot?.unrealizedPnlPerc || 0}
                 privacyMode={privacyMode}
                 chipPosition="right"
                 size="sm"
+                percLabel={basisLabel}
                 pending={transformedBot?.unPnlPending}
               />
             ),
@@ -812,6 +812,7 @@ const DrawerProfitTabs: React.FC<DrawerProfitTabsProps> = ({
                 privacyMode={privacyMode}
                 chipPosition="right"
                 size="sm"
+                percLabel={basisLabel}
                 pending={transformedBot?.unPnlPending}
               />
             ),
@@ -833,10 +834,11 @@ const DrawerProfitTabs: React.FC<DrawerProfitTabsProps> = ({
                 privacyMode={privacyMode}
                 chipPosition="right"
                 size="sm"
+                percLabel={basisLabel}
               />
             ),
             tooltip:
-              'The part of the realized profit the bot has released for withdrawal. A running bot keeps the rest working in the grid, so this is at or below Realized PnL.',
+              'The part of the realized profit the bot has released for withdrawal. A running bot keeps the rest working in the grid, so this is at or below Realized PnL. The percentage divides by the initial balance; on futures bots by the margin (initial balance ÷ leverage).',
             valueClassName: 'text-sm font-semibold',
           },
         ] as MetricCardProps[])
@@ -944,6 +946,7 @@ const DrawerProfitTabs: React.FC<DrawerProfitTabsProps> = ({
                 privacyMode={privacyMode}
                 chipPosition="right"
                 size="sm"
+                percLabel={isGrid ? basisLabel : undefined}
               />
             ),
             valueClassName: 'text-sm font-semibold',

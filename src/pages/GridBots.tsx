@@ -59,7 +59,7 @@ import { useUIStore } from '../stores/uiStore';
 /* import type { DrawerBot } from '../types/bots/drawer'; */
 import { useExchangesFromContext } from '@/contexts/ExchangeDataContext';
 import getLatestPrices, { getLocalPrices } from '@/helper/price';
-import { transformGridBotToBot } from '../types/gridBot';
+import { gridPnlBasisLabel, transformGridBotToBot } from '../types/gridBot';
 import { BotNameCell } from '@/components/bots/BotNameCell';
 import { BotTableActions } from '@/components/bots/BotTableActions';
 import { toBotRef } from '@/features/bots/actions/botRef';
@@ -540,6 +540,7 @@ const GridBots: React.FC = () => {
                 privacyMode={privacyMode}
                 chipPosition="right"
                 size="sm"
+                percLabel={gridPnlBasisLabel(bot.pnlLeverage)}
               />
             );
           },
@@ -574,11 +575,8 @@ const GridBots: React.FC = () => {
             }
             const bot = row.original;
             const unrealized = bot.unrealizedPnlUsd || 0;
-            // Measured against what the bot started with, the same basis Net
-            // PnL uses beside it.
-            const initialBalance = bot.initialBalanceUsd || 0;
-            const percentage =
-              initialBalance > 0 ? (unrealized / initialBalance) * 100 : 0;
+            // On the same basis as Net PnL beside it: the margin on futures.
+            const percentage = bot.unrealizedPnlPerc || 0;
             return (
               <ProfitAndPerc
                 value={unrealized}
@@ -587,6 +585,7 @@ const GridBots: React.FC = () => {
                 chipPosition="right"
                 size="sm"
                 pending={bot.unPnlPending}
+                percLabel={gridPnlBasisLabel(bot.pnlLeverage)}
               />
             );
           },
@@ -626,6 +625,7 @@ const GridBots: React.FC = () => {
                 privacyMode={privacyMode}
                 chipPosition="right"
                 size="sm"
+                percLabel={gridPnlBasisLabel(bot.pnlLeverage)}
               />
             );
           },
@@ -660,6 +660,7 @@ const GridBots: React.FC = () => {
                 privacyMode={privacyMode}
                 chipPosition="right"
                 size="sm"
+                percLabel={gridPnlBasisLabel(row.original.pnlLeverage)}
               />
             );
           },
@@ -690,6 +691,7 @@ const GridBots: React.FC = () => {
                 privacyMode={privacyMode}
                 chipPosition="right"
                 size="sm"
+                percLabel={gridPnlBasisLabel(bot.pnlLeverage)}
               />
             );
           },

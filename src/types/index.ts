@@ -4097,8 +4097,16 @@ export type AdditionalBotData = {
   valueChangeUsdNumber?: number;
   /** Open PnL on the inventory the grid still holds: net − realized. */
   unrealizedPnlUsd?: number;
-  /** What the grid started with, in USD — the basis its percentages use. */
+  /** What the grid started with, in USD. */
   initialBalanceUsd?: number;
+  /**
+   * `unrealizedPnlUsd` as a percent of the grid's P&L basis: the initial
+   * value on spot, the margin (initial value ÷ leverage) on futures — the
+   * same basis as every other % of the row.
+   */
+  unrealizedPnlPerc?: number;
+  /** Futures grid leverage behind the margin basis; unset on spot and 1x. */
+  pnlLeverage?: number;
   profitTodayPerc?: string;
   avgDaily?: number;
   avgDailyFriendly?: string;

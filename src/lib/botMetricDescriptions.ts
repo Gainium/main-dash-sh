@@ -10,7 +10,8 @@
  *    parts and every percentage has a denominator; the point of these strings
  *    is that the user doesn't have to guess which. The three PnL columns use
  *    different denominators on purpose (max cost / current cost / initial
- *    balance), so each one states its own.
+ *    balance; margin = initial balance ÷ leverage on futures grids), so each
+ *    one states its own.
  * 2. **Keep the vocabulary fixed.** Realized PnL = closed only, Unrealized
  *    PnL = open only, Net PnL = the two added together. That triple is the
  *    same on every bot type; only the field it is computed from changes.
@@ -81,25 +82,25 @@ const GRID = {
   currentValue:
     "What the bot is worth right now: the coins and quote currency it holds plus the profit it has booked, converted to your reporting currency. This is a total, not a profit — see Net PnL for what it has made.",
   realizedPnl:
-    'Profit already booked from completed grid trades (a buy matched with its sell). Inventory the bot is still holding is not counted here — that sits in Unrealized PnL. The percentage divides by the initial balance.',
+    'Profit already booked from completed grid trades (a buy matched with its sell). Inventory the bot is still holding is not counted here — that sits in Unrealized PnL. The percentage divides by the initial balance. On futures bots it divides by the margin instead: initial balance ÷ leverage, shown on the chip as "on margin, 25x".',
   unrealizedPnl:
-    'Open profit or loss on the inventory the bot is still holding — Net PnL minus Realized PnL. Positive when the coins it is sitting on are worth more than it paid for them. The percentage divides by the initial balance.',
+    'Open profit or loss on the inventory the bot is still holding — Net PnL minus Realized PnL. Positive when the coins it is sitting on are worth more than it paid for them. The percentage divides by the initial balance. On futures bots it divides by the margin instead: initial balance ÷ leverage, shown on the chip as "on margin, 25x".',
   netPnl:
-    'Everything this bot has made: current value − initial balance, i.e. booked grid profit plus the change in value of the inventory it still holds. On futures bots it is booked profit plus the open position PnL.',
+    'Everything this bot has made: current value − initial balance, i.e. booked grid profit plus the change in value of the inventory it still holds. On futures bots it is booked profit plus the open position PnL. The percentage divides by the initial balance; on futures bots by the margin (initial balance ÷ leverage), shown on the chip as "on margin, 25x".',
   netPnlPerc:
-    'Net PnL ÷ initial balance (divided by leverage on futures bots) — the return on what you put in.',
+    'Net PnL ÷ initial balance — the return on what you put in. On futures bots it divides by the margin: initial balance ÷ leverage.',
   avgDaily:
-    'Realized PnL ÷ days of trading time. The percentage divides that by the initial balance.',
+    'Realized PnL ÷ days of trading time. The percentage divides that by the initial balance. On futures bots it divides by the margin instead: initial balance ÷ leverage, shown on the chip as "on margin, 25x".',
   annualizedReturn:
-    'Avg daily % projected over a year (daily% × 365, no compounding). The dollar figure is avg daily × 365.',
+    'Avg daily % projected over a year (daily% × 365, no compounding), so on futures bots it is on the margin too. The dollar figure is avg daily × 365.',
   transactions: 'Total orders this bot has filled — buys plus sells.',
   totalGrids: 'How many grid levels the bot is configured with, buy plus sell.',
   gridLevels:
     'Grid levels with a live order resting on the exchange, out of the total levels configured.',
   drawdown:
-    'Worst drop below the initial balance the bot has been through, as a percentage of it. Tracked continuously while the bot runs.',
+    'Worst drop below the initial balance the bot has been through, as a percentage of it. On futures bots the percentage is of the margin (initial balance ÷ leverage), like every other % of the row. Tracked continuously while the bot runs.',
   runUp:
-    'Best rise above the initial balance the bot has reached, as a percentage of it. Tracked continuously while the bot runs.',
+    'Best rise above the initial balance the bot has reached, as a percentage of it. On futures bots the percentage is of the margin (initial balance ÷ leverage), like every other % of the row. Tracked continuously while the bot runs.',
   timeInLoss:
     'Share of tracked time the bot has spent valued below its initial balance.',
   timeInProfit:
