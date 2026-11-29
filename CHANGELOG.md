@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.140.11] - 2026-11-29
+
+### Fixed
+
+- Futures grid bots: Realized, Unrealized, Free profit, Avg daily and Annualized percentages now divide by the margin (initial value ÷ leverage), the same basis as Net PnL %, and the chip shows it as "on margin, Nx"
+
 ## [2.140.10] - 2026-11-29
 
 ### Added
