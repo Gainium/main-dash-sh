@@ -46,6 +46,7 @@ import {
 } from '../ui/chip';
 import { DropdownMenu, DropdownMenuTrigger } from '../ui/dropdown-menu';
 import { DualArcProgressGauge } from '../ui/DualArcProgressGauge';
+import { NoLiveValue } from '../ui/no-live-value';
 import CoinPair from '../widgets/shared/CoinPair';
 import { useResolvePairAsset } from '@/hooks/useResolvePairAsset';
 import { useBotDcaOrderFill } from '@/hooks/useBotDcaOrderFill';
@@ -346,23 +347,30 @@ const BotCardComponent: React.FC</* BotCardComponentProps */ BotCardProps> = ({
   );
   const currentValue = useMemo(
     () =>
-      +((type === BotTypesEnum.grid ? bot.value : pnlSplit.unrealizedUsd) ||
-        0),
+      type === BotTypesEnum.grid
+        ? +(bot.value || 0)
+        : pnlSplit.unrealizedUsd,
     [pnlSplit.unrealizedUsd, bot.value, type]
   );
   const valueChangePercent = useMemo(
     () =>
-      +((type === BotTypesEnum.grid
-        ? bot.valueChange
-        : pnlSplit.unrealizedPerc) || 0),
+      type === BotTypesEnum.grid
+        ? +(bot.valueChange || 0)
+        : pnlSplit.unrealizedPerc,
     [bot.valueChange, pnlSplit.unrealizedPerc, type]
   );
   // True while the value is not live yet: no price for this bot's exchange
-  // (a server-side liveStats fallback is shown), or prices still from the
+  // (no value at all on the cloud, the server's liveStats when self-hosted), or prices still from the
   // persisted previous-session snapshot. See `unPnlPending` in the transforms.
   const valuePending =
     (Boolean(bot.isActive) && bot.loadedPrices === false) ||
     !!bot.unPnlPending;
+  // No value only on a bot whose open position has none either; a bot record
+  // without the field keeps reading 0.
+  const costInUse =
+    bot.unPnl === undefined && bot.unPnlPending
+      ? bot.currentValue
+      : bot.currentValue || 0;
   const avgDaily = useMemo(() => bot.avgDaily || 0, [bot.avgDaily]);
   const avgDailyPerc = useMemo(() => bot.avgDailyPerc || 0, [bot.avgDailyPerc]);
   const annualizedReturn = useMemo(
@@ -619,6 +627,7 @@ const BotCardComponent: React.FC</* BotCardComponentProps */ BotCardProps> = ({
                       chipPosition="bottom"
                       size="md"
                       pending={valuePending}
+                      noValueWaiting={bot.currentValue === undefined}
                     />
                   </div>
 
@@ -809,12 +818,18 @@ const BotCardComponent: React.FC</* BotCardComponentProps */ BotCardProps> = ({
                       title={
                         privacyMode
                           ? '***'
-                          : formatUsd(bot.currentValue || 0)
+                          : costInUse === undefined
+                            ? undefined
+                            : formatUsd(costInUse)
                       }
                     >
-                      {privacyMode
-                        ? '***'
-                        : formatUsd(bot.currentValue || 0)}
+                      {privacyMode ? (
+                        '***'
+                      ) : costInUse === undefined ? (
+                        <NoLiveValue waiting />
+                      ) : (
+                        formatUsd(costInUse)
+                      )}
                     </div>
                     {/* A position's max cost is its cost, so "Max" would
                         only repeat the figure above. */}
@@ -926,6 +941,9 @@ export const BotCard = React.memo(BotCardBase, (prevProps, nextProps) => {
   // the freshly-transformed `item` has the correct number — it gets skipped
   // because none of the other gated fields changed.
   const unPnlChanged =
+    // No value is not 0.
+    (prevProps.item.unPnl === undefined) !==
+      (nextProps.item.unPnl === undefined) ||
     Math.abs(
       Number(prevProps.item.unPnl ?? 0) - Number(nextProps.item.unPnl ?? 0)
     ) > 0.01 ||
@@ -939,6 +957,8 @@ export const BotCard = React.memo(BotCardBase, (prevProps, nextProps) => {
       Number(prevProps.item.value ?? 0) - Number(nextProps.item.value ?? 0)
     ) > 0.01;
   const currentValueChanged =
+    (prevProps.item.currentValue === undefined) !==
+      (nextProps.item.currentValue === undefined) ||
     Math.abs(
       Number(prevProps.item.currentValue ?? 0) -
         Number(nextProps.item.currentValue ?? 0)

@@ -6,8 +6,9 @@
  * (current balances vs initial balances valued at latest prices, leg
  * direction-aware) — we just add the long + short sides together.
  *
- * Returns 0s when prices haven't loaded yet (or when the leg's `usage`
- * shows no active capital), matching the standalone-bot behaviour.
+ * A leg with no open position counts as 0. A leg whose open position cannot
+ * be valued leaves the combined figure undefined, matching the standalone
+ * bot (see `transformDcaBotToBot`).
  */
 import { transformDcaBotToBot } from '@/types/dcaBot';
 import {
@@ -19,11 +20,18 @@ import {
   type Prices,
   StrategyEnum,
 } from '@/types';
+import { sumKnown } from './hedgeUnrealized';
+
+/** Per leg; undefined when the leg cannot be valued. */
+export type HedgeLegFigures = {
+  long?: number | undefined;
+  short?: number | undefined;
+};
 
 export interface HedgeUnPnlResult {
-  unPnl: number;
-  unPnlPerc: number;
-  currentValue: number;
+  unPnl: number | undefined;
+  unPnlPerc: number | undefined;
+  currentValue: number | undefined;
   /** Both legs' open positions at the current price, USD; undefined while a
    *  leg with an open position cannot be priced. */
   positionValue: number | undefined;
@@ -44,14 +52,14 @@ export interface HedgeUnPnlResult {
   /** Per-leg current cost (USD), keyed by leg strategy. Same number
    *  the standalone card shows in its "Cost" tile, but resolved
    *  individually for each leg. */
-  legCost: { long?: number; short?: number };
+  legCost: HedgeLegFigures;
   /** Per-leg max cost (USD), keyed by leg strategy. */
   legMaxCost: { long?: number; short?: number };
   /** Per-leg unrealized PnL (USD), keyed by leg strategy. */
-  legUnPnl: { long?: number; short?: number };
+  legUnPnl: HedgeLegFigures;
   /** Per-leg unrealized PnL percentage (vs the leg's own max value),
    *  keyed by leg strategy. */
-  legUnPnlPerc: { long?: number; short?: number };
+  legUnPnlPerc: HedgeLegFigures;
   /** Combo: grid profit each leg's OPEN deals already banked (USD), keyed by
    *  leg strategy. It is inside the legs' deal-wide unrealized; the lists
    *  move it to Realized (see `splitBankedOpenDealProfit`). 0 for DCA. */
@@ -65,16 +73,16 @@ export function computeHedgeUnPnl(
   isCombo: boolean,
   exchanges: ExchangeInUser[] | undefined
 ): HedgeUnPnlResult {
-  let unPnl = 0;
-  let currentValue = 0;
+  let unPnl: number | undefined = 0;
+  let currentValue: number | undefined = 0;
   let positionValue: number | undefined = 0;
   let maxValue = 0;
   let avgDaily = 0;
   const legUsage: { long?: number; short?: number } = {};
-  const legCost: { long?: number; short?: number } = {};
+  const legCost: HedgeLegFigures = {};
   const legMaxCost: { long?: number; short?: number } = {};
-  const legUnPnl: { long?: number; short?: number } = {};
-  const legUnPnlPerc: { long?: number; short?: number } = {};
+  const legUnPnl: HedgeLegFigures = {};
+  const legUnPnlPerc: HedgeLegFigures = {};
   const legOpenDealsRealizedUsd: { long?: number; short?: number } = {};
 
   for (const leg of hedgeBot.bots ?? []) {
@@ -86,19 +94,16 @@ export function computeHedgeUnPnl(
         isCombo,
         exchanges
       );
-      unPnl += transformed.unPnl ?? 0;
-      currentValue += transformed.currentValue ?? 0;
-      positionValue =
-        positionValue === undefined || transformed.positionValue === undefined
-          ? undefined
-          : positionValue + transformed.positionValue;
+      unPnl = sumKnown([unPnl, transformed.unPnl]);
+      currentValue = sumKnown([currentValue, transformed.currentValue]);
+      positionValue = sumKnown([positionValue, transformed.positionValue]);
       maxValue += transformed.maxValue ?? 0;
       avgDaily += transformed.avgDaily ?? 0;
       const usage = transformed.usageTotal ?? 0;
-      const cost = transformed.currentValue ?? 0;
+      const cost = transformed.currentValue;
       const max = transformed.maxValue ?? 0;
-      const legPnl = transformed.unPnl ?? 0;
-      const legPnlPerc = transformed.unPnlPerc ?? 0;
+      const legPnl = transformed.unPnl;
+      const legPnlPerc = transformed.unPnlPerc;
       const legBanked = transformed.openDealsRealizedUsd ?? 0;
       if (leg.settings?.strategy === StrategyEnum.long) {
         legUsage.long = usage;
@@ -121,7 +126,12 @@ export function computeHedgeUnPnl(
     }
   }
 
-  const unPnlPerc = maxValue > 0 ? (unPnl / maxValue) * 100 : 0;
+  const unPnlPerc =
+    unPnl === undefined
+      ? undefined
+      : maxValue > 0
+        ? (unPnl / maxValue) * 100
+        : 0;
   // Recompute the rate fields from the *combined* base so they
   // describe the hedge as a whole, not one leg in isolation.
   const avgDailyPercRaw = maxValue > 0 ? avgDaily / maxValue : 0;

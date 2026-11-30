@@ -24,6 +24,9 @@ export type HedgeLegUnrealized = {
   byLeg: Map<string, number>;
   /** Leg bot ids with at least one open deal whose value is not live. */
   pending: Set<string>;
+  /** Leg bot ids with an open deal that has no value at all (counted as 0 in
+   *  `byLeg`). Read a leg through `hedgeLegUnrealized`. */
+  unvalued: Set<string>;
 };
 
 export function useHedgeLegUnrealized(
@@ -41,6 +44,7 @@ export function useHedgeLegUnrealized(
   return useMemo(() => {
     const byLeg = new Map<string, number>();
     const pending = new Set<string>();
+    const unvalued = new Set<string>();
     for (const deal of deals) {
       // Only open deals carry a meaningful unrealized; the backend leaves a
       // stale value on closed ones.
@@ -56,10 +60,11 @@ export function useHedgeLegUnrealized(
         withLive.unrealizedUsd ??
         serverDealUnrealizedPnl(deal)?.unrealizedUsd ??
         deal.stats?.unrealizedProfit ??
-        0;
-      byLeg.set(deal.botId, (byLeg.get(deal.botId) ?? 0) + u);
+        undefined;
+      if (u === undefined) unvalued.add(deal.botId);
+      byLeg.set(deal.botId, (byLeg.get(deal.botId) ?? 0) + (u ?? 0));
       if (withLive.unrealizedPending) pending.add(deal.botId);
     }
-    return { byLeg, pending };
+    return { byLeg, pending, unvalued };
   }, [deals]);
 }

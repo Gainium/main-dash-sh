@@ -1,14 +1,17 @@
 import { cn } from "@/lib/utils";
 import { useReportingCurrency } from "@/hooks/useReportingCurrency";
 import React from "react";
+import { NoLiveValue } from "../no-live-value";
 import { PendingLiveValue } from "../pending-live-value";
 import { ProfitLossPercChip } from "./ProfitLossPercChip";
 
 export interface ProfitAndPercProps {
-  /** Absolute profit/loss value */
-  value: number;
-  /** Percentage value for the chip */
-  percentage: number;
+  /** Absolute profit/loss value; undefined renders `NoLiveValue` */
+  value: number | undefined;
+  /** Percentage value for the chip; undefined renders no chip */
+  percentage: number | undefined;
+  /** With no `value`: no price had arrived when it was computed. */
+  noValueWaiting?: boolean | undefined;
   /** Privacy mode - hides values with *** */
   privacyMode: boolean;
   /** Position of percentage chip: 'right' (inline) or 'bottom' (stacked) */
@@ -80,12 +83,15 @@ export const ProfitAndPerc: React.FC<ProfitAndPercProps> = ({
   quoteAsset,
   quoteValue,
   percLabel,
+  noValueWaiting,
 }) => {
   const { holding, toReporting, format } = useReportingCurrency();
   const inReporting = (usd: number) =>
     quoteValue !== undefined && Number.isFinite(quoteValue)
       ? holding(quoteAsset, quoteValue, usd)
       : toReporting(usd);
+  if (value === undefined) return <NoLiveValue waiting={noValueWaiting} />;
+
   // Size configuration
   const sizeConfig = {
     xs: {
@@ -160,7 +166,7 @@ export const ProfitAndPerc: React.FC<ProfitAndPercProps> = ({
         </span>
 
         {/* Percentage chip */}
-        {!hidePercentage && (
+        {!hidePercentage && percentage !== undefined && (
           <ProfitLossPercChip
             value={percentage}
             size={config.chipSize}
@@ -169,7 +175,7 @@ export const ProfitAndPerc: React.FC<ProfitAndPercProps> = ({
             className={chipClassName}
           />
         )}
-        {!hidePercentage && percLabel && (
+        {!hidePercentage && percentage !== undefined && percLabel && (
           <span className="text-xs leading-none text-muted-foreground whitespace-nowrap">
             {percLabel}
           </span>

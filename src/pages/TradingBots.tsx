@@ -23,6 +23,8 @@ import { toBotRef } from '@/features/bots/actions/botRef';
 import { useBulkBotRunner } from '@/hooks/useBulkBotRunner';
 import { BotUsageCell } from '../components/bots/BotUsageCell';
 import { Skeleton } from '@/components/ui/skeleton';
+import { NoLiveValue } from '@/components/ui/no-live-value';
+import { IS_CLOUD } from '@/config/mode';
 
 import { BotDetailsDrawer } from '../components/bots/BotDetailsDrawer';
 import MainLayout from '../components/layout/MainLayout';
@@ -929,14 +931,17 @@ const TradingBots: React.FC = () => {
         header: 'CURRENT COST',
         meta: {
           description: BOT_METRIC_DESCRIPTIONS.dca.currentCost,
+          totalsMayLackValues: true,
           filterType: 'number',
           enableTotalsRow: true,
           totalsDefaultAggregation: 'sum',
         },
         aggregationFn: 'sum',
+        sortUndefined: 'last',
         cell: ({ getValue }) => {
-          const cost = getValue() as number;
-          return <span>{privacyMode ? '***' : formatUsd(cost)}</span>;
+          const cost = getValue() as number | undefined;
+          if (!privacyMode && cost === undefined) return <NoLiveValue waiting />;
+          return <span>{privacyMode ? '***' : formatUsd(cost ?? 0)}</span>;
         },
         footerValue: (value: number) => (
           <span className="font-bold">
@@ -956,6 +961,11 @@ const TradingBots: React.FC = () => {
         aggregationFn: 'sum',
         sortUndefined: 'last',
         cell: ({ row }) => {
+          if (row.original.unPnl === undefined) {
+            return (
+              <NoLiveValue waiting={row.original.currentValue === undefined} />
+            );
+          }
           if (row.original.isActive && row.original.loadedPrices === false) {
             return <Skeleton className="h-4 w-16" />;
           }
@@ -1046,15 +1056,22 @@ const TradingBots: React.FC = () => {
       },
       {
         accessorKey: 'unPnl',
+        sortUndefined: 'last',
         header: 'UNREALIZED PNL',
         meta: {
           description: BOT_METRIC_DESCRIPTIONS.dca.unrealizedPnl,
+          totalsMayLackValues: true,
           filterType: 'number',
           enableTotalsRow: true,
           totalsDefaultAggregation: 'sum',
         },
         aggregationFn: 'sum',
         cell: ({ row }) => {
+          if (row.original.unPnl === undefined) {
+            return (
+              <NoLiveValue waiting={row.original.currentValue === undefined} />
+            );
+          }
           if (row.original.isActive && row.original.loadedPrices === false) {
             return <Skeleton className="h-4 w-16" />;
           }
@@ -1089,12 +1106,18 @@ const TradingBots: React.FC = () => {
       },
       {
         accessorKey: 'unPnlPerc',
+        sortUndefined: 'last',
         header: 'UNREALIZED PNL, %',
         meta: {
           description: BOT_METRIC_DESCRIPTIONS.dca.unrealizedPnlPerc,
           filterType: 'number',
         },
         cell: ({ row }) => {
+          if (row.original.unPnl === undefined) {
+            return (
+              <NoLiveValue waiting={row.original.currentValue === undefined} />
+            );
+          }
           if (row.original.isActive && row.original.loadedPrices === false) {
             return <Skeleton className="h-4 w-12" />;
           }
@@ -1156,17 +1179,24 @@ const TradingBots: React.FC = () => {
         header: 'NET PNL',
         meta: {
           description: BOT_METRIC_DESCRIPTIONS.dca.netPnl,
+          totalsMayLackValues: true,
           filterType: 'number',
           enableTotalsRow: true,
           totalsDefaultAggregation: 'sum',
         },
         aggregationFn: 'sum',
+        sortUndefined: 'last',
         accessorFn: (row) => {
+          if (row.unPnl === undefined) return undefined;
           const totalProfit = row.totalProfitUsd ?? 0;
-          const unrealized = row.unPnl ?? 0;
-          return totalProfit + unrealized;
+          return totalProfit + row.unPnl;
         },
         cell: ({ row }) => {
+          if (row.original.unPnl === undefined) {
+            return (
+              <NoLiveValue waiting={row.original.currentValue === undefined} />
+            );
+          }
           if (row.original.isActive && row.original.loadedPrices === false) {
             return <Skeleton className="h-4 w-16" />;
           }
@@ -1207,14 +1237,21 @@ const TradingBots: React.FC = () => {
           description: BOT_METRIC_DESCRIPTIONS.dca.netPnlPerc,
           filterType: 'number',
         },
+        sortUndefined: 'last',
         accessorFn: (row) => {
+          if (row.unPnl === undefined) return undefined;
           const totalProfit = row.totalProfitUsd ?? 0;
-          const unrealized = row.unPnl ?? 0;
+          const unrealized = row.unPnl;
           const netPnl = totalProfit + unrealized;
           const cost = row.currentValue || row.maxValue || 0;
           return cost > 0 ? (netPnl / cost) * 100 : 0;
         },
         cell: ({ row }) => {
+          if (row.original.unPnl === undefined) {
+            return (
+              <NoLiveValue waiting={row.original.currentValue === undefined} />
+            );
+          }
           if (row.original.isActive && row.original.loadedPrices === false) {
             return <Skeleton className="h-4 w-12" />;
           }
@@ -1516,7 +1553,16 @@ const TradingBots: React.FC = () => {
     shareId,
     listLoading: botsLoading,
     transformRaw: (raw) =>
-      transformDcaBotToBot(raw as DCABot, [], [], false, [], undefined),
+      transformDcaBotToBot(
+        raw as DCABot,
+        [],
+        // The cloud has no server value to fall back on, so price it here.
+        IS_CLOUD ? stableDependencies.prices : [],
+        false,
+        [],
+        undefined
+      ),
+    transformKey: IS_CLOUD ? stableDependencies.prices : undefined,
   });
   const selectedBotData = drawerBot.bot;
 

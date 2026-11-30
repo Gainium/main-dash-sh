@@ -27,7 +27,7 @@ import { useUIStore } from '../../../../stores/uiStore';
 import { ProfitAndPerc } from '../../../ui/chip/ProfitAndPerc';
 import { ProfitLossPercChip } from '../../../ui/chip/ProfitLossPercChip';
 import { ProgressBar } from '../../../ui/ProgressBar';
-import { Skeleton } from '../../../ui/skeleton';
+import { NoLiveValue } from '../../../ui/no-live-value';
 import { usePricesLoaded } from '../../../../lib/hooks/usePricesLoaded';
 import { DrawerSection } from './DrawerSection';
 
@@ -434,7 +434,7 @@ const DrawerProfitTabs: React.FC<DrawerProfitTabsProps> = ({
     // Use the calculated value from transformDcaBotToBot (consistent across all views)
     const currentValue = isGrid
       ? transformedBot.value || 0
-      : transformedBot.unPnl || 0;
+      : transformedBot.unPnl;
     // Get other metrics from the transformed bot data
     type WithTotals = {
       totalProfitUsd?: number;
@@ -443,7 +443,7 @@ const DrawerProfitTabs: React.FC<DrawerProfitTabsProps> = ({
       avgDailyPerc?: number;
       investedUsd?: number;
       closedTrades?: number;
-      unPnlPerc?: number;
+      unPnlPerc?: number | undefined;
     };
     const tb = transformedBot as unknown as WithTotals;
     const totalProfit = tb.totalProfitUsd || 0;
@@ -453,7 +453,7 @@ const DrawerProfitTabs: React.FC<DrawerProfitTabsProps> = ({
       : tb.profitPerc || 0;
     const currentValuePercent = isGrid
       ? +(transformedBot.valueChange || 0)
-      : tb.unPnlPerc || 0;
+      : tb.unPnlPerc;
 
     return {
       currentValue: currentValue,
@@ -755,7 +755,19 @@ const DrawerProfitTabs: React.FC<DrawerProfitTabsProps> = ({
     : transformedBot?.openDealsRealizedPerc || 0;
   const overviewRealizedUsd = realizedUsd + openDealsRealizedUsd;
   const overviewUnrealizedUsd =
-    valueMetrics.currentValue - openDealsRealizedUsd;
+    valueMetrics.currentValue === undefined
+      ? undefined
+      : valueMetrics.currentValue - openDealsRealizedUsd;
+  const overviewNetUsd =
+    overviewUnrealizedUsd === undefined
+      ? undefined
+      : overviewRealizedUsd + overviewUnrealizedUsd;
+  // No value only with an unvalued open position; a record without the field
+  // keeps reading 0.
+  const costInUse =
+    rawBot?.unPnl === undefined && rawBot?.unPnlPending
+      ? rawBot.currentValue
+      : (rawBot?.currentValue ?? 0);
   // Futures grids measure every % on margin; name it on the chip.
   const basisLabel = isGrid
     ? gridPnlBasisLabel(transformedBot?.pnlLeverage)
@@ -870,12 +882,13 @@ const DrawerProfitTabs: React.FC<DrawerProfitTabsProps> = ({
           {
             label: 'Unrealized PnL',
             value: pricesLoading ? (
-              <Skeleton className="h-4 w-20" />
+              <NoLiveValue waiting />
             ) : (
               <ProfitAndPerc
                 value={overviewUnrealizedUsd}
+                noValueWaiting={costInUse === undefined}
                 percentage={
-                  valueMetrics.currentValuePercent - openDealsRealizedPerc
+                  (valueMetrics.currentValuePercent ?? 0) - openDealsRealizedPerc
                 }
                 privacyMode={privacyMode}
                 chipPosition="right"
@@ -892,13 +905,14 @@ const DrawerProfitTabs: React.FC<DrawerProfitTabsProps> = ({
           {
             label: 'Net PnL',
             value: pricesLoading ? (
-              <Skeleton className="h-4 w-20" />
+              <NoLiveValue waiting />
             ) : (
               <ProfitAndPerc
-                value={overviewRealizedUsd + overviewUnrealizedUsd}
+                value={overviewNetUsd}
+                noValueWaiting={costInUse === undefined}
                 percentage={
                   (rawBot?.currentValue || rawBot?.maxValue || 0) > 0
-                    ? ((overviewRealizedUsd + overviewUnrealizedUsd) /
+                    ? ((overviewNetUsd ?? 0) /
                         (rawBot?.currentValue || rawBot?.maxValue || 1)) *
                       100
                     : 0
@@ -919,12 +933,17 @@ const DrawerProfitTabs: React.FC<DrawerProfitTabsProps> = ({
         botType === 'grid'
           ? 'The budget you allocated to this bot.'
           : "The money deployed in this bot's open deals right now.",
-      value: formatCurrency(
-        botType === 'grid'
-          ? (transformedBot?.budget ?? 0)
-          : (rawBot?.currentValue ?? 0),
-        2
-      ),
+      value:
+        botType !== 'grid' && costInUse === undefined ? (
+          <NoLiveValue waiting />
+        ) : (
+          formatCurrency(
+            botType === 'grid'
+              ? (transformedBot?.budget ?? 0)
+              : (costInUse ?? 0),
+            2
+          )
+        ),
       valueClassName: 'text-sm font-semibold text-foreground',
     },
     ...(profitMetrics

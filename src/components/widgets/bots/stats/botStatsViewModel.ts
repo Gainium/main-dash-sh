@@ -53,6 +53,8 @@ export interface BotStatsSourceBot {
   /** Unrealized (open) P&L in USD and as a PERCENT. */
   unPnl?: number | undefined;
   unPnlPerc?: number | undefined;
+  /** Set with no `unPnl`: an open position that cannot be valued. */
+  unPnlPending?: boolean | undefined;
   /** Open deal count. */
   dealsInBot?: { active?: number; all?: number };
 }
@@ -70,8 +72,9 @@ export interface BotStatsHeadlineVM {
   avgDailyPerc: number;
   avgDailyUsd: number;
 
-  openPnlPerc: number;
-  openPnlUsd: number;
+  /** null: the open position has no value (no live price). */
+  openPnlPerc: number | null;
+  openPnlUsd: number | null;
 
   maxEquityDdPerc: number | null;
   maxEquityDdUsd: number | null;
@@ -109,7 +112,7 @@ export interface BotStatsBreakdownVM {
     dealsText: string;
     maxDealDuration: string;
     dealsPerDay: number;
-    openPnlPerc: number;
+    openPnlPerc: number | null;
     openPnlText: string;
     workingTime: string;
   };
@@ -294,6 +297,9 @@ const netAssetOf = (stats: BotStats, bot: BotStatsSourceBot): number => {
   );
 };
 
+const openPnlUnknown = (bot: BotStatsSourceBot): boolean =>
+  bot.unPnl === undefined && !!bot.unPnlPending;
+
 export const buildBotStatsHeadline = (
   stats: BotStats,
   bot: BotStatsSourceBot
@@ -325,8 +331,8 @@ export const buildBotStatsHeadline = (
     avgDailyPerc: math.round(bot.avgDailyPerc ?? 0),
     avgDailyUsd: roundUsd(bot.avgDaily),
 
-    openPnlPerc: math.round(bot.unPnlPerc ?? 0),
-    openPnlUsd: roundUsd(bot.unPnl),
+    openPnlPerc: openPnlUnknown(bot) ? null : math.round(bot.unPnlPerc ?? 0),
+    openPnlUsd: openPnlUnknown(bot) ? null : roundUsd(bot.unPnl),
 
     // Drawdown reads as a negative number in the UI.
     maxEquityDdPerc: hasEquityDd
@@ -392,8 +398,10 @@ export const buildBotStatsBreakdown = (
       dealsText: `${closed + open} (profit - ${wins}, loss - ${losses}, open - ${open})`,
       maxDealDuration: formatDuration(d.general.maxDealDuration ?? 0),
       dealsPerDay: math.round(d.general.dealsPerDay ?? 0, 2),
-      openPnlPerc: math.round(bot.unPnlPerc ?? 0),
-      openPnlText: formatUsdAsReporting(roundUsd(bot.unPnl)),
+      openPnlPerc: openPnlUnknown(bot) ? null : math.round(bot.unPnlPerc ?? 0),
+      openPnlText: openPnlUnknown(bot)
+        ? '-'
+        : formatUsdAsReporting(roundUsd(bot.unPnl)),
       workingTime: formatDuration(d.general.workingTime ?? 0),
     },
 

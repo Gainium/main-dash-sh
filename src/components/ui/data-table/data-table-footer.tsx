@@ -13,6 +13,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '../dropdown-menu';
+import { aggregateColumnValues, type AggregationType } from './column-totals';
 
 interface DataTableFooterProps<TData> {
   /** Table id used to persist the per-column totals aggregation choice. */
@@ -38,8 +39,6 @@ interface DataTableFooterProps<TData> {
   serverRowCount?: number;
 }
 
-type AggregationType = 'sum' | 'average' | 'min' | 'max' | 'count';
-
 type ColumnTotalsMeta<TData> = {
   enableTotalsRow?: boolean;
   totalsDefaultAggregation?: AggregationType;
@@ -48,6 +47,11 @@ type ColumnTotalsMeta<TData> = {
    * Useful when the cell shows one value (e.g., token amount) but totals should sum another (e.g., USD).
    */
   totalsValueFn?: (row: TData) => number;
+  /**
+   * Rows of this column may have no value (no live price). The footer then
+   * says how many rows its figure covers, and shows a dash when none do.
+   */
+  totalsMayLackValues?: boolean;
 };
 
 export function DataTableFooter<TData>({
@@ -103,37 +107,17 @@ export function DataTableFooter<TData>({
     columnId: string,
     type: AggregationType,
     columnMeta: ColumnTotalsMeta<TData>
-  ): number => {
-    const rows = table.getFilteredRowModel().rows;
-    const values = rows
-      .map((row) => {
-        if (typeof columnMeta.totalsValueFn === 'function') {
-          const v = columnMeta.totalsValueFn(row.original);
-          return typeof v === 'number' ? v : NaN;
-        }
-
-        const v = row.getValue(columnId);
-        return typeof v === 'number' ? v : NaN;
-      })
-      .filter((value) => Number.isFinite(value)) as number[];
-
-    if (values.length === 0) return 0;
-
-    switch (type) {
-      case 'sum':
-        return values.reduce((sum, value) => sum + value, 0);
-      case 'average':
-        return values.reduce((sum, value) => sum + value, 0) / values.length;
-      case 'min':
-        return Math.min(...values);
-      case 'max':
-        return Math.max(...values);
-      case 'count':
-        return values.length;
-      default:
-        return values.reduce((sum, value) => sum + value, 0);
-    }
-  };
+  ) =>
+    aggregateColumnValues(
+      table
+        .getFilteredRowModel()
+        .rows.map((row) =>
+          typeof columnMeta.totalsValueFn === 'function'
+            ? columnMeta.totalsValueFn(row.original)
+            : row.getValue(columnId)
+        ),
+      type
+    );
 
   return (
     <tfoot className="bg-background border-t-2 border-border sticky bottom-0 z-20">
@@ -167,6 +151,21 @@ export function DataTableFooter<TData>({
             // Get current aggregation type or default
             const currentAggregation =
               columnAggregations[columnId] ?? defaultAggregation;
+            const serverTotal =
+              serverMode && currentAggregation === 'sum'
+                ? serverTotals?.[columnId]
+                : undefined;
+            const pageTotal =
+              hasAggregation && !serverTotal
+                ? calculateAggregation(columnId, currentAggregation, columnMeta)
+                : undefined;
+            const partial =
+              columnMeta.totalsMayLackValues &&
+              pageTotal &&
+              pageTotal.covered > 0 &&
+              pageTotal.covered < pageTotal.count
+                ? pageTotal
+                : undefined;
 
             return (
               <th
@@ -262,23 +261,37 @@ export function DataTableFooter<TData>({
                           </span>
                         </Tooltip>
                       )}
+                    {partial && (
+                      <Tooltip
+                        tooltip="Rows without a live price have no value and are not in this figure."
+                        side="top"
+                        delay={150}
+                      >
+                        <span
+                          className="text-xs font-normal text-muted-foreground whitespace-nowrap cursor-help"
+                          data-testid="footer-partial-page-total"
+                        >
+                          {formatCount(partial.covered)}/{formatCount(partial.count)}
+                        </span>
+                      </Tooltip>
+                    )}
                     <span>
                       {flexRender(() => {
-                        const serverTotal =
-                          serverMode && currentAggregation === 'sum'
-                            ? serverTotals?.[columnId]
-                            : undefined;
                         const value = serverTotal
                           ? serverTotal.value
-                          : calculateAggregation(
-                              columnId,
-                              currentAggregation,
-                              columnMeta
-                            );
+                          : pageTotal?.value;
+                        if (
+                          value === undefined &&
+                          columnMeta.totalsMayLackValues
+                        ) {
+                          return (
+                            <span className="text-muted-foreground">-</span>
+                          );
+                        }
                         // Use the column's cell formatting if available
                         return columnDef.footerValue
-                          ? columnDef.footerValue(value)
-                          : value.toFixed(2);
+                          ? columnDef.footerValue(value ?? 0)
+                          : (value ?? 0).toFixed(2);
                       }, header.getContext())}
                     </span>
                   </div>

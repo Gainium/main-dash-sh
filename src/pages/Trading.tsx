@@ -39,6 +39,11 @@ import { useBulkBotRunner } from '@/hooks/useBulkBotRunner';
 import { buildBotViewRoute } from '@/utils/bots/navigation';
 import { formatDuration } from '@/utils/formatters';
 import { BotCard } from '../components/bots/BotCard';
+import { NoLiveValue } from '@/components/ui/no-live-value';
+import {
+  tradingListBotMetrics,
+  tradingListBotValueUsd,
+} from '@/utils/bots/tradingListBot';
 import {
   Tabs,
   TabsContent,
@@ -83,11 +88,8 @@ import { useUIStore } from '../stores/uiStore';
 import { useBotStatsStore } from '../stores/live';
 import getLatestPrices, { getLocalPrices } from '@/helper/price';
 import { ACTIVE_ONLY_DEFAULT_STATUSES } from '@/lib/utils/dealStatusFilter';
-import { transformDcaBotToBot } from '@/types/dcaBot';
 import type { BotStatus, DCADeals, Prices } from '../types';
 import {
-  type ComboBot,
-  type DCABot,
   BotTypesEnum,
   DCADealStatusEnum,
   StrategyEnum,
@@ -1500,7 +1502,8 @@ const Trading: React.FC = () => {
     strategy?: string;
     status?: string;
     profit: number;
-    value: number;
+    /** undefined: no value (see `tradingListBotValueUsd`). */
+    value: number | undefined;
     // Store original bot data for card view
     originalBot: any;
   }
@@ -1517,35 +1520,6 @@ const Trading: React.FC = () => {
       hedgeComboCount: hedgeComboBots.length, */
     });
 
-    // Pick the first positive USD-valued candidate. For SHORT spot and
-    // COIN-M futures the quote-side of usage is zero, so we need backend's
-    // pre-computed USD value (usage.currentUsd) or liveStats.currentCost.
-    const resolveBotValueUsd = (bot: {
-      settings?: { strategy?: string; futures?: boolean; coinm?: boolean };
-      usage?: {
-        current?: { base?: number; quote?: number };
-        currentUsd?: number;
-      };
-      liveStats?: { currentCost?: number };
-    }): number => {
-      const candidates: Array<number | undefined> = [
-        bot.usage?.currentUsd,
-        bot.liveStats?.currentCost,
-      ];
-      const strategy = (bot.settings?.strategy as string) || '';
-      const isLongSide = strategy.toUpperCase().includes('LONG');
-      const isFutures = Boolean(bot.settings?.futures);
-      const isCoinm = Boolean(bot.settings?.coinm);
-      const usesBaseSide = isFutures ? isCoinm : !isLongSide;
-      candidates.push(
-        usesBaseSide ? bot.usage?.current?.base : bot.usage?.current?.quote
-      );
-      for (const v of candidates) {
-        if (typeof v === 'number' && v > 0) return v;
-      }
-      return 0;
-    };
-
     // Add DCA bots
     dcaBots.forEach((bot) => {
       const symbol = Array.isArray(bot.symbol)
@@ -1561,7 +1535,7 @@ const Trading: React.FC = () => {
         strategy: (bot.settings?.strategy as string) || undefined,
         status: bot.status || 'unknown',
         profit: bot.profit?.totalUsd || 0,
-        value: resolveBotValueUsd(bot),
+        value: tradingListBotValueUsd(bot),
         originalBot: bot,
       });
     });
@@ -1579,7 +1553,7 @@ const Trading: React.FC = () => {
         strategy: (bot.settings?.strategy as string) || undefined,
         status: bot.status || 'unknown',
         profit: bot.profit?.totalUsd || 0,
-        value: resolveBotValueUsd(bot),
+        value: tradingListBotValueUsd(bot),
         originalBot: bot,
       });
     });
@@ -1820,11 +1794,21 @@ const Trading: React.FC = () => {
         accessorKey: 'value',
         header: 'Value',
         meta: { filterType: 'number' },
-        cell: ({ row }) => (
-          <div className="font-medium">
-            {privacyMode ? '***' : formatCurrency(row.getValue('value'), 2)}
-          </div>
-        ),
+        sortUndefined: 'last',
+        cell: ({ row }) => {
+          const value = row.original.value;
+          return (
+            <div className="font-medium">
+              {privacyMode ? (
+                '***'
+              ) : value === undefined ? (
+                <NoLiveValue />
+              ) : (
+                formatCurrency(value, 2)
+              )}
+            </div>
+          );
+        },
       },
     ],
     [privacyMode]
@@ -1885,127 +1869,28 @@ const Trading: React.FC = () => {
           workingTime = '0d';
         }
 
-        // Strategy-aware usage side: SHORT spot and COIN-M futures track usage
-        // in BASE; LONG spot and USDM futures track usage in QUOTE. The
-        // backend leaves the unused side at 0, so we must pick the correct
-        // side for each market type — otherwise SHORT spot combos show 0
-        // value/cost/usage on this tab even though the /combo page renders
-        // them correctly.
-        const botStrategy = (bot.settings?.strategy as string) || '';
-        const isLongSide = botStrategy.toUpperCase().includes('LONG');
-        const isFutures = Boolean(bot.settings?.futures);
-        const isCoinm = Boolean(bot.settings?.coinm);
-        const usesBaseSide = isFutures ? isCoinm : !isLongSide;
-        const usageQuote = bot.usage?.current?.quote || 0;
-        const usageBase = bot.usage?.current?.base || 0;
-        const maxQuote = bot.usage?.max?.quote || 0;
-        const maxBase = bot.usage?.max?.base || 0;
-
-        const maxUsage =
-          item.botType === BotTypesEnum.grid
-            ? bot.assets?.used?.quote || 0
-            : usesBaseSide
-              ? maxBase
-              : maxQuote;
-        const currentUsage =
-          item.botType === BotTypesEnum.grid
-            ? bot.assets?.used?.quote || 0
-            : usesBaseSide
-              ? usageBase
-              : usageQuote;
-        const usageTotal = maxUsage > 0 ? (currentUsage / maxUsage) * 100 : 0;
-
-        // Pick the first positive USD-valued candidate. usage.currentUsd is
-        // populated by the backend even for SHORT spot (where current.quote
-        // is 0); liveStats.currentCost is sometimes 0 for SHORT spot, so we
-        // can't simply rely on it.
-        const pickUsd = (...candidates: Array<number | undefined>): number => {
-          for (const v of candidates) {
-            if (typeof v === 'number' && v > 0) return v;
-          }
-          return 0;
-        };
-
-        // Use liveStats if available (pre-computed by backend), otherwise calculate
-        const liveStats = bot.liveStats;
-        const currentValue = pickUsd(
-          (bot.usage as { currentUsd?: number } | undefined)?.currentUsd,
-          liveStats?.currentCost,
-          currentUsage
+        // Card figures via the canonical transformer that /combo, /dca and
+        // /grid use; see `tradingListBotMetrics` for what they fall back to.
+        const {
+          usageTotal,
+          currentValue,
+          maxValue,
+          unPnl,
+          unPnlPerc,
+          unPnlPending,
+          avgDaily,
+          avgDailyPerc,
+          annualizedReturn,
+        } = tradingListBotMetrics(
+          bot,
+          latestPricesRef.current,
+          item.botType === BotTypesEnum.combo
+            ? 'combo'
+            : item.botType === BotTypesEnum.dca
+              ? 'dca'
+              : 'grid',
+          liveBotStatsRef.current[bot._id]
         );
-        const maxValue = pickUsd(
-          (bot.usage as { maxUsd?: number } | undefined)?.maxUsd,
-          liveStats?.maxCost,
-          maxUsage
-        );
-        // Compute card-level metrics via the canonical transformer that
-        // /combo, /dca, /grid all use. The backend leaves several liveStats
-        // fields at 0 for some bot configurations (notably SHORT spot combos
-        // get liveStats.value=0; some DCA bots get liveStats.avgDaily=0 and
-        // liveStats.annualizedReturn=0). Without this fallback the Bots tab
-        // card shows $0 / 0% even though the bot-type list pages render real
-        // numbers.
-        let unPnl = liveStats?.value || 0;
-        let unPnlPerc = liveStats?.relativeValue
-          ? liveStats.relativeValue * 100
-          : 0;
-        let avgDaily = liveStats?.avgDaily || 0;
-        let avgDailyPerc = liveStats?.avgDailyRelative
-          ? liveStats.avgDailyRelative * 100
-          : 0;
-        let annualizedReturn = liveStats?.annualizedReturn || 0;
-        if (
-          (item.botType === BotTypesEnum.combo ||
-            item.botType === BotTypesEnum.dca) &&
-          latestPricesRef.current.length > 0
-        ) {
-          try {
-            const transformed = transformDcaBotToBot(
-              bot as DCABot | ComboBot,
-              [],
-              latestPricesRef.current,
-              item.botType === BotTypesEnum.combo,
-              [],
-              liveBotStatsRef.current[bot._id]
-            );
-            if (
-              typeof transformed.unPnl === 'number' &&
-              transformed.unPnl !== 0
-            ) {
-              unPnl = transformed.unPnl;
-            }
-            if (
-              typeof transformed.unPnlPerc === 'number' &&
-              transformed.unPnlPerc !== 0
-            ) {
-              unPnlPerc = transformed.unPnlPerc;
-            }
-            if (
-              typeof transformed.avgDaily === 'number' &&
-              transformed.avgDaily !== 0
-            ) {
-              avgDaily = transformed.avgDaily;
-            }
-            if (
-              typeof transformed.avgDailyPerc === 'number' &&
-              transformed.avgDailyPerc !== 0
-            ) {
-              avgDailyPerc = transformed.avgDailyPerc;
-            }
-            if (
-              typeof transformed.annualizedReturn === 'number' &&
-              transformed.annualizedReturn !== 0 &&
-              Number.isFinite(transformed.annualizedReturn)
-            ) {
-              annualizedReturn = transformed.annualizedReturn;
-            }
-          } catch (error) {
-            logger.warn(
-              '[Trading] Failed to compute bot metrics via transformDcaBotToBot',
-              { botId: bot._id, error }
-            );
-          }
-        }
 
         const transformedBot = {
           ...bot,
@@ -2020,6 +1905,7 @@ const Trading: React.FC = () => {
           workingTime,
           unPnl,
           unPnlPerc,
+          ...(unPnlPending !== undefined ? { unPnlPending } : {}),
           value: currentValue,
           valueChange: 0,
           currentValue,

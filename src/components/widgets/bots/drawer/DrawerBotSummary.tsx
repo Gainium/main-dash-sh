@@ -1,5 +1,6 @@
 import type { DrawerBot } from '@/types/bots/drawer';
 import { InfoIcon, Tooltip } from '@/components/ui/tooltip';
+import { NoLiveValue } from '@/components/ui/no-live-value';
 import { PendingLiveValue } from '@/components/ui/pending-live-value';
 import { BOT_METRIC_DESCRIPTIONS } from '@/lib/botMetricDescriptions';
 import {
@@ -209,9 +210,13 @@ export const DrawerBotSummary: React.FC<DrawerBotSummaryProps> = ({
               </Tooltip>
             </div>
             <div className="text-sm font-semibold text-foreground">
-              <PendingLiveValue pending={bot.unPnlPending}>
-                {formatMaybeCurrency(bot.unPnl)}
-              </PendingLiveValue>
+              {bot.unPnl === undefined && bot.unPnlPending ? (
+                <NoLiveValue waiting={bot.currentValue === undefined} />
+              ) : (
+                <PendingLiveValue pending={bot.unPnlPending}>
+                  {formatMaybeCurrency(bot.unPnl)}
+                </PendingLiveValue>
+              )}
             </div>
           </div>
         </div>

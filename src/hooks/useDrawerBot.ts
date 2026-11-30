@@ -39,6 +39,8 @@ export interface UseDrawerBotOptions<TBot> {
   listLoading?: boolean;
   /** Transform a raw by-id-fetched bot into the drawer bot shape. */
   transformRaw: (raw: DCABot | ComboBot) => TBot | undefined;
+  /** Re-runs `transformRaw` when it changes (e.g. the price snapshot). */
+  transformKey?: unknown;
   /** Read a bot's id from a list bot. Defaults to `b.id`. */
   getId?: (b: TBot) => string;
 }
@@ -61,6 +63,7 @@ export function useDrawerBot<TBot>({
   shareId,
   listLoading = false,
   transformRaw,
+  transformKey,
   getId,
 }: UseDrawerBotOptions<TBot>): UseDrawerBotResult<TBot> {
   const idOf = getId ?? ((b: TBot) => (b as { id?: string }).id ?? '');
@@ -116,7 +119,7 @@ export function useDrawerBot<TBot>({
     }
     return undefined;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedBotId, listBots, fetched.bot]);
+  }, [selectedBotId, listBots, fetched.bot, transformKey]);
 
   const notFound =
     !!selectedBotId &&

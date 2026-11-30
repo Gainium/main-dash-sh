@@ -3,6 +3,7 @@ import {
   computeDealUnrealizedPnl,
   type DealPnlInput,
 } from '../lib/utils/dealUnrealizedPnl';
+import { IS_CLOUD } from '@/config/mode';
 import { logger } from '@/lib/loggerInstance';
 /* import { calculateBotValue } from '../utils/botValueCalculation'; */
 import { findUSDRate } from '@/lib/utils/unrealizedPnL';
@@ -681,6 +682,11 @@ export function transformDcaBotToBot(
       unPnlPerc = res.liveStats?.relativeValue || 0;
     }
   }
+  // The cloud server does not refresh DCA / combo `liveStats`, so there the
+  // fallbacks above are not a value to show: an open position that cannot be
+  // priced has none. Not 0 either, 0 is a real result.
+  const noLivePnl = IS_CLOUD && active && (useLiveStats || !botHasUsablePrices);
+  const noLiveCost = IS_CLOUD && active && useLiveStats;
 
   const usdRateBaseValues = Object.values(usdRatesBase);
   const basePrecision =
@@ -802,13 +808,13 @@ export function transformDcaBotToBot(
     totalProfitUsd,
     workingTimeNumber: workingTime,
     workingTime: resWork,
-    unPnl,
+    unPnl: noLivePnl ? undefined : unPnl,
     openDealsRealizedUsd,
     openDealsRealizedPerc,
     unPnlPending:
       active &&
       (useLiveStats || !botHasUsablePrices || getPricesFetchedAt() === 0),
-    unPnlFriendly: friendlyUsd(unPnl),
+    unPnlFriendly: noLivePnl ? undefined : friendlyUsd(unPnl),
     avgDaily,
     avgDailyFriendly: friendlyUsd(avgDaily),
     profitFriendly: friendlyUsd(totalProfitUsd, true),
@@ -825,16 +831,17 @@ export function transformDcaBotToBot(
     avgDailyPerc,
     annualizedReturn,
     profitPerc,
-    unPnlPerc,
+    unPnlPerc: noLivePnl ? undefined : unPnlPerc,
     maxValue,
-    currentValue: currentValues,
+    currentValue: noLiveCost ? undefined : currentValues,
     positionValue: active
       ? positionValue === undefined
         ? undefined
         : math.round(Math.abs(positionValue), 2)
       : 0,
     exchangeName: ex?.name ?? ex?.provider ?? res.exchange,
-    currentValueFriendly: !currentValues ? 'N/A' : friendlyUsd(currentValues),
+    currentValueFriendly:
+      noLiveCost || !currentValues ? 'N/A' : friendlyUsd(currentValues),
     maxValueFriendly: friendlyUsd(maxValue),
     usageTotal: res.settings.futures
       ? res.settings.coinm
@@ -960,16 +967,17 @@ export function comboOpenDealsRealizedUsd(bot: {
 export function splitBankedOpenDealProfit(bot: {
   totalProfitUsd?: number;
   profitPerc?: number;
-  unPnl?: number;
-  unPnlPerc?: number;
+  unPnl?: number | undefined;
+  unPnlPerc?: number | undefined;
   maxValue?: number;
   openDealsRealizedUsd?: number;
   openDealsRealizedPerc?: number;
 }): {
   realizedUsd: number;
   realizedPerc: number;
-  unrealizedUsd: number;
-  unrealizedPerc: number;
+  /** undefined when the bot's open position has no value (see `unPnl`). */
+  unrealizedUsd: number | undefined;
+  unrealizedPerc: number | undefined;
 } {
   const banked = bot.openDealsRealizedUsd || 0;
   const maxValue = bot.maxValue || 0;
@@ -978,7 +986,10 @@ export function splitBankedOpenDealProfit(bot: {
     // Same basis as the Overview: `profitPerc` is realized ÷ max cost.
     realizedPerc:
       (bot.profitPerc || 0) + (maxValue > 0 ? (banked / maxValue) * 100 : 0),
-    unrealizedUsd: (bot.unPnl || 0) - banked,
-    unrealizedPerc: (bot.unPnlPerc || 0) - (bot.openDealsRealizedPerc || 0),
+    unrealizedUsd: bot.unPnl === undefined ? undefined : bot.unPnl - banked,
+    unrealizedPerc:
+      bot.unPnl === undefined
+        ? undefined
+        : (bot.unPnlPerc || 0) - (bot.openDealsRealizedPerc || 0),
   };
 }

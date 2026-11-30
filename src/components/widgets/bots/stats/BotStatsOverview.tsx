@@ -68,9 +68,11 @@ export const BotStatsOverview: React.FC<BotStatsOverviewProps> = ({ vm }) => {
         />
         <Kpi
           label="Open P&L"
-          value={fmtPct(vm.openPnlPerc)}
-          sub={fmtUsd(vm.openPnlUsd)}
-          tone={vm.openPnlPerc >= 0 ? 'up' : 'down'}
+          value={vm.openPnlPerc === null ? '-' : fmtPct(vm.openPnlPerc)}
+          sub={vm.openPnlUsd === null ? '' : fmtUsd(vm.openPnlUsd)}
+          {...(vm.openPnlPerc === null
+            ? { grey: true }
+            : { tone: vm.openPnlPerc >= 0 ? ('up' as const) : ('down' as const) })}
         />
         {vm.maxEquityDdPerc !== null && (
           <Kpi

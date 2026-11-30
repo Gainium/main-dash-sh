@@ -16,7 +16,9 @@ import {
 import { formatOrderForDisplay, useBotOrders } from '@/hooks/useBotOrders';
 import { useDealOrders } from '@/hooks/useDealOrders';
 import { splitDealOrders } from '@/utils/orders/viewOrder';
+import { IS_CLOUD } from '@/config/mode';
 import { useDealsWithLivePnl } from '@/hooks/useLiveDealPnl';
+import { sumKnown } from '@/utils/bots/hedge/hedgeUnrealized';
 import { indicatorStore } from '@/stores/indicatorStore';
 import { useIndicatorVarValues } from '@/hooks/bots/global-variables/useIndicatorVarValues';
 import { chartIndicatorsContextFromSettings } from '@/utils/indicators/chartIndicatorUtils';
@@ -622,19 +624,33 @@ const BotDetailsDrawerInner: React.FC<BotDetailsDrawerProps> = React.memo(
     // Server-accurate combined unrealized for the Overview: sum the open
     // deals' unrealized (the mapper already zeroes inactive deals). Only
     // meaningful while the status toggle is on "open" (its default).
+    // Without open deals to sum (still loading, or the toggle is on closed)
+    // the cloud leaves it to the legs, which know whether they hold a position.
+    const hedgeHasOpenDeals =
+      hedgeDealsStatus === 'open' && hedgeDealsAsOpenTrades.length > 0;
+    const hedgeUseDeals = !IS_CLOUD || hedgeHasOpenDeals;
     const hedgeCombinedUnrealized = useMemo(
       () =>
-        hedgeDealsStatus === 'open'
-          ? hedgeDealsAsOpenTrades.reduce(
-              (sum, t) => sum + (t.unrealizedProfit || 0),
-              0
-            )
-          : 0,
-      [hedgeDealsAsOpenTrades, hedgeDealsStatus]
+        !hedgeUseDeals
+          ? undefined
+          : hedgeDealsStatus === 'open'
+            ? IS_CLOUD
+              ? sumKnown(
+                  hedgeDealsAsOpenTrades.map((t) =>
+                    t.active ? t.unrealizedProfit : 0
+                  )
+                )
+              : hedgeDealsAsOpenTrades.reduce(
+                  (sum, t) => sum + (t.unrealizedProfit || 0),
+                  0
+                )
+            : 0,
+      [hedgeDealsAsOpenTrades, hedgeDealsStatus, hedgeUseDeals]
     );
-    const hedgeCombinedPending =
-      hedgeDealsStatus === 'open' &&
-      hedgeDealsAsOpenTrades.some((t) => t.active && t.unrealizedPending);
+    const hedgeCombinedPending = hedgeUseDeals
+      ? hedgeDealsStatus === 'open' &&
+        hedgeDealsAsOpenTrades.some((t) => t.active && t.unrealizedPending)
+      : undefined;
 
     // Enrich each leg bot with server-accurate cost / value / unrealized
     // derived from its deals. The client price calc reads 0 for bots on
@@ -654,22 +670,30 @@ const BotDetailsDrawerInner: React.FC<BotDetailsDrawerProps> = React.memo(
           (s, d) => s + (d.usage?.maxUsd ?? d.usage?.max?.quote ?? 0),
           0
         );
-        const unrealized = legDeals.reduce((s, d) => {
-          const active = ['open', 'start', 'error'].includes(
-            String(d.status).toLowerCase()
-          );
-          const u =
-            (d as { unrealizedUsd?: number }).unrealizedUsd ??
-            d.stats?.unrealizedProfit ??
-            0;
-          return s + (active ? u : 0);
-        }, 0);
+        const unrealized = sumKnown(
+          legDeals.map((d) => {
+            const active = ['open', 'start', 'error'].includes(
+              String(d.status).toLowerCase()
+            );
+            if (!active) return 0;
+            return (
+              (d as { unrealizedUsd?: number }).unrealizedUsd ??
+              d.stats?.unrealizedProfit ??
+              (IS_CLOUD ? undefined : 0)
+            );
+          })
+        );
         return {
           ...leg,
           currentValue: cost,
-          value: cost + unrealized,
+          value: cost + (unrealized ?? 0),
           unPnl: unrealized,
-          unPnlPerc: cost > 0 ? (unrealized / cost) * 100 : 0,
+          unPnlPerc:
+            unrealized === undefined
+              ? undefined
+              : cost > 0
+                ? (unrealized / cost) * 100
+                : 0,
           unPnlPending: legDeals.some(
             (d) => (d as { unrealizedPending?: boolean }).unrealizedPending
           ),

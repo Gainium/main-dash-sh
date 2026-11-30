@@ -58,6 +58,11 @@ import { withServerFields } from '@/components/ui/data-table/serverSide';
 import { PartialCount } from '@/components/ui/large-account';
 import { computeHedgeUnPnl } from '@/utils/bots/hedge/computeHedgeUnPnl';
 import { useHedgeLegUnrealized } from '@/hooks/useHedgeLegUnrealized';
+import {
+  hedgeLegUnrealized,
+  sumKnown,
+} from '@/utils/bots/hedge/hedgeUnrealized';
+import { NoLiveValue } from '@/components/ui/no-live-value';
 import type { DrawerBot } from '@/types/bots/drawer';
 import {
   BotTypesEnum,
@@ -124,8 +129,8 @@ const formatPair = (bot: HedgeBot): string => {
 };
 
 type EnrichedHedgeBot = HedgeBot & {
-  __unPnl?: number;
-  __unPnlPerc?: number;
+  __unPnl?: number | undefined;
+  __unPnlPerc?: number | undefined;
   __totalProfitUsd?: number;
   __currentCost?: number;
   __positionValue?: number | undefined;
@@ -269,7 +274,9 @@ const HedgeComboBots = () => {
               (sum, leg) => sum + (leg.profitToday?.totalTodayUsd || 0),
               0
             ),
-            usedQuote: u?.currentValue ?? 0,
+            usedQuote:
+              u?.currentValue ??
+              legs.reduce((sum, leg) => sum + (leg.usage?.currentUsd ?? 0), 0),
             requiredQuote: u?.maxValue ?? 0,
             activeDeals: legs.reduce(
               (sum, leg) => sum + (leg.dealsInBot?.active || 0),
@@ -309,23 +316,41 @@ const HedgeComboBots = () => {
           ? (u?.legOpenDealsRealizedUsd?.short ?? 0)
           : 0;
         const longUn = longLeg
-          ? (legUnrealized.byLeg.get(longLeg._id) ?? 0) - longBanked
+          ? sumKnown([
+              hedgeLegUnrealized(
+                longLeg,
+                legUnrealized.byLeg,
+                legUnrealized.unvalued
+              ),
+              -longBanked,
+            ])
           : 0;
         const shortUn = shortLeg
-          ? (legUnrealized.byLeg.get(shortLeg._id) ?? 0) - shortBanked
+          ? sumKnown([
+              hedgeLegUnrealized(
+                shortLeg,
+                legUnrealized.byLeg,
+                legUnrealized.unvalued
+              ),
+              -shortBanked,
+            ])
           : 0;
-        const combinedUn = longUn + shortUn;
+        const combinedUn = sumKnown([longUn, shortUn]);
         const longPending = !!longLeg && legUnrealized.pending.has(longLeg._id);
         const shortPending =
           !!shortLeg && legUnrealized.pending.has(shortLeg._id);
-        const longCost = u?.legCost?.long ?? 0;
-        const shortCost = u?.legCost?.short ?? 0;
-        const currentCost = u?.currentValue ?? 0;
+        // undefined = no value, or no known cost to divide by.
+        const percOf = (value: number | undefined, cost: number | undefined) =>
+          value === undefined || cost === undefined
+            ? undefined
+            : cost
+              ? (value / cost) * 100
+              : 0;
         return {
           ...bot,
           __unPnl: combinedUn,
           __unPnlPerc:
-            currentCost > 0 ? (combinedUn / currentCost) * 100 : 0,
+            percOf(combinedUn, u?.currentValue),
           __totalProfitUsd: totalProfitUsd + longBanked + shortBanked,
           __currentCost: u?.currentValue,
           __positionValue: u?.positionValue,
@@ -340,8 +365,8 @@ const HedgeComboBots = () => {
           __unPnlPending: longPending || shortPending,
           __legUnPnlPending: { long: longPending, short: shortPending },
           __legUnPnlPerc: {
-            long: longCost > 0 ? (longUn / longCost) * 100 : 0,
-            short: shortCost > 0 ? (shortUn / shortCost) * 100 : 0,
+            long: percOf(longUn, u?.legCost?.long),
+            short: percOf(shortUn, u?.legCost?.short),
           },
         };
       }),
@@ -388,7 +413,9 @@ const HedgeComboBots = () => {
       longBot: build(StrategyEnum.long),
       shortBot: build(StrategyEnum.short),
     };
-  }, [selectedHedgeBot, exchanges]);
+    // unPnlMap: a new price snapshot re-prices the legs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedHedgeBot, exchanges, unPnlMap]);
 
   const drawerPrimaryBot = longBot ?? shortBot;
 
@@ -568,13 +595,24 @@ const HedgeComboBots = () => {
       {
         id: 'currentCost',
         header: 'Cost',
-        accessorFn: (row) => row.__currentCost ?? 0,
-        cell: ({ getValue }) => (
-          <span className="text-sm">
-            {privacyMode ? '***' : formatUsd(getValue() as number)}
-          </span>
-        ),
+        accessorFn: (row) => row.__currentCost,
+        sortUndefined: 'last',
+        cell: ({ getValue }) => {
+          const cost = getValue() as number | undefined;
+          return (
+            <span className="text-sm">
+              {privacyMode ? (
+                '***'
+              ) : cost === undefined ? (
+                <NoLiveValue waiting />
+              ) : (
+                formatUsd(cost)
+              )}
+            </span>
+          );
+        },
         meta: {
+          totalsMayLackValues: true,
           description: BOT_METRIC_DESCRIPTIONS.hedge.currentCost,
           filterType: 'number' as const,
           enableTotalsRow: true,
@@ -715,11 +753,12 @@ const HedgeComboBots = () => {
         header: 'Unrealized PnL',
         // Deal-derived unrealized enriched onto the row (client value reads 0
         // for price-feed-less exchanges).
-        accessorFn: (row) => row.__unPnl ?? 0,
+        accessorFn: (row) => row.__unPnl,
+        sortUndefined: 'last',
         cell: ({ row }) => (
           <ProfitAndPerc
-            value={row.original.__unPnl ?? 0}
-            percentage={row.original.__unPnlPerc ?? 0}
+            value={row.original.__unPnl}
+            percentage={row.original.__unPnlPerc}
             privacyMode={privacyMode}
             size="sm"
             pending={row.original.__unPnlPending}
@@ -727,6 +766,7 @@ const HedgeComboBots = () => {
         ),
         meta: {
           description: BOT_METRIC_DESCRIPTIONS.hedge.comboUnrealizedPnl,
+          totalsMayLackValues: true,
           filterType: 'number' as const,
           enableTotalsRow: true,
           totalsDefaultAggregation: 'sum',
@@ -753,18 +793,30 @@ const HedgeComboBots = () => {
         // unrealized the parent enriched onto the row — the same two figures
         // the columns beside this one show.
         accessorFn: (row) =>
-          (row.__totalProfitUsd ?? row.profit?.totalUsd ?? 0) +
-          (row.__unPnl ?? 0),
+          row.__unPnl === undefined
+            ? undefined
+            : (row.__totalProfitUsd ?? row.profit?.totalUsd ?? 0) +
+              row.__unPnl,
+        sortUndefined: 'last',
         cell: ({ row }) => {
+          const unrealized = row.original.__unPnl;
           const net =
-            (row.original.__totalProfitUsd ??
-              row.original.profit?.totalUsd ??
-              0) + (row.original.__unPnl ?? 0);
-          const cost = row.original.__currentCost ?? 0;
+            unrealized === undefined
+              ? undefined
+              : (row.original.__totalProfitUsd ??
+                  row.original.profit?.totalUsd ??
+                  0) + unrealized;
+          const cost = row.original.__currentCost;
           return (
             <ProfitAndPerc
               value={net}
-              percentage={cost > 0 ? (net / cost) * 100 : 0}
+              percentage={
+                net === undefined || cost === undefined
+                  ? undefined
+                  : cost > 0
+                    ? (net / cost) * 100
+                    : 0
+              }
               privacyMode={privacyMode}
               size="sm"
               pending={row.original.__unPnlPending}
@@ -773,6 +825,7 @@ const HedgeComboBots = () => {
         },
         meta: {
           description: BOT_METRIC_DESCRIPTIONS.hedge.netPnl,
+          totalsMayLackValues: true,
           filterType: 'number', reportingUsd: true as const,
           enableTotalsRow: true,
           totalsDefaultAggregation: 'sum',

@@ -16,7 +16,10 @@ import { InfoIcon, Tooltip } from '@/components/ui/tooltip';
 import { BOT_METRIC_DESCRIPTIONS } from '@/lib/botMetricDescriptions';
 import { getDrawerWidgetsForBot } from '@/components/bots/drawerWidgetConfig';
 import DrawerWidgetRenderer from '@/components/widgets/bots/drawer/DrawerWidgetRenderer';
+import { NoLiveValue } from '@/components/ui/no-live-value';
+import { IS_CLOUD } from '@/config/mode';
 import type { DrawerBot } from '@/types/bots/drawer';
+import { sumKnown } from '@/utils/bots/hedge/hedgeUnrealized';
 
 // Widgets that belong to other tabs (Deals/Events/Settings/Webhook/etc.) — the
 // Overview renders everything except these, same as the single-bot drawer.
@@ -127,9 +130,9 @@ export interface HedgeOverviewPanelProps {
    * exchanges missing from the price feed (e.g. Kraken futures). Falls back
    * to summing the leg bots when undefined.
    */
-  unrealizedUsd?: number;
+  unrealizedUsd?: number | undefined;
   /** Some open deal's unrealized is not live yet (see PendingLiveValue). */
-  unrealizedPending?: boolean;
+  unrealizedPending?: boolean | undefined;
   privacyMode?: boolean;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   onTradeSelect?: (trade: any) => void;
@@ -148,12 +151,25 @@ const HedgeOverviewPanel: React.FC<HedgeOverviewPanelProps> = ({
   // sum is reliable. Unrealized is taken from the deal-derived value when
   // available (the client price calc reads 0 for price-feed-less exchanges),
   // otherwise we fall back to summing the legs.
-  const currentValue =
-    (longBot?.currentValue ?? 0) + (shortBot?.currentValue ?? 0);
+  // On the cloud an open leg that cannot be valued leaves the sum without a
+  // value; a missing leg counts as 0.
+  const legSum = (
+    long: number | undefined,
+    short: number | undefined
+  ): number | undefined =>
+    IS_CLOUD
+      ? sumKnown([longBot ? long : 0, shortBot ? short : 0])
+      : (long ?? 0) + (short ?? 0);
+  const currentValue = legSum(longBot?.currentValue, shortBot?.currentValue);
   const maxValue = (longBot?.maxValue ?? 0) + (shortBot?.maxValue ?? 0);
-  const legUnPnlSum = (longBot?.unPnl ?? 0) + (shortBot?.unPnl ?? 0);
+  const legUnPnlSum = legSum(longBot?.unPnl, shortBot?.unPnl);
   const unPnlValue = unrealizedUsd ?? legUnPnlSum;
-  const unPnlPerc = currentValue > 0 ? (unPnlValue / currentValue) * 100 : 0;
+  const unPnlPerc =
+    unPnlValue === undefined || currentValue === undefined
+      ? undefined
+      : currentValue > 0
+        ? (unPnlValue / currentValue) * 100
+        : 0;
   const avgDaily = (longBot?.avgDaily ?? 0) + (shortBot?.avgDaily ?? 0);
   const avgDailyPerc = maxValue > 0 ? (avgDaily / maxValue) * 100 : 0;
   const annualizedReturn = avgDailyPerc * 365;
@@ -168,7 +184,7 @@ const HedgeOverviewPanel: React.FC<HedgeOverviewPanelProps> = ({
           </span>
         </div>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-          <StatTile label="Cost" tooltip={BOT_METRIC_DESCRIPTIONS.hedge.currentCost}>{money(currentValue, privacyMode)}</StatTile>
+          <StatTile label="Cost" tooltip={BOT_METRIC_DESCRIPTIONS.hedge.currentCost}>{!privacyMode && currentValue === undefined ? (<NoLiveValue waiting />) : (money(currentValue ?? 0, privacyMode))}</StatTile>
           <StatTile label="Max cost" tooltip={BOT_METRIC_DESCRIPTIONS.hedge.maxCost}>
             <span className="text-muted-foreground">
               {money(maxValue, privacyMode)}

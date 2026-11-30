@@ -4120,8 +4120,9 @@ export type AdditionalBotData = {
   annualizedReturn?: number;
   profitPerc?: number;
   fullProfitPerc?: number;
-  unPnl?: number;
-  unPnlPerc?: number;
+  /** undefined: an open position that cannot be valued (no live price). */
+  unPnl?: number | undefined;
+  unPnlPerc?: number | undefined;
   /** Combo: grid profit already banked by the open deals (inside `unPnl`), USD. */
   openDealsRealizedUsd?: number;
   /** `openDealsRealizedUsd` as a percent on `unPnlPerc`'s basis. */
@@ -4129,13 +4130,14 @@ export type AdditionalBotData = {
   /** Open bot whose unPnl is the server's saved value or priced from the persisted price snapshot, not a live price yet. */
   unPnlPending?: boolean;
   maxValue?: number;
-  currentValue?: number;
+  /** Cost in use, USD; undefined when no price has loaded to convert it. */
+  currentValue?: number | undefined;
   /** Open position at the current price (|size| × price), USD. */
   positionValue?: number | undefined;
   exchangeName?: string;
   currentValueFriendly?: string;
   maxValueFriendly?: string;
-  unPnlFriendly?: string;
+  unPnlFriendly?: string | undefined;
   usageTotal?: number;
   usageTootltip?: string;
   transactionsCountFriendly?: {

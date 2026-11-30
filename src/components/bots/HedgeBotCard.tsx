@@ -11,6 +11,8 @@
  * profit) and the dropdown's start/stop calls `changeStatus` with the
  * hedge id + hedge type, with optimistic store update + rollback.
  */
+import type { HedgeLegFigures } from '@/utils/bots/hedge/computeHedgeUnPnl';
+import { NoLiveValue } from '../ui/no-live-value';
 import { motion } from 'framer-motion';
 import { useReportingCurrency } from '@/hooks/useReportingCurrency';
 import { dcaBotProfitUsdForReporting } from '@/utils/bots/reportingProfit';
@@ -56,15 +58,15 @@ interface HedgeBotCardProps {
   privacyMode?: boolean;
   /** Combined long+short unrealized PnL (USD) — passed in by the list
    *  page so the card displays the same value the table column shows. */
-  unPnl?: number;
+  unPnl?: number | undefined;
   /** Combined unrealized PnL percentage relative to total max value. */
-  unPnlPerc?: number;
+  unPnlPerc?: number | undefined;
   /** Combined long+short realized profit (USD). The hedge wrapper's own
    *  `profit.totalUsd` is not aggregated by the backend, so the list
    *  page sums it from the legs and feeds it in here. */
   totalProfitUsd?: number;
   /** Combined current cost (USD) across legs. */
-  currentCost?: number;
+  currentCost?: number | undefined;
   /** Combined max cost (USD) across legs. */
   maxCost?: number;
   /** Combined daily avg profit (USD) and percentage. */
@@ -75,12 +77,12 @@ interface HedgeBotCardProps {
   /** Per-leg utilisation percentage (0–100). */
   legUsage?: { long?: number; short?: number };
   /** Per-leg current cost (USD). */
-  legCost?: { long?: number; short?: number };
+  legCost?: HedgeLegFigures;
   /** Per-leg max cost (USD). */
   legMaxCost?: { long?: number; short?: number };
   /** Per-leg unrealized PnL (USD) and percentage. */
-  legUnPnl?: { long?: number; short?: number };
-  legUnPnlPerc?: { long?: number; short?: number };
+  legUnPnl?: HedgeLegFigures;
+  legUnPnlPerc?: HedgeLegFigures;
   /** Combined / per-leg unrealized not live yet (see PendingLiveValue). */
   unPnlPending?: boolean | undefined;
   legUnPnlPending?: { long?: boolean; short?: boolean };
@@ -114,12 +116,12 @@ const HedgeLegTile: React.FC<{
   usagePercent?: number;
   /** Per-leg cost (USD) and max-cost ceiling — same numbers the
    *  standalone card renders in its "Cost" tile. */
-  cost?: number;
+  cost?: number | undefined;
   maxCost?: number;
   /** Per-leg unrealized PnL (USD) and percentage against the leg's
    *  own max value. */
-  unPnl?: number;
-  unPnlPerc?: number;
+  unPnl?: number | undefined;
+  unPnlPerc?: number | undefined;
   unPnlPending?: boolean | undefined;
 }> = ({
   leg,
@@ -189,10 +191,18 @@ const HedgeLegTile: React.FC<{
           title={
             privacyMode
               ? '***'
-              : `${formatUsd(cost ?? 0)} / ${formatUsd(maxCost ?? 0)} max`
+              : leg && cost === undefined
+                ? undefined
+                : `${formatUsd(cost ?? 0)} / ${formatUsd(maxCost ?? 0)} max`
           }
         >
-          {privacyMode ? '***' : formatUsd(cost ?? 0)}
+          {privacyMode ? (
+            '***'
+          ) : leg && cost === undefined ? (
+            <NoLiveValue waiting />
+          ) : (
+            formatUsd(cost ?? 0)
+          )}
         </span>
       </div>
       <div className="mt-1 flex items-center justify-between gap-2 text-xs">
@@ -215,8 +225,8 @@ const HedgeLegTile: React.FC<{
       <div className="mt-1 flex items-center justify-between gap-2 text-xs">
         <span className="text-muted-foreground">Unrealized</span>
         <ProfitAndPerc
-          value={unPnl ?? 0}
-          percentage={unPnlPerc ?? 0}
+          value={leg ? unPnl : 0}
+          percentage={leg ? unPnlPerc : 0}
           privacyMode={privacyMode}
           chipPosition="right"
           size="xs"
@@ -451,8 +461,8 @@ const HedgeBotCardComponent: React.FC<HedgeBotCardProps> = ({
                 Unrealized PnL
               </div>
               <ProfitAndPerc
-                value={unPnl ?? 0}
-                percentage={unPnlPerc ?? 0}
+                value={unPnl}
+                percentage={unPnlPerc}
                 privacyMode={privacyMode}
                 chipPosition="bottom"
                 size="md"
@@ -474,10 +484,18 @@ const HedgeBotCardComponent: React.FC<HedgeBotCardProps> = ({
                 title={
                   privacyMode
                     ? '***'
-                    : formatUsd(currentCost ?? 0)
+                    : currentCost === undefined
+                      ? undefined
+                      : formatUsd(currentCost)
                 }
               >
-                {privacyMode ? '***' : formatUsd(currentCost ?? 0)}
+                {privacyMode ? (
+                  '***'
+                ) : currentCost === undefined ? (
+                  <NoLiveValue waiting />
+                ) : (
+                  formatUsd(currentCost)
+                )}
               </div>
               <div className="text-muted-foreground text-xs truncate">
                 {privacyMode

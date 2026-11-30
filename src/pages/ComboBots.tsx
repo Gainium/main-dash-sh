@@ -37,6 +37,8 @@ import {
 } from '@/lib/extensions/botListExtensions';
 import { BotUsageCell } from '../components/bots/BotUsageCell';
 import { Skeleton } from '@/components/ui/skeleton';
+import { NoLiveValue } from '@/components/ui/no-live-value';
+import { IS_CLOUD } from '@/config/mode';
 import { BotDetailsDrawer } from '../components/bots/BotDetailsDrawer';
 import MainLayout from '../components/layout/MainLayout';
 import WidgetContainer from '../components/layout/WidgetContainer';
@@ -436,7 +438,16 @@ const ComboBots: React.FC = () => {
     shareId,
     listLoading: botsLoading,
     transformRaw: (raw) =>
-      transformDcaBotToBot(raw as ComboBot, [], [], true, [], undefined),
+      transformDcaBotToBot(
+        raw as ComboBot,
+        [],
+        // The cloud has no server value to fall back on, so price it here.
+        IS_CLOUD ? stableDependencies.prices : [],
+        true,
+        [],
+        undefined
+      ),
+    transformKey: IS_CLOUD ? stableDependencies.prices : undefined,
   });
 
   // Register cache status to show stale indicator and auto revalidation
@@ -840,15 +851,22 @@ const ComboBots: React.FC = () => {
       {
         id: 'unPnl',
         accessorFn: (row) => splitBankedOpenDealProfit(row).unrealizedUsd,
+        sortUndefined: 'last',
         header: 'UNREALIZED PNL',
         meta: {
           description: BOT_METRIC_DESCRIPTIONS.combo.comboUnrealizedPnl,
+          totalsMayLackValues: true,
           filterType: 'number',
           enableTotalsRow: true,
           totalsDefaultAggregation: 'sum',
         },
         aggregationFn: 'sum',
         cell: ({ row }) => {
+          if (row.original.unPnl === undefined) {
+            return (
+              <NoLiveValue waiting={row.original.currentValue === undefined} />
+            );
+          }
           if (row.original.isActive && row.original.loadedPrices === false) {
             return <Skeleton className="h-4 w-16" />;
           }
@@ -923,17 +941,24 @@ const ComboBots: React.FC = () => {
         header: 'NET PNL',
         meta: {
           description: BOT_METRIC_DESCRIPTIONS.combo.netPnl,
+          totalsMayLackValues: true,
           filterType: 'number',
           enableTotalsRow: true,
           totalsDefaultAggregation: 'sum',
         },
         aggregationFn: 'sum',
+        sortUndefined: 'last',
         accessorFn: (row) => {
+          if (row.unPnl === undefined) return undefined;
           const totalProfit = row.totalProfitUsd ?? 0;
-          const unrealized = row.unPnl ?? 0;
-          return totalProfit + unrealized;
+          return totalProfit + row.unPnl;
         },
         cell: ({ row }) => {
+          if (row.original.unPnl === undefined) {
+            return (
+              <NoLiveValue waiting={row.original.currentValue === undefined} />
+            );
+          }
           if (row.original.isActive && row.original.loadedPrices === false) {
             return <Skeleton className="h-4 w-16" />;
           }
@@ -974,14 +999,21 @@ const ComboBots: React.FC = () => {
           description: BOT_METRIC_DESCRIPTIONS.combo.netPnlPerc,
           filterType: 'number',
         },
+        sortUndefined: 'last',
         accessorFn: (row) => {
+          if (row.unPnl === undefined) return undefined;
           const totalProfit = row.totalProfitUsd ?? 0;
-          const unrealized = row.unPnl ?? 0;
+          const unrealized = row.unPnl;
           const netPnl = totalProfit + unrealized;
           const cost = row.currentValue || row.maxValue || 0;
           return cost > 0 ? (netPnl / cost) * 100 : 0;
         },
         cell: ({ row }) => {
+          if (row.original.unPnl === undefined) {
+            return (
+              <NoLiveValue waiting={row.original.currentValue === undefined} />
+            );
+          }
           if (row.original.isActive && row.original.loadedPrices === false) {
             return <Skeleton className="h-4 w-12" />;
           }
@@ -1034,14 +1066,17 @@ const ComboBots: React.FC = () => {
         header: 'CURRENT COST',
         meta: {
           description: BOT_METRIC_DESCRIPTIONS.combo.currentCost,
+          totalsMayLackValues: true,
           filterType: 'number',
           enableTotalsRow: true,
           totalsDefaultAggregation: 'sum',
         },
         aggregationFn: 'sum',
+        sortUndefined: 'last',
         cell: ({ getValue }) => {
-          const cost = getValue() as number;
-          return <span>{privacyMode ? '***' : formatUsd(cost)}</span>;
+          const cost = getValue() as number | undefined;
+          if (!privacyMode && cost === undefined) return <NoLiveValue waiting />;
+          return <span>{privacyMode ? '***' : formatUsd(cost ?? 0)}</span>;
         },
         footerValue: (value: number) => (
           <span className="font-bold">
@@ -1061,6 +1096,11 @@ const ComboBots: React.FC = () => {
         aggregationFn: 'sum',
         sortUndefined: 'last',
         cell: ({ row }) => {
+          if (row.original.unPnl === undefined) {
+            return (
+              <NoLiveValue waiting={row.original.currentValue === undefined} />
+            );
+          }
           if (row.original.isActive && row.original.loadedPrices === false) {
             return <Skeleton className="h-4 w-16" />;
           }
