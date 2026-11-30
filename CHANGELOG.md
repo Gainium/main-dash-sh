@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.140.12] - 2026-11-30
+
+### Fixed
+
+- Cloud: DCA, combo and hedge bots show no value, instead of a saved one, for unrealized and net PnL and cost in use while there is no live price; table totals say how many rows they cover. Self-hosted keeps the server's value
+
 ## [2.140.11] - 2026-11-29
 
 ### Fixed
