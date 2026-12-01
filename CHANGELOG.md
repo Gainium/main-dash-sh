@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.140.18] - 2026-12-01
+
+### Fixed
+
+- Stochastic indicator on charts now applies Smooth K and Smooth D to the matching %K/%D smoothing inputs instead of swapping them
+
 ## [2.140.17] - 2026-12-01
 
 ### Added
