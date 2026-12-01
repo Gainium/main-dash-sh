@@ -520,8 +520,9 @@ const buildInputs = (
     case IndicatorEnum.stoch:
       return {
         in_0: toNumber(indicator.length, 14),
-        in_1: toNumber(indicator.stochSmoothD, 1),
-        in_2: toNumber(indicator.stochSmoothK, 3),
+        // Study inputs: in_1 = %K Smoothing, in_2 = %D Smoothing.
+        in_1: toNumber(indicator.stochSmoothK, 1),
+        in_2: toNumber(indicator.stochSmoothD, 3),
       };
     case IndicatorEnum.stochRSI:
       return {
