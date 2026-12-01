@@ -4,6 +4,10 @@ import { Link as RouterLink } from 'react-router-dom';
 
 import { useWebhookEligibility } from '@/hooks/useWebhookEligibility';
 import {
+  useBotWebhookOptions,
+  useUpdateBotWebhookOptions,
+} from '@/hooks/useBotWebhooks';
+import {
   trackWebhookCopyInteraction,
   trackWebhookSurfaceView,
   trackWebhookUpgradeClick,
@@ -659,10 +663,8 @@ export const DrawerWebhookInfo: React.FC<DrawerWebhookInfoProps> = ({
   );
   const [copiedItem, setCopiedItem] = useState<string | null>(null);
 
-  // Outgoing webhook state
-  const [outgoingWebhooks, setOutgoingWebhooks] = useState<BotWebhookOption[]>(
-    []
-  );
+  // Outgoing webhook drafts: added with "Add Webhook" but not saved yet.
+  const [outgoingDrafts, setOutgoingDrafts] = useState<BotWebhookOption[]>([]);
   const [openOutgoing, setOpenOutgoing] = useState<string[]>([]);
 
   const eligibility = useWebhookEligibility({
@@ -673,6 +675,31 @@ export const DrawerWebhookInfo: React.FC<DrawerWebhookInfoProps> = ({
   const { canInteract, showUpgradeMessage, showDowngradeWarning } = eligibility;
   const resolvedBotId = bot?._id ?? botId ?? null;
   const viewTrackedRef = useRef(false);
+
+  // Stored outgoing webhooks — loaded and saved through the same dedicated
+  // webhook-options API as the bot form. Cloud-only, and fetched only while
+  // the Outgoing tab is shown.
+  const { data: webhookOptionsResult } = useBotWebhookOptions(
+    IS_CLOUD && selectedTab === 'outgoing'
+      ? (resolvedBotId ?? undefined)
+      : undefined
+  );
+  const updateWebhooks = useUpdateBotWebhookOptions(
+    resolvedBotId ?? undefined
+  );
+  const storedWebhooks: BotWebhookOption[] = useMemo(
+    () => webhookOptionsResult?.data ?? [],
+    [webhookOptionsResult]
+  );
+  const outgoingWebhooks: BotWebhookOption[] = useMemo(
+    () => [
+      ...storedWebhooks,
+      ...outgoingDrafts.filter(
+        (d) => !storedWebhooks.some((w) => w.uuid === d.uuid)
+      ),
+    ],
+    [storedWebhooks, outgoingDrafts]
+  );
 
   useEffect(() => {
     if (!resolvedBotId) {
@@ -781,20 +808,33 @@ export const DrawerWebhookInfo: React.FC<DrawerWebhookInfoProps> = ({
     [outgoingWebhooks]
   );
 
-  const handleSaveOutgoing = useCallback((data: BotWebhookOption) => {
-    setOutgoingWebhooks((prev) => {
-      const exists = prev.find((w) => w.uuid === data.uuid);
-      if (!exists) return [...prev, data];
-      return prev.map((w) => (w.uuid === data.uuid ? data : w));
-    });
-    // TODO: call API to persist
-  }, []);
+  // The backend replaces the stored list with what it receives, so send the
+  // complete list after each change (as the bot form does).
+  const { mutate: persistWebhooks } = updateWebhooks;
+  const handleSaveOutgoing = useCallback(
+    (data: BotWebhookOption) => {
+      const isStored = storedWebhooks.some((w) => w.uuid === data.uuid);
+      const next = isStored
+        ? storedWebhooks.map((w) => (w.uuid === data.uuid ? data : w))
+        : [...storedWebhooks, data];
+      persistWebhooks(next, {
+        onSuccess: () =>
+          setOutgoingDrafts((prev) => prev.filter((d) => d.uuid !== data.uuid)),
+      });
+    },
+    [storedWebhooks, persistWebhooks]
+  );
 
-  const handleDeleteOutgoing = useCallback((uuid: string) => {
-    setOutgoingWebhooks((prev) => prev.filter((w) => w.uuid !== uuid));
-    setOpenOutgoing((prev) => prev.filter((id) => id !== uuid));
-    // TODO: call API to persist
-  }, []);
+  const handleDeleteOutgoing = useCallback(
+    (uuid: string) => {
+      if (storedWebhooks.some((w) => w.uuid === uuid)) {
+        persistWebhooks(storedWebhooks.filter((w) => w.uuid !== uuid));
+      }
+      setOutgoingDrafts((prev) => prev.filter((d) => d.uuid !== uuid));
+      setOpenOutgoing((prev) => prev.filter((id) => id !== uuid));
+    },
+    [storedWebhooks, persistWebhooks]
+  );
 
   const allTriggers = Object.values(BotWebhookOptionTriggerEnum).filter(
     (v) => typeof v === 'string'
@@ -816,7 +856,7 @@ export const DrawerWebhookInfo: React.FC<DrawerWebhookInfoProps> = ({
       body: JSON.stringify(OUTGOING_DEFAULT_PAYLOAD, null, 2),
       uuid,
     };
-    setOutgoingWebhooks((prev) => [...prev, newWebhook]);
+    setOutgoingDrafts((prev) => [...prev, newWebhook]);
     setOpenOutgoing((prev) => [...prev, uuid]);
   }, [canAddOutgoing, allTriggers, bannedTriggers]);
 
