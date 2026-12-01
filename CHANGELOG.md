@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.140.15] - 2026-12-01
+
+### Fixed
+
+- Bot drawer Outgoing webhooks tab now lists the bot's saved webhooks and saves added, edited and deleted webhooks
+
 ## [2.140.14] - 2026-12-01
 
 ### Fixed
