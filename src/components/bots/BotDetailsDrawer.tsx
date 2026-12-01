@@ -64,6 +64,18 @@ import React, {
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { TradeDetailContent } from '../../components/trades/TradeDetailContent';
 import { DealDetailActions } from '@/features/deals/detail/DealDetailActions';
+import {
+  DealNavArrows,
+  DealNavTitle,
+} from '@/features/deals/detail/DealNavigator';
+import {
+  createDealNavList,
+  dealPosition,
+  pageOfPosition,
+  type DealNavList,
+} from '@/features/deals/detail/dealNavigation';
+import { useDealNavigation } from '@/features/deals/detail/useDealNavigation';
+import { useTablePreferencesStore } from '@/stores/tablePreferencesStore';
 import { useDealDetailView } from '@/features/deals/detail/useDealDetailView';
 import { ShareBotDialog } from '../../features/bots/shared/runtime/dialogs/ShareBotDialog';
 import { useBotViewTracking } from '../../hooks/useBotAnalytics';
@@ -208,6 +220,7 @@ export interface TradeDetails {
   compoundBreakdown?: CompoundBreakdownEntry[] | undefined;
   botId?: string;
   pair?: string;
+  active?: boolean;
 }
 
 interface BotDetailsDrawerProps {
@@ -408,6 +421,11 @@ const BotDetailsDrawerInner: React.FC<BotDetailsDrawerProps> = React.memo(
     );
     const [editingTrade, setEditingTrade] = useState<DCADeals[] | null>(null);
     const [chartTrade, setChartTrade] = useState<TradeDetails | null>(null);
+    // The list the open deal came from, frozen when its details opened. Kept
+    // after Back, so the list returns to the same Open/Closed side.
+    const [navList, setNavList] = useState<DealNavList<TradeDetails> | null>(
+      null
+    );
     // Declared with the other view state: `handleEditDeal` (above the old
     // declaration site) points the chart at the edited deal's pair.
     const [dealSymbol, setDealSymbol] = useState<string | null>(null);
@@ -427,6 +445,7 @@ const BotDetailsDrawerInner: React.FC<BotDetailsDrawerProps> = React.memo(
       setSelectedTrade(null);
       setEditingTrade(null);
       setChartTrade(null);
+      setNavList(null);
       setDealSymbol(null);
     }, [bot._id]);
 
@@ -895,6 +914,7 @@ const BotDetailsDrawerInner: React.FC<BotDetailsDrawerProps> = React.memo(
         setSelectedTrade(null);
         setEditingTrade(null);
         setChartTrade(null);
+        setNavList(null);
 
         // Clear tab parameter from URL
         const newParams = new URLSearchParams(searchParams);
@@ -926,12 +946,20 @@ const BotDetailsDrawerInner: React.FC<BotDetailsDrawerProps> = React.memo(
       setDeepLinkConsumed(true);
     }, []);
 
+    const showDealOnChart = useCallback((trade: TradeDetails) => {
+      const symbol =
+        typeof trade.symbol === 'string' ? trade.symbol : trade.symbol.symbol;
+      if (symbol) setDealSymbol(symbol);
+    }, []);
+
     // Handler for when a trade is clicked in the deals table
     const handleTradeSelect = useCallback(
-      (trade: TradeDetails) => {
+      (trade: TradeDetails, list?: DealNavList<TradeDetails>) => {
         setSelectedTrade(trade);
         setViewMode('trade');
         setChartTrade(null);
+        setNavList(list ?? null);
+        showDealOnChart(trade);
         // Reflect the open deal in the URL so it's deep-linkable / shareable.
         setSearchParams(
           (prev) => {
@@ -943,17 +971,72 @@ const BotDetailsDrawerInner: React.FC<BotDetailsDrawerProps> = React.memo(
           { replace: true }
         );
       },
-      [setSearchParams]
+      [setSearchParams, showDealOnChart]
+    );
+    // Step to another deal of the same list; the details stay open.
+    const handleTradeNavigate = useCallback(
+      (listed: TradeDetails) => {
+        // A hedge deal is not in the live store: show its current row, not
+        // the one frozen with the list.
+        const current = hedgeDealsAsOpenTrades.find((t) => t.id === listed.id);
+        const trade =
+          (current as unknown as TradeDetails | undefined) ?? listed;
+        setSelectedTrade(trade);
+        showDealOnChart(trade);
+        setSearchParams(
+          (prev) => {
+            const next = new URLSearchParams(prev);
+            next.set('dealId', trade.id);
+            return next;
+          },
+          { replace: true }
+        );
+      },
+      [setSearchParams, showDealOnChart, hedgeDealsAsOpenTrades]
+    );
+    // Hedge lists only: an open deal the settled open list no longer has.
+    const hasHedgeDealEnded = useCallback(
+      (deal: TradeDetails) =>
+        isHedge &&
+        hedgeDealsStatus === 'open' &&
+        !hedgeDealsLoading &&
+        !hedgeDealsFetching &&
+        !hedgeDealsAsOpenTrades.some((t) => t.id === deal.id && t.active),
+      [
+        isHedge,
+        hedgeDealsStatus,
+        hedgeDealsLoading,
+        hedgeDealsFetching,
+        hedgeDealsAsOpenTrades,
+      ]
     );
 
     // Handler to go back to bot view. Memoized so realtime socket updates
     // (which re-render this drawer via the deal/order stores) don't hand a
     // fresh `onClose` identity to child drawers on every notification.
+    // The deal last viewed stays selected, on the page of the list it is on.
+    const lastViewedRef = useRef({ selectedTrade, navList });
+    lastViewedRef.current = { selectedTrade, navList };
     const handleBackToBot = useCallback(() => {
+      const { selectedTrade: viewed, navList: list } = lastViewedRef.current;
+      if (viewed && list?.tableId) {
+        const prefs = useTablePreferencesStore.getState();
+        const pageSize =
+          list.paging?.pageSize ??
+          prefs.getPreferences(list.tableId)?.pagination?.pageSize ??
+          10;
+        const position = dealPosition(list, viewed.id);
+        if (position > 0) {
+          prefs.setPagination(list.tableId, {
+            pageSize,
+            pageIndex: pageOfPosition(position, pageSize),
+          });
+        }
+      }
       setViewMode('bot');
       setSelectedTrade(null);
       setEditingTrade(null);
-      setChartTrade(null);
+      setChartTrade(viewed);
       setSearchParams(
         (prev) => {
           const next = new URLSearchParams(prev);
@@ -1186,6 +1269,19 @@ const BotDetailsDrawerInner: React.FC<BotDetailsDrawerProps> = React.memo(
         ? () => handleEditDeal([rawDeal as DCADeals])
         : undefined,
     });
+    const dealNav = useDealNavigation<TradeDetails>({
+      list: navList,
+      onListChange: setNavList,
+      currentId:
+        actualOpen && viewMode === 'trade' ? (selectedTrade?.id ?? '') : '',
+      blocked: !!dealView.openActionId,
+      hasEnded: hasHedgeDealEnded,
+      onGoTo: handleTradeNavigate,
+    });
+    // Leaving the Deals tab forgets the list Back would return to.
+    useEffect(() => {
+      if (activeTab !== 'deals') setNavList(null);
+    }, [activeTab]);
     // The chart panel below is memoized; it takes only the picker's own
     // (stable) values, not the whole view, which is new on every render.
     const {
@@ -1295,9 +1391,9 @@ const BotDetailsDrawerInner: React.FC<BotDetailsDrawerProps> = React.memo(
     // without it the click would be invisible, so fall back to opening the
     // deal details view there.
     const onTradeChartSelect = useCallback(
-      (trade: TradeDetails) => {
+      (trade: TradeDetails, list?: DealNavList<TradeDetails>) => {
         if (isMobile || isLeftPanelCollapsed) {
-          handleTradeSelect(trade);
+          handleTradeSelect(trade, list);
           return;
         }
         setChartTrade(trade);
@@ -1329,6 +1425,9 @@ const BotDetailsDrawerInner: React.FC<BotDetailsDrawerProps> = React.memo(
           onTradeChartSelect,
           onEditDeal: handleEditDeal,
           externalSelectedDealId: chartTrade?.id ?? null,
+          ...(navList?.tab
+            ? { initialTab: navList.tab, revealSelected: true }
+            : {}),
           autoOpenDealId,
           onAutoOpenHandled: handleAutoOpenHandled,
         },
@@ -1344,6 +1443,7 @@ const BotDetailsDrawerInner: React.FC<BotDetailsDrawerProps> = React.memo(
       onTradeChartSelect,
       handleEditDeal,
       chartTrade?.id,
+      navList?.tab,
       autoOpenDealId,
       handleAutoOpenHandled,
     ]);
@@ -1878,8 +1978,17 @@ const BotDetailsDrawerInner: React.FC<BotDetailsDrawerProps> = React.memo(
                         privacyMode={privacyMode}
                         // Click a deal -> open it IN-PLACE in this drawer (like
                         // the other bot drawers), not a second drawer on top.
-                        onTradeClick={(t) =>
-                          handleTradeSelect(t as unknown as TradeDetails)
+                        selectedDealId={
+                          navList ? (chartTrade?.id ?? null) : null
+                        }
+                        onTradeClick={(t, shown) =>
+                          handleTradeSelect(
+                            t as unknown as TradeDetails,
+                            createDealNavList({
+                              deals: shown as unknown as TradeDetails[],
+                              tableId: `hedge-bot-${hedge?.wrapperId}-deals-trades-${hedgeDealsStatus}`,
+                            })
+                          )
                         }
                       />
                     ) : (
@@ -2349,13 +2458,18 @@ const BotDetailsDrawerInner: React.FC<BotDetailsDrawerProps> = React.memo(
                           Back
                         </Button>
                       )}
-                      <DetailDrawerTitle className="text-balance text-2xl leading-tight sm:text-3xl">
-                        {selectedTrade
-                          ? typeof selectedTrade.symbol === 'string'
-                            ? selectedTrade.symbol
-                            : selectedTrade.symbol.symbol
-                          : bot.settings.name}
-                      </DetailDrawerTitle>
+                      <DealNavTitle
+                        nav={selectedTrade ? dealNav : null}
+                        privacyMode={!!privacyMode}
+                      >
+                        <DetailDrawerTitle className="text-balance text-2xl leading-tight sm:text-3xl">
+                          {selectedTrade
+                            ? typeof selectedTrade.symbol === 'string'
+                              ? selectedTrade.symbol
+                              : selectedTrade.symbol.symbol
+                            : bot.settings.name}
+                        </DetailDrawerTitle>
+                      </DealNavTitle>
                       {!selectedTrade && (
                         <StaleIndicator
                           componentId={`bot-details-${bot._id}`}
@@ -2372,6 +2486,7 @@ const BotDetailsDrawerInner: React.FC<BotDetailsDrawerProps> = React.memo(
                     </div>
 
                     <div className="flex shrink-0 items-center gap-xs">
+                      {dealNav && !isMobile && <DealNavArrows nav={dealNav} />}
                       <Button
                         variant="ghost"
                         size="sm"
@@ -2391,11 +2506,15 @@ const BotDetailsDrawerInner: React.FC<BotDetailsDrawerProps> = React.memo(
                   defaultValue="details"
                   className="flex flex-col flex-1 min-h-0 overflow-hidden"
                 >
-                  <div className="px-4 pt-3 pb-2 shrink-0">
-                    <TabsList>
-                      <TabsTrigger value="details">Details</TabsTrigger>
-                      <TabsTrigger value="chart">Chart</TabsTrigger>
-                    </TabsList>
+                  <div className="flex items-center gap-sm px-4 pt-3 pb-2 shrink-0">
+                    <div className="min-w-0 flex-1">
+                      <TabsList>
+                        <TabsTrigger value="details">Details</TabsTrigger>
+                        <TabsTrigger value="chart">Chart</TabsTrigger>
+                      </TabsList>
+                    </div>
+                    {/* No room for them in a phone's header. */}
+                    {dealNav && <DealNavArrows nav={dealNav} />}
                   </div>
                   {/* Kept mounted while hidden: unmounting the deal's orders
                       section on a switch to Chart clears the chart store's
@@ -2415,6 +2534,7 @@ const BotDetailsDrawerInner: React.FC<BotDetailsDrawerProps> = React.memo(
                     >
                       <DealDetailActions view={dealView} chartBeside={false} />
                       <TradeDetailContent
+                        key={dealView.displayTrade.id}
                         trade={dealView.displayTrade}
                         completedOrders={selectedDealOrders.completedOrders}
                         pendingOrders={selectedDealOrders.pendingOrders}
@@ -2465,6 +2585,7 @@ const BotDetailsDrawerInner: React.FC<BotDetailsDrawerProps> = React.memo(
                         chartBeside={!isLeftPanelCollapsed}
                       />
                       <TradeDetailContent
+                        key={dealView.displayTrade.id}
                         trade={dealView.displayTrade}
                         completedOrders={selectedDealOrders.completedOrders}
                         pendingOrders={selectedDealOrders.pendingOrders}

@@ -97,6 +97,7 @@ import {
   useDealPositionValues,
   type DealPositionRef,
 } from '@/hooks/useDealPositionValues';
+import { cn } from '@/lib/utils';
 import CoinPair from '../../../widgets/shared/CoinPair';
 import { Slot } from '../../../../lib/extensions';
 import { DealOrdersDialog } from '../../../widgets/shared/DealOrdersDialog';
@@ -109,6 +110,10 @@ import { useLargeAccount } from '../../../../hooks/useLargeAccount';
 import { useShareContext } from '../../../../hooks/useShareContext';
 import { DealLevelsText } from '@/components/deals/DealLevelsText';
 import { useOpenBotDeal } from '@/components/deals/useOpenBotDeal';
+import {
+  createDealNavList,
+  type DealNavList,
+} from '@/features/deals/detail/dealNavigation';
 import { useDealTablePaging } from '../../../../hooks/useDealTablePaging';
 import {
   DRAWER_CLOSED_DEAL_SERVER_FIELDS,
@@ -121,6 +126,9 @@ const DRAWER_TOTALS_COLUMNS = {
   realizedProfitUsd: 'realizedPnl',
   unrealizedProfitNet: 'unrealizedPnl',
 };
+/** The selected deal, for the cards: their component identity must not change. */
+const SelectedDealContext = React.createContext<string | null>(null);
+
 interface TradeCardWrapperProps {
   item: TransformedTrade;
   index: number;
@@ -138,6 +146,8 @@ const TradeCardWrapper = React.memo<TradeCardWrapperProps>(
   }) => {
     const handleClick = onTradeSelect ? () => onTradeSelect(item) : undefined;
 
+    const selected = React.useContext(SelectedDealContext) === item?.id;
+
     if (!item) return null;
 
     return (
@@ -153,7 +163,10 @@ const TradeCardWrapper = React.memo<TradeCardWrapperProps>(
         // sheet. Lift it onto the solid "floating" surface (surface-2) + a
         // shadow so it reads as a raised card. Elevation/surface, not a border.
         // `!` overrides the inline background the card's `position` prop sets.
-        className="bg-popover! shadow-md"
+        className={cn(
+          'bg-popover! shadow-md',
+          selected && 'deal-selected outline-2 -outline-offset-2 outline-primary'
+        )}
         {...(handleClick && { onClick: handleClick })}
       />
     );
@@ -188,7 +201,11 @@ export interface DrawerDealsTableProps {
   botId?: string;
   bot?: DrawerBot;
   privacyMode?: boolean;
-  onTradeSelect?: (trade: any) => void;
+  onTradeSelect?: (trade: any, list?: DealNavList<TransformedTrade>) => void;
+  /** Which list shows first (Back from a closed deal returns to Closed). */
+  initialTab?: 'active' | 'closed';
+  /** Scroll the selected deal into view once it is listed (Back from details). */
+  revealSelected?: boolean;
   symbol?: string | null;
   setSymbol?: React.Dispatch<React.SetStateAction<string | null>>;
   completedOrders?: ViewOrder[];
@@ -196,7 +213,10 @@ export interface DrawerDealsTableProps {
   /** `pendingOrders` has loaded, so a deal missing its TP order there really
    *  has none resting (until then the TP cell makes no claim either way). */
   pendingOrdersReady?: boolean;
-  onTradeChartSelect?: (trade: any) => void;
+  onTradeChartSelect?: (
+    trade: any,
+    list?: DealNavList<TransformedTrade>
+  ) => void;
   onEditDeal?: (deal: DCADeals[]) => void;
   /** Externally selected deal ID (e.g. auto-selected by parent) */
   externalSelectedDealId?: string | null;
@@ -224,6 +244,8 @@ export const DrawerDealsTable: React.FC<DrawerDealsTableProps> = ({
   bot,
   privacyMode = false,
   onTradeSelect: _onTradeSelect,
+  initialTab = 'active',
+  revealSelected = false,
   symbol,
   setSymbol,
   completedOrders = [],
@@ -246,6 +268,15 @@ export const DrawerDealsTable: React.FC<DrawerDealsTableProps> = ({
       setSelectedChartDealId(externalSelectedDealId);
     }
   }, [externalSelectedDealId]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The rows as shown (filtered, searched, sorted), frozen into the details
+  // view's deal navigation when one opens.
+  const shownRowsRef = useRef<TransformedTrade[]>([]);
+  const onFilteredRowsChange = useCallback((rows: TransformedTrade[]) => {
+    shownRowsRef.current = rows;
+  }, []);
+  const buildNavListRef = useRef<
+    () => DealNavList<TransformedTrade> | undefined
+  >(() => undefined);
   const onTradeSelect = useCallback(
     (trade: TransformedTrade, onlyChart = false) => {
       setSelectedChartDealId(trade.id);
@@ -254,9 +285,10 @@ export const DrawerDealsTable: React.FC<DrawerDealsTableProps> = ({
       // details view when no chart consumer is wired up — otherwise the click
       // would be a silent no-op.
       if (onlyChart && onTradeChartSelect) {
-        onTradeChartSelect(trade);
+        // The drawer opens the details instead when it shows no chart.
+        onTradeChartSelect(trade, buildNavListRef.current());
       } else {
-        _onTradeSelect?.(trade);
+        _onTradeSelect?.(trade, buildNavListRef.current());
       }
       const ts =
         typeof trade.symbol === 'string' ? trade.symbol : trade.symbol.symbol;
@@ -267,7 +299,7 @@ export const DrawerDealsTable: React.FC<DrawerDealsTableProps> = ({
     [_onTradeSelect, setSymbol, symbol, onTradeChartSelect]
   );
   const [selectedTab, setSelectedTab] = React.useState<'active' | 'closed'>(
-    'active'
+    initialTab
   );
 
   // State for orders dialog
@@ -736,6 +768,26 @@ export const DrawerDealsTable: React.FC<DrawerDealsTableProps> = ({
     drawerServerPaged,
   ]);
 
+  buildNavListRef.current = () => {
+    const reader = pagedDeals.serverPaging?.pageReader();
+    return createDealNavList({
+      deals: shownRowsRef.current,
+      tableId: `${widgetId}-${selectedTab}-deals`,
+      tab: selectedTab,
+      ...(reader
+        ? {
+            total: pagedDeals.total,
+            paging: {
+              pageIndex: reader.pageIndex,
+              pageSize: reader.pageSize,
+              fetchPage: async (page: number) =>
+                (await reader.fetchPage(page)).map(transformDealToTradeWrapper),
+            },
+          }
+        : {}),
+    });
+  };
+
   // Server-complete export: fetch EVERY page of the current tab's deals.
   // The table's own data is capped by useBotSpecificDeals' display
   // auto-loader (maxPages), so exporting the loaded rows silently truncates
@@ -867,16 +919,52 @@ export const DrawerDealsTable: React.FC<DrawerDealsTableProps> = ({
     onAutoOpenHandled,
   ]);
 
+  // The rows arrive after this list mounts, and cards move while the masonry
+  // measures them, so keep the deal in view until the layout has settled or
+  // the user takes over.
+  const listRef = useRef<HTMLDivElement>(null);
+  const revealOnMountRef = useRef(revealSelected);
+  useEffect(() => {
+    if (!revealOnMountRef.current) return;
+    const REVEAL_EVERY_MS = 200;
+    const REVEAL_FOR_MS = 3000;
+    const started = Date.now();
+    const stop = () => {
+      clearInterval(timer);
+      window.removeEventListener('wheel', stop, true);
+      window.removeEventListener('pointerdown', stop, true);
+      window.removeEventListener('keydown', stop, true);
+    };
+    const timer = setInterval(() => {
+      listRef.current
+        ?.querySelector('tr[data-state="selected"], .deal-selected')
+        ?.scrollIntoView({ block: 'nearest' });
+      if (Date.now() - started > REVEAL_FOR_MS) stop();
+    }, REVEAL_EVERY_MS);
+    window.addEventListener('wheel', stop, true);
+    window.addEventListener('pointerdown', stop, true);
+    window.addEventListener('keydown', stop, true);
+    return stop;
+  }, []);
+
   const handleRowClick = useCallback(
     (trade: TransformedTrade, onlyChart = false) => {
       onTradeSelect(trade, onlyChart);
     },
     [onTradeSelect]
   );
+  // Clicking a row (or a card) plots the deal's entry/exit on the drawer
+  // chart. Clicking the deal that is already selected opens its details, like
+  // the row's "View Details" menu entry.
+  const onRowClick = useCallback(
+    (trade: TransformedTrade) =>
+      handleRowClick(trade, trade.id !== selectedChartDealId),
+    [handleRowClick, selectedChartDealId]
+  );
   // Keep current values in refs so cardComponentWrapper can read the latest values
   // without recreating the component type (which causes all cards to remount).
-  const onTradeSelectRef = useRef(onTradeSelect);
-  onTradeSelectRef.current = onTradeSelect;
+  const onRowClickRef = useRef(onRowClick);
+  onRowClickRef.current = onRowClick;
   const privacyModeCardRef = useRef(privacyMode);
   privacyModeCardRef.current = privacyMode;
   const isComboBotRef = useRef(isComboBot);
@@ -887,7 +975,7 @@ export const DrawerDealsTable: React.FC<DrawerDealsTableProps> = ({
     () => (props: { item: TransformedTrade; index: number }) => (
       <TradeCardWrapper
         {...props}
-        onTradeSelect={(t) => onTradeSelectRef.current(t, true)}
+        onTradeSelect={(t) => onRowClickRef.current(t)}
         privacyMode={privacyModeCardRef.current}
         botType={isComboBotRef.current ? BotTypesEnum.combo : BotTypesEnum.dca}
       />
@@ -2285,13 +2373,6 @@ export const DrawerDealsTable: React.FC<DrawerDealsTableProps> = ({
       selectedTab,
     ]
   );
-  // Clicking a row (or a card) plots the deal's entry/exit on the drawer
-  // chart. Opening the full deal details stays on the row's "View Details"
-  // menu entry, which calls `handleRowClick` with `onlyChart` unset.
-  const onRowClick = useCallback(
-    (t: TransformedTrade) => handleRowClick(t, true),
-    [handleRowClick]
-  );
   const getRowIsSelected = useCallback(
     (row: TransformedTrade) => row.id === selectedChartDealId,
     [selectedChartDealId]
@@ -2327,6 +2408,7 @@ export const DrawerDealsTable: React.FC<DrawerDealsTableProps> = ({
   }
 
   return (
+    <SelectedDealContext.Provider value={selectedChartDealId}>
     <DealActionsContext.Provider value={dealActions}>
       {/* DrawerSection (i.e. a headerless WidgetWrapper) is what carries the
           "Enter fullscreen" control. Without it this tab had no way into
@@ -2343,7 +2425,7 @@ export const DrawerDealsTable: React.FC<DrawerDealsTableProps> = ({
         bare
         fill
       >
-        <div className="w-full h-full min-h-0 flex flex-col">
+        <div ref={listRef} className="w-full h-full min-h-0 flex flex-col">
           {showTable ? (
             <DataTable
               tableId={`${widgetId}-${selectedTab}-deals`}
@@ -2363,6 +2445,7 @@ export const DrawerDealsTable: React.FC<DrawerDealsTableProps> = ({
               cardViewGap={cardViewGap}
               emptyMessage={emptyMessage}
               onRowClick={onRowClick}
+              onFilteredRowsChange={onFilteredRowsChange}
               getRowIsSelected={getRowIsSelected}
               bulkActions={bulkActions}
               getRowId={getRowId}
@@ -2491,6 +2574,7 @@ export const DrawerDealsTable: React.FC<DrawerDealsTableProps> = ({
 
       {openDealDialogs}
     </DealActionsContext.Provider>
+    </SelectedDealContext.Provider>
   );
 };
 

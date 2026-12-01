@@ -436,12 +436,15 @@ export interface OpenTradesWidgetProps {
   botTypeOverride?: OpenTrade['type']; // Force the displayed Type column to this value (e.g., 'Terminal')
 
   // Callback props
-  onTradeClick?: (trade: OpenTrade) => void;
+  /** `shown` = the rows as listed (filtered and sorted) when it was clicked. */
+  onTradeClick?: (trade: OpenTrade, shown: OpenTrade[]) => void;
   /** Fired when the open/closed segmented toggle changes (and once on mount
    *  with the initial/persisted value). Lets the parent drive its deal fetch
    *  by status, since the toggle state lives in this widget but the data is
    *  fetched by the page. Only meaningful with `enableStatusToggle`. */
   onStatusFilterChange?: (status: 'open' | 'closed') => void;
+  /** The deal to mark as selected (the one last viewed). */
+  selectedDealId?: string | null;
   onRefresh?: () => void;
   bulkActions?: BulkAction<OpenTrade>[]; // Allow parent to define bulk actions
   /** Raw DCADeals[] sourced by the parent. The widget uses this as a lookup
@@ -501,6 +504,9 @@ const TRADES_DEFAULT_COLUMN_VISIBILITY = {
 };
 const TRADES_DEFAULT_PINNED_COLUMNS = { left: [], right: ['actions'] };
 
+/** The selected deal, for the cards: their component identity must not change. */
+const SelectedDealContext = React.createContext<string | null>(null);
+
 const openTradePosition = (t: OpenTrade): DealPositionRef => ({
   active: t.active,
   size: Number(t.size || 0),
@@ -529,6 +535,7 @@ const OpenOrdersWidget: React.FC<OpenTradesWidgetProps> = ({
   botTypeOverride,
   onTradeClick,
   onStatusFilterChange,
+  selectedDealId = null,
   bulkActions,
   rawDeals,
   externalLoading,
@@ -547,6 +554,10 @@ const OpenOrdersWidget: React.FC<OpenTradesWidgetProps> = ({
   // recreate its function reference (which would cause full card remounts).
   const onTradeClickRef = useRef(onTradeClick);
   onTradeClickRef.current = onTradeClick;
+  const shownRowsRef = useRef<OpenTrade[]>([]);
+  const onFilteredRowsChange = useCallback((rows: OpenTrade[]) => {
+    shownRowsRef.current = rows;
+  }, []);
   const privacyModeRef = useRef(privacyMode);
   privacyModeRef.current = privacyMode;
   const botTypeOverrideRef = useRef(botTypeOverride);
@@ -1473,7 +1484,7 @@ const OpenOrdersWidget: React.FC<OpenTradesWidgetProps> = ({
         const trade = deal.trade as OpenTrade | undefined;
         if (!trade) return;
         if (onTradeClickRef.current) {
-          onTradeClickRef.current(trade);
+          onTradeClickRef.current(trade, shownRowsRef.current);
         } else {
           openDetailsRef.current(trade);
         }
@@ -2702,14 +2713,17 @@ const OpenOrdersWidget: React.FC<OpenTradesWidgetProps> = ({
   const TradeCardWrapper = useMemo(
     () =>
       ({ item }: { item: OpenTrade; index: number }) => (
+        <SelectedDealContext.Consumer>
+          {(selectedId) => (
         <TradeCard
+          className={selectedId === item.id ? 'deal-selected outline-2 -outline-offset-2 outline-primary' : ''}
           trade={item}
           onClick={() => {
             // Card body / row click → read-only Trade Details drawer.
             // Parents that want a different click target can override via
             // `onTradeClick`.
             if (onTradeClickRef.current) {
-              onTradeClickRef.current(item);
+              onTradeClickRef.current(item, shownRowsRef.current);
             } else {
               openDetailsRef.current(item);
             }
@@ -2720,6 +2734,8 @@ const OpenOrdersWidget: React.FC<OpenTradesWidgetProps> = ({
           privacyMode={privacyModeRef.current}
           botType={getBotTypeForChipRef.current(item.type)}
         />
+          )}
+        </SelectedDealContext.Consumer>
       ),
     [] // Never recreate — refs keep values current without changing the type reference
   );
@@ -2777,6 +2793,7 @@ const OpenOrdersWidget: React.FC<OpenTradesWidgetProps> = ({
   }
 
   return (
+    <SelectedDealContext.Provider value={selectedDealId}>
     <DealActionsContext.Provider value={dealActions}>
       <div className="h-full flex flex-col">
         <DealEditDrawer
@@ -2811,11 +2828,12 @@ const OpenOrdersWidget: React.FC<OpenTradesWidgetProps> = ({
           serverSide={effectiveServerPaging?.serverSide}
           pinHeaderOnPageScroll={pinHeaderOnPageScroll}
           getExportData={getExportData}
+          onFilteredRowsChange={onFilteredRowsChange}
           onRowClick={(row) => {
             // Match the card-click default: read-only details drawer unless
             // the parent passed an explicit `onTradeClick` override.
             if (onTradeClickRef.current) {
-              onTradeClickRef.current(row);
+              onTradeClickRef.current(row, shownRowsRef.current);
             } else {
               openDetailsRef.current(row);
             }
@@ -2865,6 +2883,9 @@ const OpenOrdersWidget: React.FC<OpenTradesWidgetProps> = ({
           }}
           cardViewGap={16}
           getRowId={(row) => row.id}
+          {...(selectedDealId && {
+            getRowIsSelected: (row: OpenTrade) => row.id === selectedDealId,
+          })}
           bulkActions={effectiveBulkActions}
           defaultPinnedColumns={TRADES_DEFAULT_PINNED_COLUMNS}
           enableQuickFilterBar={true}
@@ -2887,6 +2908,7 @@ const OpenOrdersWidget: React.FC<OpenTradesWidgetProps> = ({
         {dealActionDialogs}
       </div>
     </DealActionsContext.Provider>
+    </SelectedDealContext.Provider>
   );
 };
 

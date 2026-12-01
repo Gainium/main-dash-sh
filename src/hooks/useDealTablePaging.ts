@@ -40,7 +40,7 @@ import {
   toBotDataGridInput,
 } from '../lib/botList/serverBotQuery';
 import { DCADealStatusEnum, type DCADeals, type DataGridFilterInput } from '../types';
-import { fetchAllDcaDeals, useDcaDeals } from './useDcaDeals';
+import { fetchAllDcaDeals, fetchDcaDealListPage, useDcaDeals } from './useDcaDeals';
 import { useLargeAccount } from './useLargeAccount';
 import { useDealsWithLivePnl } from './useLiveDealPnl';
 
@@ -109,6 +109,13 @@ export interface DealTablePaging {
         fields: Record<string, ColumnServerFields>;
         /** Every deal matching the table's current query (for exports). */
         fetchAllDeals: () => Promise<DCADeals[]>;
+        /** The page on screen, and a reader for the other pages of the same
+         *  query that keeps working after the table is gone. */
+        pageReader: () => {
+          pageIndex: number;
+          pageSize: number;
+          fetchPage: (pageIndex: number) => Promise<DCADeals[]>;
+        };
       }
     | undefined;
   /** Server total for the current status/filters. */
@@ -417,6 +424,17 @@ export function useDealTablePaging(opts: {
     return fetchAllDcaDeals({ ...baseFilter, dataGrid: grid });
   }, [baseFilter]);
 
+  const pageReader = useCallback(() => {
+    const { page, pageSize, ...grid } = toBotDataGridInput(sqRef.current);
+    const size = pageSize ?? 10;
+    return {
+      pageIndex: page ?? 0,
+      pageSize: size,
+      fetchPage: (pageIndex: number) =>
+        fetchDcaDealListPage({ ...baseFilter, dataGrid: grid }, pageIndex, size),
+    };
+  }, [baseFilter]);
+
   const serverPaging = useMemo(
     () =>
       serverPaged
@@ -434,6 +452,7 @@ export function useDealTablePaging(opts: {
             },
             fields: pagingFields,
             fetchAllDeals,
+            pageReader,
           }
         : undefined,
     [
@@ -449,6 +468,7 @@ export function useDealTablePaging(opts: {
       totals,
       pagingFields,
       fetchAllDeals,
+      pageReader,
     ]
   );
 

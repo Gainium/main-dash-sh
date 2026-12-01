@@ -660,6 +660,39 @@ export async function fetchAllDcaDeals(
   }
 }
 
+/**
+ * One server page of a list whose table is no longer mounted (stepping past a
+ * page edge in the deal details). The rows enter the live store like a page
+ * the table shows, never pruning anything.
+ */
+export async function fetchDcaDealListPage(
+  filter: DcaDealsFilter,
+  page: number,
+  pageSize: number
+): Promise<DCADeals[]> {
+  const ui = useUIStore.getState();
+  const paperContext = ui.tradingMode === 'demo' ? true : !ui.isLiveTrading;
+  const { rows } = await fetchDcaDealPage(
+    { input: buildDcaDealListInput(filter), page, pageSize, paperContext },
+    { fresh: true }
+  );
+  const deals = rows
+    .filter((deal) => !isTerminalDeal(deal))
+    .map((deal) => ({
+      ...deal,
+      paperContext:
+        typeof deal.paperContext === 'boolean'
+          ? deal.paperContext
+          : paperContext,
+    }));
+  const byBot: Record<string, DCADeals[]> = {};
+  for (const deal of deals) (byBot[deal.botId] ??= []).push(deal);
+  for (const [botId, botDeals] of Object.entries(byBot)) {
+    useDealStore.getState().updateDeals(botId, botDeals, 'dca');
+  }
+  return deals;
+}
+
 export function useDcaDealsStats(filter?: DcaDealsFilter) {
   const { deals, isLoading, isError, hasValidResponse } = useDcaDeals(filter);
 
