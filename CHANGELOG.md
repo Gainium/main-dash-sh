@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.140.13] - 2026-12-01
+
+### Added
+
+- Large accounts can sort the grid bot list by Net P&L
+
 ## [2.140.12] - 2026-11-30
 
 ### Fixed
