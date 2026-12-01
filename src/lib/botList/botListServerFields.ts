@@ -7,7 +7,12 @@
  * minute (`liveStats.valueChange`), so it sorts on the server and is
  * `liveSort`: the page the server returns is ordered by the live value on
  * screen. Grid Unrealized P&L stays greyed: no per-bot value is stored for it
- * yet. DCA / Combo bots have no stored per-bot P&L in the cloud.
+ * yet.
+ *
+ * DCA / Combo / Hedge Unrealized P&L has no stored per-bot value in the cloud,
+ * so it sorts on `liveUnrealizedPnl`: a key main-app computes per request from
+ * the bots' open deals at the latest price (main-app-sh spec 330). It is
+ * `liveSort` too: the page is re-ordered by the value on screen.
  *
  * Fields are Mongo paths on the bot documents (`dcabots`, `combobots`,
  * `bots` for grid, `hedge*`).
@@ -15,16 +20,20 @@
 import type { ColumnServerFields } from '../../components/ui/data-table/serverSide';
 import { formatCount } from '../largeAccount/largeAccount';
 
-export const DCA_BOT_SERVER_FIELDS: Record<
-  string,
-  { sort?: string; filter?: string }
-> = {
+/** The computed live unrealized P&L sort key (main-app-sh spec 330). */
+const LIVE_UNREALIZED_PNL: ColumnServerFields = {
+  sort: 'liveUnrealizedPnl',
+  liveSort: true,
+};
+
+export const DCA_BOT_SERVER_FIELDS: Record<string, ColumnServerFields> = {
   name: { sort: 'settings.name', filter: 'settings.name' },
   strategy: { sort: 'settings.strategy', filter: 'settings.strategy' },
   totalProfitUsd: { sort: 'profit.totalUsd' },
   created: { sort: 'created' },
   status: { sort: 'status', filter: 'status' },
   deals: { sort: 'deals.active' },
+  unPnl: LIVE_UNREALIZED_PNL,
 };
 
 /** Combo bots share the DCA document shape. */
@@ -39,13 +48,11 @@ export const GRID_BOT_SERVER_FIELDS: Record<string, ColumnServerFields> = {
   status: { sort: 'status', filter: 'status' },
 };
 
-export const HEDGE_BOT_SERVER_FIELDS: Record<
-  string,
-  { sort?: string; filter?: string }
-> = {
+export const HEDGE_BOT_SERVER_FIELDS: Record<string, ColumnServerFields> = {
   name: { sort: 'settings.name', filter: 'settings.name' },
   created: { sort: 'created' },
   status: { sort: 'status', filter: 'status' },
+  unPnl: LIVE_UNREALIZED_PNL,
 };
 
 export function BOT_LIST_PARTIAL_TOOLTIP(shown: number, total: number): string {
