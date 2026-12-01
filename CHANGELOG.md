@@ -1,5 +1,15 @@
 # Changelog
 
+## [2.140.17] - 2026-12-01
+
+### Added
+
+- Bot sidebar: step between deals from the deal details with the arrows, J / K or the pair name, in the order the list was shown; Back keeps the last viewed deal selected, and the selected card is outlined
+
+### Changed
+
+- Bot sidebar: clicking a deal that is already selected opens its details (table and cards)
+
 ## [2.140.16] - 2026-12-01
 
 ### Changed
