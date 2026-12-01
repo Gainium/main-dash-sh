@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.140.19] - 2026-12-01
+
+### Fixed
+
+- Server-side list sorting only orders by stored bot fields. F
+
 ## [2.140.18] - 2026-12-01
 
 ### Fixed
