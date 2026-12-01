@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.140.16] - 2026-12-01
+
+### Changed
+
+- The app authorization page explains when trading access needs two-factor authentication or a passkey and links to the setup
+- A refused API key permission change now shows the reason
+
 ## [2.140.15] - 2026-12-01
 
 ### Fixed
