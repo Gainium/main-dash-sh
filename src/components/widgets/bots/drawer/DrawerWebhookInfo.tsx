@@ -56,6 +56,7 @@ import {
   SelectValue,
 } from '../../../ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../../ui/tabs';
+import { IS_CLOUD } from '@/config/mode';
 import { DrawerSection } from './DrawerSection';
 import type { DrawerBot } from '@/types/bots/drawer';
 import type { DCABot } from '@/types';
@@ -895,14 +896,18 @@ export const DrawerWebhookInfo: React.FC<DrawerWebhookInfoProps> = ({
         onValueChange={(v) => setSelectedTab(v as 'incoming' | 'outgoing')}
         className="space-y-sm"
       >
-        <TabsList className="grid w-full grid-cols-2 h-8">
-          <TabsTrigger value="incoming" className="text-xs px-3 py-1">
-            Incoming
-          </TabsTrigger>
-          <TabsTrigger value="outgoing" className="text-xs px-3 py-1">
-            Outgoing
-          </TabsTrigger>
-        </TabsList>
+        {/* Outgoing webhooks are cloud-only (the self-hosted backend has no
+            webhook-options API), so sh shows Incoming alone, without tabs. */}
+        {IS_CLOUD && (
+          <TabsList className="grid w-full grid-cols-2 h-8">
+            <TabsTrigger value="incoming" className="text-xs px-3 py-1">
+              Incoming
+            </TabsTrigger>
+            <TabsTrigger value="outgoing" className="text-xs px-3 py-1">
+              Outgoing
+            </TabsTrigger>
+          </TabsList>
+        )}
 
         {/* === INCOMING TAB === */}
         <TabsContent value="incoming" className="mt-3 p-0">
@@ -958,53 +963,55 @@ export const DrawerWebhookInfo: React.FC<DrawerWebhookInfoProps> = ({
         </TabsContent>
 
         {/* === OUTGOING TAB === */}
-        <TabsContent value="outgoing" className="mt-3 p-0">
-          <div className="space-y-sm">
-            <p className="text-xs text-muted-foreground">
-              Send HTTP requests when bot events occur.
-            </p>
+        {IS_CLOUD && (
+          <TabsContent value="outgoing" className="mt-3 p-0">
+            <div className="space-y-sm">
+              <p className="text-xs text-muted-foreground">
+                Send HTTP requests when bot events occur.
+              </p>
 
-            {outgoingWebhooks.length > 0 ? (
-              <div className="space-y-1.5 max-h-72 overflow-y-auto pr-1">
-                {outgoingWebhooks.map((wh) => (
-                  <OutgoingWebhookItem
-                    key={wh.uuid}
-                    data={wh}
-                    isOpen={openOutgoing.includes(wh.uuid)}
-                    onToggle={() =>
-                      setOpenOutgoing((prev) =>
-                        prev.includes(wh.uuid)
-                          ? prev.filter((id) => id !== wh.uuid)
-                          : [...prev, wh.uuid]
-                      )
-                    }
-                    bannedTriggers={bannedTriggers}
-                    onSave={handleSaveOutgoing}
-                    onDelete={handleDeleteOutgoing}
-                  />
-                ))}
-              </div>
-            ) : (
-              <div className="text-center py-4">
-                <Webhook className="w-6 h-6 mx-auto mb-2 text-muted-foreground opacity-50" />
-                <p className="text-xs text-muted-foreground">
-                  No outgoing webhooks configured
-                </p>
-              </div>
-            )}
+              {outgoingWebhooks.length > 0 ? (
+                <div className="space-y-1.5 max-h-72 overflow-y-auto pr-1">
+                  {outgoingWebhooks.map((wh) => (
+                    <OutgoingWebhookItem
+                      key={wh.uuid}
+                      data={wh}
+                      isOpen={openOutgoing.includes(wh.uuid)}
+                      onToggle={() =>
+                        setOpenOutgoing((prev) =>
+                          prev.includes(wh.uuid)
+                            ? prev.filter((id) => id !== wh.uuid)
+                            : [...prev, wh.uuid]
+                        )
+                      }
+                      bannedTriggers={bannedTriggers}
+                      onSave={handleSaveOutgoing}
+                      onDelete={handleDeleteOutgoing}
+                    />
+                  ))}
+                </div>
+              ) : (
+                <div className="text-center py-4">
+                  <Webhook className="w-6 h-6 mx-auto mb-2 text-muted-foreground opacity-50" />
+                  <p className="text-xs text-muted-foreground">
+                    No outgoing webhooks configured
+                  </p>
+                </div>
+              )}
 
-            <Button
-              size="sm"
-              variant="outline"
-              className="w-full h-7 text-xs"
-              disabled={!canAddOutgoing}
-              onClick={handleAddOutgoing}
-            >
-              <Plus className="w-3 h-3 mr-1" />
-              Add Webhook
-            </Button>
-          </div>
-        </TabsContent>
+              <Button
+                size="sm"
+                variant="outline"
+                className="w-full h-7 text-xs"
+                disabled={!canAddOutgoing}
+                onClick={handleAddOutgoing}
+              >
+                <Plus className="w-3 h-3 mr-1" />
+                Add Webhook
+              </Button>
+            </div>
+          </TabsContent>
+        )}
       </Tabs>
     </DrawerSection>
   );

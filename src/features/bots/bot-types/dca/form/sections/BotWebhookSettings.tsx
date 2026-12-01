@@ -33,6 +33,7 @@ import type {
   WebhookPayloadEntry,
   WebhookPayloadGroup,
 } from '@/features/bots/bot-types/dca/form/sections/WebhookHelper';
+import { IS_CLOUD } from '@/config/mode';
 import { useBotFormQuery } from '@/features/bots/widgets/BotForm/providers/BotFormQueryProvider';
 import {
   useBotWebhookOptions,
@@ -637,8 +638,11 @@ export const BotWebhookSettings: React.FC<BotWebhookSettingsProps> = ({
   // main-dash's webhookDialog. `realBotId` is undefined for unsaved bots.
   const realBotId = botId ?? bot?._id;
   // Terminal deals have no outgoing webhooks (legacy never offered them).
+  // Outgoing webhooks are cloud-only: the self-hosted backend has no
+  // webhook-options API and sends nothing, so sh never shows or loads them.
+  const showOutgoing = IS_CLOUD && !isTerminal;
   const { data: webhookOptionsResult, isLoading: webhooksLoading } =
-    useBotWebhookOptions(isTerminal ? undefined : realBotId);
+    useBotWebhookOptions(showOutgoing ? realBotId : undefined);
   const updateWebhooks = useUpdateBotWebhookOptions(realBotId);
   const outgoingWebhooks: BotWebhookOption[] = React.useMemo(
     () => webhookOptionsResult?.data ?? [],
@@ -825,7 +829,7 @@ export const BotWebhookSettings: React.FC<BotWebhookSettingsProps> = ({
 
   return (
     <Tabs defaultValue="incoming" className="space-y-md">
-      {!isTerminal && (
+      {showOutgoing && (
         <TabsList className="w-full" fullWidth>
           <TabsTrigger value="incoming">Incoming webhooks</TabsTrigger>
           <TabsTrigger value="outgoing">Outgoing webhooks</TabsTrigger>
@@ -935,231 +939,233 @@ export const BotWebhookSettings: React.FC<BotWebhookSettingsProps> = ({
       ))}
       </TabsContent>
 
-      <TabsContent value="outgoing" className="space-y-md">
-      <SettingsRow
-        name="Outgoing Webhooks"
-        tooltip="Send bot events (start/stop, deal open/close) to external services"
-        colSpan="full"
-      >
-        <div className="space-y-md">
-          {missingBotId ? (
-            <SettingsAlert
-              variant="info"
-              title="Available after saving"
-              description="Outgoing webhooks are stored per bot."
-            />
-          ) : webhooksLoading ? (
-            <div className="rounded-lg border border-border/60 bg-muted/30 p-md text-sm text-muted-foreground">
-              Loading webhooks…
-            </div>
-          ) : outgoingWebhooks.length === 0 ? (
-            <div className="rounded-lg border border-border/60 bg-muted/30 p-md text-sm text-muted-foreground">
-              No outgoing webhooks
-            </div>
-          ) : (
-            <div className="space-y-sm">
-              {outgoingWebhooks.map((webhook) => (
-                <div
-                  key={webhook.uuid}
-                  className="rounded-lg border border-border/70 bg-background p-sm flex items-start justify-between gap-sm"
-                >
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium">
-                      {TRIGGER_LABELS[webhook.trigger] ?? webhook.trigger}
-                    </p>
-                    <p className="text-xs text-muted-foreground truncate">
-                      {webhook.method} · {webhook.url}
-                    </p>
-                  </div>
-                  <div className="flex gap-xs shrink-0">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => handleEditWebhook(webhook)}
-                    >
-                      Edit
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => handleDeleteWebhook(webhook.uuid)}
-                      disabled={updateWebhooks.isPending}
-                      className="text-destructive"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-          {!missingBotId && (
-            <Button
-              type="button"
-              variant="outline"
-              onClick={handleAddWebhook}
-              disabled={allTriggersUsed || updateWebhooks.isPending}
-              className="gap-xs"
-            >
-              <Plus className="h-4 w-4" />
-              Add Webhook
-            </Button>
-          )}
-        </div>
-      </SettingsRow>
-
-      {showWebhookDialog && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-          <div className="w-full max-w-md rounded-lg border border-border bg-background p-lg shadow-lg">
-            <h2 className="text-lg font-semibold mb-4">
-              {editingWebhook ? 'Edit Webhook' : 'Add Webhook'}
-            </h2>
-
-            <div className="space-y-md">
-              <div className="space-y-xs">
-                <Label htmlFor="trigger">Trigger</Label>
-                <Select
-                  value={webhookForm.trigger}
-                  onValueChange={(value) =>
-                    setWebhookForm({
-                      ...webhookForm,
-                      trigger: value as BotWebhookOptionTriggerEnum,
-                    })
-                  }
-                >
-                  <SelectTrigger id="trigger">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {ALL_TRIGGERS.map((t) => (
-                      <SelectItem
-                        key={t}
-                        value={t}
-                        disabled={usedTriggers.has(t)}
+      {showOutgoing && (
+        <TabsContent value="outgoing" className="space-y-md">
+        <SettingsRow
+          name="Outgoing Webhooks"
+          tooltip="Send bot events (start/stop, deal open/close) to external services"
+          colSpan="full"
+        >
+          <div className="space-y-md">
+            {missingBotId ? (
+              <SettingsAlert
+                variant="info"
+                title="Available after saving"
+                description="Outgoing webhooks are stored per bot."
+              />
+            ) : webhooksLoading ? (
+              <div className="rounded-lg border border-border/60 bg-muted/30 p-md text-sm text-muted-foreground">
+                Loading webhooks…
+              </div>
+            ) : outgoingWebhooks.length === 0 ? (
+              <div className="rounded-lg border border-border/60 bg-muted/30 p-md text-sm text-muted-foreground">
+                No outgoing webhooks
+              </div>
+            ) : (
+              <div className="space-y-sm">
+                {outgoingWebhooks.map((webhook) => (
+                  <div
+                    key={webhook.uuid}
+                    className="rounded-lg border border-border/70 bg-background p-sm flex items-start justify-between gap-sm"
+                  >
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium">
+                        {TRIGGER_LABELS[webhook.trigger] ?? webhook.trigger}
+                      </p>
+                      <p className="text-xs text-muted-foreground truncate">
+                        {webhook.method} · {webhook.url}
+                      </p>
+                    </div>
+                    <div className="flex gap-xs shrink-0">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => handleEditWebhook(webhook)}
                       >
-                        {TRIGGER_LABELS[t]}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="space-y-xs">
-                <Label htmlFor="url">URL</Label>
-                <Input
-                  id="url"
-                  placeholder="https://example.com/webhook"
-                  value={webhookForm.url}
-                  onChange={(e) =>
-                    setWebhookForm({ ...webhookForm, url: e.target.value })
-                  }
-                />
-              </div>
-
-              <div className="space-y-xs">
-                <Label htmlFor="method">Method</Label>
-                <Select
-                  value={webhookForm.method}
-                  onValueChange={(value) =>
-                    setWebhookForm({
-                      ...webhookForm,
-                      method: value as BotWebhookOptionMethodEnum,
-                    })
-                  }
-                >
-                  <SelectTrigger id="method">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={BotWebhookOptionMethodEnum.POST}>
-                      POST
-                    </SelectItem>
-                    <SelectItem value={BotWebhookOptionMethodEnum.GET}>
-                      GET
-                    </SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="space-y-xs">
-                <div className="flex items-center justify-between">
-                  <Label htmlFor="payload">Payload Template</Label>
-                  <span className="text-xs text-muted-foreground">
-                    {webhookForm.payload.length}/500
-                  </span>
-                </div>
-                <textarea
-                  id="payload"
-                  className="h-40 w-full rounded-md border border-border/50 bg-foreground/[0.04] hover:bg-foreground/[0.06] transition-colors px-3 py-2 font-mono text-xs resize-none"
-                  value={webhookForm.payload}
-                  onChange={(e) => {
-                    if (e.target.value.length <= 500) {
-                      setWebhookForm({
-                        ...webhookForm,
-                        payload: e.target.value,
-                      });
-                    }
-                  }}
-                />
-                <div className="text-xs text-muted-foreground space-y-1">
-                  <p className="font-medium">Available variables:</p>
-                  <div className="grid grid-cols-2 gap-1">
-                    {webhookVariables.always.map((v) => (
-                      <code key={v} className="text-xs bg-muted p-1 rounded">
-                        {v}
-                      </code>
-                    ))}
+                        Edit
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => handleDeleteWebhook(webhook.uuid)}
+                        disabled={updateWebhooks.isPending}
+                        className="text-destructive"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
                   </div>
-                  {[
-                    BotWebhookOptionTriggerEnum.startDeal,
-                    BotWebhookOptionTriggerEnum.closeDeal,
-                  ].includes(webhookForm.trigger) && (
-                    <div className="grid grid-cols-2 gap-1">
-                      {webhookVariables.dealTriggers.map((v) => (
-                        <code key={v} className="text-xs bg-muted p-1 rounded">
-                          {v}
-                        </code>
-                      ))}
-                    </div>
-                  )}
-                  {webhookForm.trigger ===
-                    BotWebhookOptionTriggerEnum.closeDeal && (
-                    <div className="grid grid-cols-2 gap-1">
-                      {webhookVariables.closeDealOnly.map((v) => (
-                        <code key={v} className="text-xs bg-muted p-1 rounded">
-                          {v}
-                        </code>
-                      ))}
-                    </div>
-                  )}
-                </div>
+                ))}
               </div>
-            </div>
-
-            <div className="mt-6 flex gap-xs justify-end">
+            )}
+            {!missingBotId && (
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => {
-                  setShowWebhookDialog(false);
-                  setEditingWebhook(null);
-                  resetWebhookForm();
-                }}
+                onClick={handleAddWebhook}
+                disabled={allTriggersUsed || updateWebhooks.isPending}
+                className="gap-xs"
               >
-                Cancel
+                <Plus className="h-4 w-4" />
+                Add Webhook
               </Button>
-              <Button
-                type="button"
-                onClick={handleSaveWebhook}
-                disabled={!webhookForm.url.trim() || updateWebhooks.isPending}
-              >
-                {editingWebhook ? 'Update' : 'Add'} Webhook
-              </Button>
+            )}
+          </div>
+        </SettingsRow>
+
+        {showWebhookDialog && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+            <div className="w-full max-w-md rounded-lg border border-border bg-background p-lg shadow-lg">
+              <h2 className="text-lg font-semibold mb-4">
+                {editingWebhook ? 'Edit Webhook' : 'Add Webhook'}
+              </h2>
+
+              <div className="space-y-md">
+                <div className="space-y-xs">
+                  <Label htmlFor="trigger">Trigger</Label>
+                  <Select
+                    value={webhookForm.trigger}
+                    onValueChange={(value) =>
+                      setWebhookForm({
+                        ...webhookForm,
+                        trigger: value as BotWebhookOptionTriggerEnum,
+                      })
+                    }
+                  >
+                    <SelectTrigger id="trigger">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {ALL_TRIGGERS.map((t) => (
+                        <SelectItem
+                          key={t}
+                          value={t}
+                          disabled={usedTriggers.has(t)}
+                        >
+                          {TRIGGER_LABELS[t]}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-xs">
+                  <Label htmlFor="url">URL</Label>
+                  <Input
+                    id="url"
+                    placeholder="https://example.com/webhook"
+                    value={webhookForm.url}
+                    onChange={(e) =>
+                      setWebhookForm({ ...webhookForm, url: e.target.value })
+                    }
+                  />
+                </div>
+
+                <div className="space-y-xs">
+                  <Label htmlFor="method">Method</Label>
+                  <Select
+                    value={webhookForm.method}
+                    onValueChange={(value) =>
+                      setWebhookForm({
+                        ...webhookForm,
+                        method: value as BotWebhookOptionMethodEnum,
+                      })
+                    }
+                  >
+                    <SelectTrigger id="method">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={BotWebhookOptionMethodEnum.POST}>
+                        POST
+                      </SelectItem>
+                      <SelectItem value={BotWebhookOptionMethodEnum.GET}>
+                        GET
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-xs">
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="payload">Payload Template</Label>
+                    <span className="text-xs text-muted-foreground">
+                      {webhookForm.payload.length}/500
+                    </span>
+                  </div>
+                  <textarea
+                    id="payload"
+                    className="h-40 w-full rounded-md border border-border/50 bg-foreground/[0.04] hover:bg-foreground/[0.06] transition-colors px-3 py-2 font-mono text-xs resize-none"
+                    value={webhookForm.payload}
+                    onChange={(e) => {
+                      if (e.target.value.length <= 500) {
+                        setWebhookForm({
+                          ...webhookForm,
+                          payload: e.target.value,
+                        });
+                      }
+                    }}
+                  />
+                  <div className="text-xs text-muted-foreground space-y-1">
+                    <p className="font-medium">Available variables:</p>
+                    <div className="grid grid-cols-2 gap-1">
+                      {webhookVariables.always.map((v) => (
+                        <code key={v} className="text-xs bg-muted p-1 rounded">
+                          {v}
+                        </code>
+                      ))}
+                    </div>
+                    {[
+                      BotWebhookOptionTriggerEnum.startDeal,
+                      BotWebhookOptionTriggerEnum.closeDeal,
+                    ].includes(webhookForm.trigger) && (
+                      <div className="grid grid-cols-2 gap-1">
+                        {webhookVariables.dealTriggers.map((v) => (
+                          <code key={v} className="text-xs bg-muted p-1 rounded">
+                            {v}
+                          </code>
+                        ))}
+                      </div>
+                    )}
+                    {webhookForm.trigger ===
+                      BotWebhookOptionTriggerEnum.closeDeal && (
+                      <div className="grid grid-cols-2 gap-1">
+                        {webhookVariables.closeDealOnly.map((v) => (
+                          <code key={v} className="text-xs bg-muted p-1 rounded">
+                            {v}
+                          </code>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-6 flex gap-xs justify-end">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    setShowWebhookDialog(false);
+                    setEditingWebhook(null);
+                    resetWebhookForm();
+                  }}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  onClick={handleSaveWebhook}
+                  disabled={!webhookForm.url.trim() || updateWebhooks.isPending}
+                >
+                  {editingWebhook ? 'Update' : 'Add'} Webhook
+                </Button>
+              </div>
             </div>
           </div>
-        </div>
+        )}
+        </TabsContent>
       )}
-      </TabsContent>
     </Tabs>
   );
 };
