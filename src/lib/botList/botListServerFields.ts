@@ -3,11 +3,12 @@
  * Every other column is client-derived (live P&L, value, display composites
  * such as coin pair or exchange) and shows a greyed sort icon in server mode.
  *
- * Grid Net P&L is the exception: main-app saves it per bot about once a
- * minute (`liveStats.valueChange`), so it sorts on the server and is
+ * Grid Net P&L and Unrealized P&L are the exception: main-app saves both per
+ * bot about once a minute (`liveStats.valueChange`, and
+ * `liveStats.unrealizedPnl` = Net P&L − realized profit, the same formula as
+ * the row's cell; main-app-sh spec 327), so they sort on the server and are
  * `liveSort`: the page the server returns is ordered by the live value on
- * screen. Grid Unrealized P&L stays greyed: no per-bot value is stored for it
- * yet.
+ * screen.
  *
  * DCA / Combo / Hedge Unrealized P&L has no stored per-bot value in the cloud,
  * so it sorts on `liveUnrealizedPnl`: a key main-app computes per request from
@@ -44,6 +45,7 @@ export const GRID_BOT_SERVER_FIELDS: Record<string, ColumnServerFields> = {
   budget: { sort: 'settings.budget' },
   totalProfit: { sort: 'profit.totalUsd' },
   valueChange: { sort: 'liveStats.valueChange', liveSort: true },
+  unrealizedPnl: { sort: 'liveStats.unrealizedPnl', liveSort: true },
   created: { sort: 'created' },
   status: { sort: 'status', filter: 'status' },
 };

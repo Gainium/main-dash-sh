@@ -1,7 +1,8 @@
 /**
  * Spec 175 (main-dash-redesign specs/): large accounts sort the grid bot list by
  * Net P&L on the server, and the visible page reads in the order of the live
- * values on screen. Unrealized P&L stays greyed (no stored per-bot value yet).
+ * values on screen. Unrealized P&L does the same on `liveStats.unrealizedPnl`,
+ * which main-app saves with the grid live stats (main-app-sh spec 327).
  *
  * Run from the parent: NODE_ENV=development npx vitest run core/tests/gridBotListPnlServerSort.vitest.test.ts
  */
@@ -22,8 +23,15 @@ describe('spec 175: grid list P&L columns sort on the server', () => {
     expect(GRID_BOT_SERVER_FIELDS.valueChange).toEqual({ sort: 'liveStats.valueChange', liveSort: true });
   });
 
-  it('§2.2 Unrealized P&L has no server sort field (greyed): nothing stores it per bot', () => {
-    expect(GRID_BOT_SERVER_FIELDS.unrealizedPnl).toBeUndefined();
+  it('§2.2 Unrealized P&L sorts by the stored liveStats.unrealizedPnl, live; biggest losses first', () => {
+    expect(GRID_BOT_SERVER_FIELDS.unrealizedPnl).toEqual({ sort: 'liveStats.unrealizedPnl', liveSort: true });
+    const q = tableQueryToServerBotQuery(
+      { pageIndex: 0, pageSize: 50, sorting: [{ id: 'unrealizedPnl', desc: false }], columnFilters: [], globalFilter: '' },
+      GRID_BOT_SERVER_FIELDS
+    );
+    expect(toBotDataGridInput(q).sortModel).toEqual([{ field: 'liveStats.unrealizedPnl', sort: 'desc' }]);
+    const columns = withServerFields<ColumnDef<{ id: string }>>([{ id: 'unrealizedPnl' }], GRID_BOT_SERVER_FIELDS);
+    expect(resortsServerPage([{ id: 'unrealizedPnl', desc: false }], columns)).toBe(true);
   });
 
   it('§2.3 biggest losses first: ascending Net P&L goes to the server inverted', () => {
@@ -63,15 +71,16 @@ describe('spec 175: grid list P&L columns sort on the server', () => {
     expect(table.getRowModel().rows.map((r) => r.original.id)).toEqual(['b', 'a', 'c']);
   });
 
-  it('§2.5 the grid map gains exactly the Net P&L column', () => {
+  it('§2.5 the grid map gains exactly the Net P&L and Unrealized P&L columns', () => {
     expect(Object.keys(GRID_BOT_SERVER_FIELDS).sort()).toEqual(
-      ['budget', 'created', 'name', 'status', 'totalProfit', 'valueChange'].sort()
+      ['budget', 'created', 'name', 'status', 'totalProfit', 'unrealizedPnl', 'valueChange'].sort()
     );
   });
 
-  it('§3 DCA / Combo maps are unchanged (no stored per-bot unrealized P&L in the cloud)', () => {
+  it('§3 DCA / Combo sort Unrealized P&L on the computed key, not a stored field (main-app-sh spec 330)', () => {
+    expect(DCA_BOT_SERVER_FIELDS.unPnl).toEqual({ sort: 'liveUnrealizedPnl', liveSort: true });
     expect(Object.keys(DCA_BOT_SERVER_FIELDS).sort()).toEqual(
-      ['created', 'deals', 'name', 'status', 'strategy', 'totalProfitUsd'].sort()
+      ['created', 'deals', 'name', 'status', 'strategy', 'totalProfitUsd', 'unPnl'].sort()
     );
   });
 });
