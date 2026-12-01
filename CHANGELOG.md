@@ -1,5 +1,15 @@
 # Changelog
 
+## [2.140.20] - 2026-12-01
+
+### Added
+
+- Grid bot lists in large-account mode can sort by Unrealized P&L on the server, using the per-bot value the backend now saves with the grid's live stats
+
+### Changed
+
+- DCA, Combo and Hedge bot lists in large-account mode can sort by Unrealized P&L on the server, using a key the backend computes from open deals at the latest price
+
 ## [2.140.19] - 2026-12-01
 
 ### Fixed
