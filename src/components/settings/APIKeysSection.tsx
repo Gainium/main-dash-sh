@@ -98,6 +98,14 @@ const APIKeysSection = () => {
   }, [apiKeysOps.renewError]);
 
   useEffect(() => {
+    if (apiKeysOps.changePermissionError) {
+      toast.error(
+        `Failed to change permission: ${apiKeysOps.changePermissionError.message}`
+      );
+    }
+  }, [apiKeysOps.changePermissionError]);
+
+  useEffect(() => {
     if (apiKeysOps.deleteError) {
       toast.error(`Failed to delete: ${apiKeysOps.deleteError.message}`);
     }

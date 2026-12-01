@@ -78,6 +78,10 @@ const OAuthConsent: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [client, setClient] = useState<RegisteredClient | null>(null);
   const [lookupError, setLookupError] = useState<string | null>(null);
+  // Trading access needs 2FA or a passkey. `null` = not known (yet): the toggle
+  // stays usable and the backend decides.
+  const [strongAuth, setStrongAuth] = useState<boolean | null>(null);
+  const accessToken = tokens?.accessToken;
 
   // Not signed in → bounce to login, preserving this full URL so we come back.
   useEffect(() => {
@@ -119,6 +123,31 @@ const OAuthConsent: React.FC = () => {
       cancelled = true;
     };
   }, [invalid, isAuthenticated, params.clientId, params.redirectUri]);
+
+  // Re-checked when the user comes back from setting it up in another tab.
+  useEffect(() => {
+    if (!writeRequested || !accessToken) return;
+    let cancelled = false;
+    const check = () => {
+      fetch(`${API_ENDPOINT}/oauth/authorize/strong-auth`, {
+        headers: { token: accessToken },
+      })
+        .then(async (res) => {
+          if (!res.ok) return;
+          const data = await res.json();
+          if (cancelled || typeof data.strong_auth !== 'boolean') return;
+          setStrongAuth(data.strong_auth);
+          if (!data.strong_auth) setAllowWrite(false);
+        })
+        .catch(() => undefined);
+    };
+    check();
+    window.addEventListener('focus', check);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('focus', check);
+    };
+  }, [writeRequested, accessToken]);
 
   async function submit(approved: boolean) {
     setSubmitting(true);
@@ -218,15 +247,32 @@ const OAuthConsent: React.FC = () => {
                 </div>
 
                 {writeRequested && (
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-md">
                     <div>
                       <Label>Trading (write) access</Label>
                       <p className="text-xs text-muted-foreground">
                         Create, start, stop and modify bots and deals.
                       </p>
+                      {strongAuth === false && (
+                        <p className="text-xs text-muted-foreground mt-xs">
+                          Needs two-factor authentication or a passkey.{' '}
+                          <a
+                            href="/settings/login-security"
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-primary underline"
+                          >
+                            Set it up in a new tab
+                          </a>
+                          , then come back here. You can also continue with read
+                          access only.
+                        </p>
+                      )}
                     </div>
                     <Switch
+                      aria-label="Trading (write) access"
                       checked={allowWrite}
+                      disabled={strongAuth === false}
                       onCheckedChange={setAllowWrite}
                     />
                   </div>
