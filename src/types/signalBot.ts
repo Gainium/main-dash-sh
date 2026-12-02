@@ -58,6 +58,8 @@ export interface SignalBotLeg {
   exchange?: ExchangeEnum | string;
   exchangeUUID?: string;
   settings?: SignalLegSettings;
+  profit?: { total?: number; totalUsd?: number };
+  dealsInBot?: { active?: number; all?: number };
 }
 
 export interface SignalBot {

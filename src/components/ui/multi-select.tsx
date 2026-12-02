@@ -109,12 +109,15 @@ export function MultiSelect({
                 className="text-xs px-2 py-0.5 inline-flex items-center gap-1 max-w-[calc(100%-2rem)]"
               >
                 <span className="truncate min-w-0">{getLabel(value)}</span>
-                <button
+                {/* A span, not a button: it sits inside the trigger <button>. */}
+                <span
+                  role="button"
+                  aria-label={`Remove ${getLabel(value)}`}
                   className="rounded-full outline-none hover:bg-muted shrink-0"
                   onMouseDown={(e) => handleRemove(value, e)}
                 >
                   <X className="h-3 w-3" />
-                </button>
+                </span>
               </Badge>
             ))}
             {selected.length > maxDisplay && (
@@ -128,12 +131,14 @@ export function MultiSelect({
           </div>
           <div className="flex items-center gap-1 shrink-0">
             {selected.length > 0 && (
-              <button
+              <span
+                role="button"
+                aria-label="Clear"
                 onClick={handleClear}
                 className="rounded-full outline-none hover:bg-muted p-0.5"
               >
                 <X className="h-3.5 w-3.5" />
-              </button>
+              </span>
             )}
             <ChevronDown className="h-4 w-4 opacity-50" />
           </div>

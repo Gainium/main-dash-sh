@@ -327,3 +327,32 @@ describe('Signal log formatting', () => {
     expect(prettyPayload('{"a":1, "b": "…')).toBe('{"a":1, "b": "…');
   });
 });
+
+describe('Signal Bot list sums', () => {
+  it('open deals and profit come from both legs', async () => {
+    const { signalBotOpenDeals, signalBotProfitUsd } = await import(
+      '@/features/bots/bot-types/signal/signalBotStatus'
+    );
+    const bot = {
+      dealsInBot: undefined,
+      profit: { totalUsd: 0 },
+      bots: [
+        { _id: 'l', dealsInBot: { active: 1 }, profit: { totalUsd: -1.5 } },
+        { _id: 's', dealsInBot: { active: 2 }, profit: { totalUsd: 0.25 } },
+      ],
+    };
+    expect(signalBotOpenDeals(bot)).toBe(3);
+    expect(signalBotProfitUsd(bot)).toBeCloseTo(-1.25);
+  });
+
+  it('leverage is only checked when the bot sets the margin type', () => {
+    const form = { ...createDefaultSignalForm(true), leverage: '' };
+    expect(validateSignalForm(form, true).leverage).toBeUndefined();
+    expect(
+      validateSignalForm(
+        { ...form, marginType: BotMarginTypeEnum.cross },
+        true
+      ).leverage
+    ).toBeDefined();
+  });
+});

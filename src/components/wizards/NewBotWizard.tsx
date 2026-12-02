@@ -42,7 +42,7 @@ const botDescriptions: Record<string, string> = {
   hedgeDca: 'DCA strategy with hedge protection against market downturns.',
   hedgeCombo: 'Combo strategy with hedge protection against market downturns.',
   signal:
-    'Runs any TradingView strategy or script from one alert: opens, adds, reduces, reverses and closes deals for you.',
+    'Follows any TradingView strategy or script from one alert, long and short.',
   terminal: 'Advanced terminal for manual trading and strategy execution.',
 };
 

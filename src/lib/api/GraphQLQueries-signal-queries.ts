@@ -40,6 +40,14 @@ const signalLegSelection = `
     futures
     coinm
     profitCurrency
+  }
+  profit {
+    total
+    totalUsd
+  }
+  dealsInBot {
+    active
+    all
   }`;
 
 export const signalBotSelection = `

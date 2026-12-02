@@ -25,6 +25,10 @@ import {
 } from '@/features/bots/bot-types/signal/SignalLastSignal';
 import { SIGNAL_TOOLTIPS } from '@/features/bots/bot-types/signal/signalTooltips';
 import { SignalDealsTable } from '@/features/bots/bot-types/signal/SignalDealsTable';
+import {
+  signalBotOpenDeals,
+  signalBotProfitUsd,
+} from '@/features/bots/bot-types/signal/signalBotStatus';
 import { SignalStatusBadge } from '@/features/bots/bot-types/signal/SignalStatusBadge';
 import {
   primaryLeg,
@@ -41,9 +45,9 @@ import { SignalAccessGuard } from './SignalAccessGuard';
 const SignalIcon = getBotTypeIcon('signal');
 
 const formatProfit = (bot: SignalBot) => {
-  const v = bot.profit?.totalUsd;
+  const v = signalBotProfitUsd(bot);
   if (v === undefined || v === null || !Number.isFinite(v)) return '';
-  return `${v > 0 ? '+' : ''}$${v.toFixed(2)}`;
+  return `${v > 0 ? '+' : v < 0 ? '-' : ''}$${Math.abs(v).toFixed(2)}`;
 };
 
 const PairsCell: React.FC<{ pairs: string[] }> = ({ pairs }) => {
@@ -89,7 +93,7 @@ const SignalBotsTable: React.FC<{ bots: SignalBot[] }> = ({ bots }) => {
         <tbody>
           {bots.map((bot) => {
             const leg = primaryLeg(bot);
-            const profit = bot.profit?.totalUsd ?? 0;
+            const profit = signalBotProfitUsd(bot) ?? 0;
             return (
               <tr
                 key={bot._id}
@@ -123,7 +127,7 @@ const SignalBotsTable: React.FC<{ bots: SignalBot[] }> = ({ bots }) => {
                   <SignalLastSignal last={bot.lastSignal} showSymbol />
                 </td>
                 <td className="py-xs pr-sm text-right tabular-nums">
-                  {bot.dealsInBot?.active ?? 0}
+                  {signalBotOpenDeals(bot)}
                 </td>
                 <td
                   className={`py-xs pr-sm text-right tabular-nums ${

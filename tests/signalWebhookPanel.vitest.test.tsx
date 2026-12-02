@@ -57,7 +57,11 @@ describe('SignalWebhookPanel', () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
       status: 200,
-      json: async () => ({ status: 'OK', reason: 'test: would open long' }),
+      json: async () => ({
+        status: 'OK',
+        reason: 'Test signal: nothing was traded.',
+        data: { test: true, plan: ['open long'] },
+      }),
     });
     vi.stubGlobal('fetch', fetchMock);
     const onTestSent = vi.fn();
@@ -83,6 +87,7 @@ describe('SignalWebhookPanel', () => {
       symbol: 'BTCUSDT',
       test: true,
     });
-    expect(screen.getByText('test: would open long')).toBeTruthy();
+    // The plan is what the user needs to see, not the generic reason.
+    expect(screen.getByText('Nothing traded. Would: open long')).toBeTruthy();
   });
 });

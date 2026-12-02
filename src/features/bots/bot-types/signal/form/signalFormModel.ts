@@ -174,7 +174,11 @@ export const validateSignalForm = (
   ) {
     errors.maxNumberOfOpenDeals = 'Use a whole number of 1 or more';
   }
-  if (futures && !positive(form.leverage)) {
+  if (
+    futures &&
+    form.marginType !== BotMarginTypeEnum.inherit &&
+    !positive(form.leverage)
+  ) {
     errors.leverage = 'Enter a leverage of 1 or more';
   }
   const age = Number(form.maxSignalAgeSec);

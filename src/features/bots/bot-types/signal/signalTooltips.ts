@@ -10,7 +10,7 @@ export const SIGNAL_TOOLTIPS = {
   pairs:
     'The pairs this bot trades. A signal for any other pair is refused and logged. TradingView tickers such as BINANCE:BTCUSDT.P are matched to the pair. One deal per pair at a time.',
   maxDeals:
-    'How many pairs can hold a deal at the same time. Empty = one deal for every pair. A signal that would open a deal above the limit is refused.',
+    'How many deals the bot can hold at the same time, long and short together. Empty = one for every pair. A signal that would open a deal above the limit opens nothing (a reversal still closes the old deal).',
 
   // ── Form: Entry ─────────────────────────────────────────────────────────
   orderSize:
@@ -21,7 +21,7 @@ export const SIGNAL_TOOLTIPS = {
     'Market buys or sells right away. Limit places a limit order at the current price, which may not fill if the price moves away.',
   leverage: 'Leverage set on the pair before a deal opens.',
   marginType:
-    'Cross or isolated margin for the pair. Default keeps what is set on the exchange.',
+    'Cross or isolated margin, with the leverage you set next to it, applied to the pair before a deal opens. Default keeps the margin type and leverage already set on the exchange.',
   profitCurrency:
     'Choose quote currency if you expect the pair to move sideways or down and you want to make profit in quote currency. Choose the base currency if you expect the pair to move sideways or up and you want to make profit in base currency.',
 
@@ -56,7 +56,7 @@ export const SIGNAL_TOOLTIPS = {
   copyWebhookUrl: 'Copy the webhook URL.',
   copyMessage: 'Copy the message.',
   strategyMessage:
-    'In TradingView, create ONE alert on the strategy (condition: the strategy, "Order fills" or "alert() function calls"), paste this message and turn on the webhook URL. The bot follows the strategy\'s position on every pair of the bot: it opens, adds, reduces, reverses and closes as the strategy does.',
+    'In TradingView, create ONE alert on the strategy with the condition "Order fills" only, paste this message and turn on the webhook URL. Do not pick "alert() function calls": TradingView then sends the script\'s own message instead of this one, and Gainium refuses it. The bot follows the strategy\'s position on every pair of the bot: it opens, adds, reduces, reverses and closes as the strategy does.',
   manualMessages:
     'For indicator alerts and scripts: one alert per action, with that action\'s message and the webhook URL. TradingView fills in "{{ticker}}"; from a script, send the pair instead.',
   testPair: 'The pair the test signals are sent for.',

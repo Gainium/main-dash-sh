@@ -127,8 +127,14 @@ type TestState = {
 const TestResult: React.FC<{ state: TestState | undefined }> = ({ state }) => {
   if (!state?.result) return null;
   const { ok, reason, plan } = state.result;
-  const text =
-    reason || (plan.length ? plan.join(' → ') : ok ? 'Accepted' : 'Refused');
+  // A planned test shows its plan; the generic "nothing was traded" alone
+  // hides what the bot would do.
+  // A no-op test answers with the planner's reason only; say it was a test.
+  const text = plan.length
+    ? `Nothing traded. Would: ${plan.join(' → ')}`
+    : ok && reason && !/^Test signal/.test(reason)
+      ? `Nothing traded. Would do nothing: ${reason}`
+      : reason || (ok ? 'Accepted' : 'Refused');
   return (
     <span
       className={`text-xs ${ok ? 'text-muted-foreground' : 'text-loss'}`}

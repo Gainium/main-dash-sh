@@ -37,6 +37,7 @@ import {
 } from '@/types';
 import type { ExchangeInUser } from '@/types/exchange.types';
 import { getProviderIcon, isFuturesExchange } from '@/utils/exchangeUtils';
+import { pairContractSymbol } from '@/utils/pairPicker';
 import { resolveStoredPairSymbol } from '@/utils/pairs';
 
 import { Tooltip } from '@/components/ui/tooltip';
@@ -186,9 +187,13 @@ export const SignalBotForm: React.FC<SignalBotFormProps> = ({
       const value = resolveStoredPairSymbol(pair.pair, pair);
       if (seen.has(value)) continue;
       seen.add(value);
+      const base = pair.baseAsset?.name ?? '';
+      const quote = pair.quoteAsset?.name ?? '';
+      // Dated contracts share BASE/QUOTE with the perpetual: name them.
+      const contract = pairContractSymbol(value, base, quote);
       options.push({
         value,
-        label: `${pair.baseAsset?.name ?? ''}/${pair.quoteAsset?.name ?? ''}`,
+        label: contract ? `${base}/${quote} (${contract})` : `${base}/${quote}`,
       });
     }
     options.sort((a, b) => a.label.localeCompare(b.label));
@@ -366,18 +371,6 @@ export const SignalBotForm: React.FC<SignalBotFormProps> = ({
             </SettingsRow>
             {futures ? (
               <>
-                <SettingsRow name="Leverage" tooltip={SIGNAL_TOOLTIPS.leverage}>
-                  <Input
-                    type="number"
-                    inputMode="decimal"
-                    min={1}
-                    value={form.leverage}
-                    onChange={(e) => update('leverage', e.target.value)}
-                    endAdornment={<span className="text-xs">x</span>}
-                    data-testid="signal-leverage"
-                  />
-                  <FieldError message={visibleErrors.leverage} />
-                </SettingsRow>
                 <SettingsRow name="Margin type" tooltip={SIGNAL_TOOLTIPS.marginType}>
                   <Select
                     value={form.marginType}
@@ -397,6 +390,20 @@ export const SignalBotForm: React.FC<SignalBotFormProps> = ({
                     </SelectContent>
                   </Select>
                 </SettingsRow>
+                {form.marginType !== BotMarginTypeEnum.inherit ? (
+                  <SettingsRow name="Leverage" tooltip={SIGNAL_TOOLTIPS.leverage}>
+                    <Input
+                      type="number"
+                      inputMode="decimal"
+                      min={1}
+                      value={form.leverage}
+                      onChange={(e) => update('leverage', e.target.value)}
+                      endAdornment={<span className="text-xs">x</span>}
+                      data-testid="signal-leverage"
+                    />
+                    <FieldError message={visibleErrors.leverage} />
+                  </SettingsRow>
+                ) : null}
               </>
             ) : null}
             {!futures ? (
