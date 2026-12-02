@@ -137,10 +137,8 @@ export interface SignalBotFormProps {
   saving?: boolean;
   submitError?: string | null;
   onSubmit: (form: SignalFormState, futures: boolean) => void;
-  /** Edit: the pairs the bot holds now (added by its signals), for the chart. */
+  /** Edit: the pairs the bot holds now (added by its signals). */
   currentPairs?: string[];
-  /** The pair (stored symbol) and exchange the chart should show. */
-  onChartChange?: (chart: { pair?: string; exchange?: string }) => void;
   /** Edit: the bot's start / stop button in the footer. */
   statusControl?: SignalStatusControl;
   /**
@@ -282,7 +280,6 @@ export const SignalBotForm: React.FC<SignalBotFormProps> = ({
   saving = false,
   submitError,
   onSubmit,
-  onChartChange,
   currentPairs = [],
   statusControl,
   formMenuItems = [],
@@ -692,27 +689,6 @@ export const SignalBotForm: React.FC<SignalBotFormProps> = ({
     quoteBalance,
   ]);
 
-  // The chart follows the first allowed pair (else the bot's first pair), or
-  // the pair clicked in the allow list.
-  const chartCandidates = React.useMemo(
-    () => (form.allowPairs.length ? form.allowPairs : currentPairs),
-    [form.allowPairs, currentPairs]
-  );
-  const [chartPair, setChartPair] = React.useState<string | undefined>(
-    chartCandidates[0]
-  );
-  React.useEffect(() => {
-    if (!chartPair || !chartCandidates.includes(chartPair)) {
-      setChartPair(chartCandidates[0]);
-    }
-  }, [chartCandidates, chartPair]);
-  React.useEffect(() => {
-    onChartChange?.({
-      ...(chartPair ? { pair: chartPair } : {}),
-      ...(provider ? { exchange: provider } : {}),
-    });
-  }, [chartPair, provider, onChartChange]);
-
   const errors: SignalFormErrors = React.useMemo(
     () => validateSignalForm(form, futures),
     [form, futures]
@@ -949,7 +925,6 @@ export const SignalBotForm: React.FC<SignalBotFormProps> = ({
                   {...allowHandlers}
                   pairItems={filteredPairItems}
                   showAllOption={false}
-                  onPairClick={(selection) => setChartPair(toStored(selection))}
                 />
               </div>
             </SettingsRow>

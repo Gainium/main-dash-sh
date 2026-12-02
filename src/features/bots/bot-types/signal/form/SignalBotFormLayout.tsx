@@ -1,7 +1,7 @@
 /**
  * Signal Bot create / edit page body — the standard bot page layout
- * (`BotPanelLayout`): the chart panel on the bot's pair, the form panel, and
- * the insights panel. A Signal Bot has no backtests, so its insights tabs are
+ * (`BotPanelLayout`) without a chart panel (a Signal Bot has no pair until
+ * its first signal): the form panel and the insights panel. A Signal Bot has no backtests, so its insights tabs are
  * its signal history and alert message (edit) — the same widgets the bot
  * drawer shows.
  */
@@ -12,17 +12,14 @@ import {
   BotPanelLayout,
   type BotPanelInsightsTab,
 } from '@/components/bots/panels';
-import BotChartPanel from '@/components/bots/panels/contents/chart/BotChartPanel';
 import type { PanelContentConfig } from '@/components/bots/panels/PanelContainer';
 import WidgetContainer from '@/components/layout/WidgetContainer';
 import { BotActionsModals } from '@/components/bots/BotActionsModals';
 import EmptyState from '@/components/ui/empty-state';
-import { useTradingPairsFromContext } from '@/contexts/ExchangeDataContext';
 import { buildSurfaceItems } from '@/features/bots/actions/botActions';
 import { toBotRef } from '@/features/bots/actions/botRef';
 import { useBotActions } from '@/hooks/useBotActions';
 import { useSignalBots } from '@/hooks/useSignalBots';
-import type { Symbols } from '@/types';
 
 import { DrawerSignalAlert } from '../drawer/DrawerSignalAlert';
 import { DrawerSignalLog } from '../drawer/DrawerSignalLog';
@@ -33,51 +30,12 @@ import {
   type SignalStatusControl,
 } from './SignalBotForm';
 
-type Props = Omit<SignalBotFormProps, 'onChartChange' | 'statusControl'> & {
+type Props = Omit<SignalBotFormProps, 'statusControl'> & {
   /** Edit mode: the saved bot's id (its signals and alert message show). */
   botId?: string;
 };
 
-const SignalChartPanel: React.FC<{ pair?: string; exchange?: string }> = ({
-  pair,
-  exchange,
-}) => {
-  const { pairsByExchange } = useTradingPairsFromContext();
-  const availableSymbols = React.useMemo(() => {
-    if (!exchange) return [];
-    return ((pairsByExchange?.[exchange] ?? []).map((p) => ({
-      ...p,
-      maxOrders: 0,
-      crossAvailable: p.crossAvailable ?? false,
-    })) ?? []) as Symbols[];
-  }, [exchange, pairsByExchange]);
-  if (!pair || !exchange) {
-    return <EmptyState size="widget" title="Pick a pair" />;
-  }
-  const symbol = `${pair}@${exchange}`;
-  return (
-    <BotChartPanel
-      widgetId="signal-bot-chart"
-      className="h-full"
-      symbol={symbol}
-      data={{ symbol, exchange }}
-      availableSymbols={availableSymbols}
-    />
-  );
-};
-
 export const SignalBotFormLayout: React.FC<Props> = ({ botId, ...formProps }) => {
-  const [chart, setChart] = React.useState<{ pair?: string; exchange?: string }>(
-    {}
-  );
-  const handleChartChange = React.useCallback(
-    (next: { pair?: string; exchange?: string }) =>
-      setChart((prev) =>
-        prev.pair === next.pair && prev.exchange === next.exchange ? prev : next
-      ),
-    []
-  );
-
   // The saved bot as a list row (the drawer widgets read that shape).
   const { bots } = useSignalBots({ enabled: !!botId });
   const signalBot = botId ? bots.find((b) => b._id === botId) : undefined;
@@ -135,7 +93,6 @@ export const SignalBotFormLayout: React.FC<Props> = ({ botId, ...formProps }) =>
     content: (
       <SignalBotForm
         {...formProps}
-        onChartChange={handleChartChange}
         formMenuItems={formMenuItems}
         {...(statusControl ? { statusControl } : {})}
       />
@@ -143,17 +100,6 @@ export const SignalBotFormLayout: React.FC<Props> = ({ botId, ...formProps }) =>
     contentClassName: 'flex h-full flex-col',
     containerClassName: 'min-h-[360px]',
   };
-  const chartPanel: PanelContentConfig = {
-    content: (
-      <SignalChartPanel
-        {...(chart.pair ? { pair: chart.pair } : {})}
-        {...(chart.exchange ? { exchange: chart.exchange } : {})}
-      />
-    ),
-    contentClassName: 'flex h-full flex-col',
-    containerClassName: 'min-h-[360px]',
-  };
-
   const tabs: BotPanelInsightsTab[] = signalBot
     ? [
         {
@@ -197,7 +143,6 @@ export const SignalBotFormLayout: React.FC<Props> = ({ botId, ...formProps }) =>
   return (
     <WidgetContainer layout="flex">
     <BotPanelLayout
-      chart={chartPanel}
       form={formPanel}
       insights={<BotPanelInsights tabs={tabs} />}
       className="flex-1"

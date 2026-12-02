@@ -127,16 +127,22 @@ function useExtensionContext(
   limitation?: BotFieldLimitation
 ): BotFieldExtensionContext | null {
   const binding = useOptionalBotFormBinding();
-  const isNestedLeg = useOptionalBotFormContext()?.isNestedLeg ?? false;
+  const formContext = useOptionalBotFormContext();
+  const isNestedLeg = formContext?.isNestedLeg ?? false;
   const terminal = useOptionalBotFormTopLevelSelector('terminal');
   const botType = useOptionalBotFormTopLevelSelector('type');
   const query = useContext(BotFormQueryContext);
   const { isBound } = useBotVarBinding(path as VarBindingPath);
   const mode = binding?.mode;
   const botId = query?.botId;
+  const hasFormContext = formContext != null;
 
   return useMemo(() => {
     if (!mode) return null;
+    // Extensions read the bot form's state (e.g. Max's section icon), so they
+    // apply only inside a real bot form. A form that only provides a binding
+    // (the Signal Bot form, for its variable links) has none.
+    if (!hasFormContext) return null;
     if (mode === 'deal-edit' || mode === 'deal-mass-edit') return null;
     if (terminal) return null;
     return {
@@ -160,6 +166,7 @@ function useExtensionContext(
     isBound,
     isNestedLeg,
     limitation,
+    hasFormContext,
   ]);
 }
 
