@@ -38,7 +38,16 @@ export interface SignalFormState {
   reverseOnOpposite: boolean;
   maxSignalAgeSec: string;
   sizeFromSignal: boolean;
+  /** Currency the profit is kept in. Chosen on spot; fixed by the market on futures. */
+  profitCurrency: 'base' | 'quote';
 }
+
+/**
+ * Profit-currency default, as the DCA form seeds it: base on COIN-M (the
+ * margin asset), quote everywhere else.
+ */
+export const defaultProfitCurrency = (exchange: string): 'base' | 'quote' =>
+  isCoinmExchange(exchange) ? 'base' : 'quote';
 
 export const DEFAULT_MAX_SIGNAL_AGE_SEC = 120;
 
@@ -67,6 +76,7 @@ export const createDefaultSignalForm = (
   reverseOnOpposite: true,
   maxSignalAgeSec: String(DEFAULT_MAX_SIGNAL_AGE_SEC),
   sizeFromSignal: false,
+  profitCurrency: 'quote',
 });
 
 const str = (value: unknown): string =>
@@ -119,6 +129,10 @@ export const formFromSignalBot = (bot: SignalBot): SignalFormState => {
         ? defaults.maxSignalAgeSec
         : String(signal.maxSignalAgeSec),
     sizeFromSignal: signal.sizeFromSignal ?? defaults.sizeFromSignal,
+    profitCurrency:
+      s.profitCurrency === 'base' || s.profitCurrency === 'quote'
+        ? s.profitCurrency
+        : defaultProfitCurrency(str(leg?.exchange)),
   };
 };
 
@@ -204,6 +218,11 @@ const settingsOf = (
   useSl: form.useSl,
   ...(form.useSl ? { slPerc: form.slPerc.trim() } : {}),
   maxNumberOfOpenDeals: form.maxNumberOfOpenDeals.trim(),
+  // Futures profit lands in the margin asset (base on COIN-M, quote on
+  // USDⓈ-M), as in the DCA form; only spot offers the choice.
+  profitCurrency: futures
+    ? defaultProfitCurrency(form.exchange)
+    : form.profitCurrency,
 });
 
 export const defaultSignalBotName = (form: SignalFormState): string => {

@@ -8,6 +8,8 @@
  */
 import { WebhookActionEnum } from '@/types/webhook';
 
+import { SIGNAL_ACTION_TOOLTIPS } from './signalTooltips';
+
 const pretty = (value: unknown) => JSON.stringify(value, null, 2);
 
 /** One alert on the strategy, built only from TradingView placeholders. */
@@ -46,29 +48,25 @@ export const SIGNAL_MANUAL_ACTIONS: {
     action: WebhookActionEnum.enterLong,
     label: 'Enter long',
     short: false,
-    tooltip:
-      'Opens a long deal, or adds to the open one. A short deal on the pair is closed first when reversing is on. Optional "size": quote amount.',
+    tooltip: SIGNAL_ACTION_TOOLTIPS.enterLong,
   },
   {
     action: WebhookActionEnum.exitLong,
     label: 'Exit long',
     short: false,
-    tooltip:
-      'Closes the long deal. Optional "size": percent of the position to reduce.',
+    tooltip: SIGNAL_ACTION_TOOLTIPS.exitLong,
   },
   {
     action: WebhookActionEnum.enterShort,
     label: 'Enter short',
     short: true,
-    tooltip:
-      'Opens a short deal, or adds to the open one. A long deal on the pair is closed first when reversing is on. Optional "size": quote amount.',
+    tooltip: SIGNAL_ACTION_TOOLTIPS.enterShort,
   },
   {
     action: WebhookActionEnum.exitShort,
     label: 'Exit short',
     short: true,
-    tooltip:
-      'Closes the short deal. Optional "size": percent of the position to reduce.',
+    tooltip: SIGNAL_ACTION_TOOLTIPS.exitShort,
   },
 ];
 
@@ -91,3 +89,61 @@ export const buildManualActionMessage = (
 /** The manual actions to offer: short ones only when shorting is allowed. */
 export const visibleManualActions = (allowShort: boolean) =>
   SIGNAL_MANUAL_ACTIONS.filter((a) => allowShort || !a.short);
+
+/** Sample values for a test signal (what TradingView would fill in). */
+export interface TestSignalSample {
+  uuid: string;
+  symbol: string;
+  exchange?: string;
+  price?: number;
+  /** Clock for `timestamp` / `signal_id`; injectable for tests. */
+  now?: Date;
+}
+
+/** A unique, recognisable `signal_id` for a test run. */
+const testSignalId = (now: Date) => `test-${now.getTime()}`;
+
+/**
+ * The strategy template with its placeholders replaced by a sample in which
+ * the strategy goes long from flat, plus `"test": true` — the server plans it
+ * against the bot's current state and trades nothing.
+ */
+export const buildStrategyTestPayload = ({
+  uuid,
+  symbol,
+  exchange,
+  price,
+  now = new Date(),
+}: TestSignalSample): Record<string, unknown> => ({
+  uuid,
+  action: WebhookActionEnum.strategy,
+  exchange: (exchange ?? '').toUpperCase(),
+  symbol,
+  ...(price !== undefined && Number.isFinite(price) && price > 0
+    ? { price: String(price) }
+    : {}),
+  signal_id: testSignalId(now),
+  timestamp: now.toISOString(),
+  strategy: {
+    order_action: 'buy',
+    prev_market_position: 'flat',
+    market_position: 'long',
+    prev_market_position_size: '0',
+    market_position_size: '1',
+    order_contracts: '1',
+  },
+  test: true,
+});
+
+/** A manual action with a real pair and `"test": true`. */
+export const buildManualTestPayload = (
+  action: SignalManualAction,
+  { uuid, symbol, now = new Date() }: TestSignalSample
+): Record<string, unknown> => ({
+  uuid,
+  action,
+  symbol,
+  signal_id: testSignalId(now),
+  timestamp: now.toISOString(),
+  test: true,
+});

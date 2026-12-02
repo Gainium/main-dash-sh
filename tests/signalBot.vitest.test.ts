@@ -2,11 +2,21 @@ import { describe, expect, it } from 'vitest';
 
 import {
   buildManualActionMessage,
+  buildManualTestPayload,
   buildStrategyAlertMessage,
+  buildStrategyTestPayload,
   visibleManualActions,
 } from '@/features/bots/bot-types/signal/signalAlertTemplates';
 import {
+  formatAgo,
+  formatLag,
+  isLagOverLimit,
+  outcomeTextClass,
+  prettyPayload,
+} from '@/features/bots/bot-types/signal/signalLogFormat';
+import {
   createDefaultSignalForm,
+  defaultProfitCurrency,
   formFromSignalBot,
   toChangeSignalBotInput,
   toCreateSignalBotInput,
@@ -118,6 +128,7 @@ describe('Signal Bot form model', () => {
         tpPerc: '2',
         useSl: false,
         maxNumberOfOpenDeals: '',
+        profitCurrency: 'quote',
       },
       signalSettings: {
         allowShort: false,
@@ -214,6 +225,105 @@ describe('Signal Bot form model', () => {
       futures: true,
       coinm: true,
       leverage: 3,
+      // Profit lands in the margin asset on COIN-M, as in the DCA form.
+      profitCurrency: 'base',
     });
+  });
+
+  it('sends the chosen profit currency on spot, the margin asset on USD-M', () => {
+    const spot = {
+      ...createDefaultSignalForm(false),
+      exchange: 'binance',
+      profitCurrency: 'base' as const,
+    };
+    expect(toCreateSignalBotInput(spot, false).settings.profitCurrency).toBe(
+      'base'
+    );
+    const usdm = { ...spot, exchange: 'binanceUsdm' };
+    expect(toCreateSignalBotInput(usdm, true).settings.profitCurrency).toBe(
+      'quote'
+    );
+    expect(defaultProfitCurrency('binanceCoinm')).toBe('base');
+    expect(defaultProfitCurrency('binance')).toBe('quote');
+  });
+});
+
+describe('Signal Bot test signals', () => {
+  const now = new Date('2026-12-02T10:00:00.000Z');
+
+  it('fills the strategy template with a long-from-flat sample and test:true', () => {
+    const payload = buildStrategyTestPayload({
+      uuid: 'u',
+      symbol: 'BTCUSDT',
+      exchange: 'binance',
+      price: 97000.5,
+      now,
+    });
+    expect(payload).toEqual({
+      uuid: 'u',
+      action: 'strategy',
+      exchange: 'BINANCE',
+      symbol: 'BTCUSDT',
+      price: '97000.5',
+      signal_id: `test-${now.getTime()}`,
+      timestamp: '2026-12-02T10:00:00.000Z',
+      strategy: {
+        order_action: 'buy',
+        prev_market_position: 'flat',
+        market_position: 'long',
+        prev_market_position_size: '0',
+        market_position_size: '1',
+        order_contracts: '1',
+      },
+      test: true,
+    });
+    expect(JSON.stringify(payload)).not.toContain('{{');
+  });
+
+  it('omits an unknown price and builds manual test payloads', () => {
+    expect(
+      buildStrategyTestPayload({ uuid: 'u', symbol: 'ETHUSDT', now })
+    ).not.toHaveProperty('price');
+    expect(
+      buildManualTestPayload(WebhookActionEnum.exitLong, {
+        uuid: 'u',
+        symbol: 'ETHUSDT',
+        now,
+      })
+    ).toEqual({
+      uuid: 'u',
+      action: 'exitLong',
+      symbol: 'ETHUSDT',
+      signal_id: `test-${now.getTime()}`,
+      timestamp: '2026-12-02T10:00:00.000Z',
+      test: true,
+    });
+  });
+});
+
+describe('Signal log formatting', () => {
+  it('formats lag and flags it over the max signal age', () => {
+    expect(formatLag(4200)).toBe('4.2 s');
+    expect(formatLag(850)).toBe('850 ms');
+    expect(formatLag(186_000)).toBe('3.1 min');
+    expect(formatLag(null)).toBe('');
+    expect(isLagOverLimit(121_000, 120)).toBe(true);
+    expect(isLagOverLimit(119_000, 120)).toBe(false);
+    expect(isLagOverLimit(999_000, 0)).toBe(false);
+  });
+
+  it('formats "ago" and outcome colours', () => {
+    const now = Date.parse('2026-12-02T10:00:00Z');
+    expect(formatAgo(now - 120_000, now)).toBe('2m ago');
+    expect(formatAgo(now - 10_000, now)).toBe('just now');
+    expect(formatAgo('2026-12-02T07:00:00Z', now)).toBe('3h ago');
+    expect(formatAgo(null, now)).toBe('');
+    expect(outcomeTextClass('executed')).toBe('text-profit');
+    expect(outcomeTextClass('refused')).toBe('text-loss');
+  });
+
+  it('pretty-prints JSON payloads and keeps cut ones as is', () => {
+    expect(prettyPayload('{"a":1}')).toBe('{\n  "a": 1\n}');
+    expect(prettyPayload('{"a":1, "b": "…')).toBe('{"a":1, "b": "…');
   });
 });

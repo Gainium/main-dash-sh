@@ -13,6 +13,7 @@
 import type {
   ChangeSignalBotInput,
   SignalBotInput,
+  SignalLogFilter,
 } from '../../types/signalBot';
 
 const signalLegSelection = `
@@ -74,7 +75,23 @@ export const signalBotSelection = `
   }
   bots {${signalLegSelection}}`;
 
-const signalLogEntrySelection = `
+/**
+ * "Reviewing signals" container fields (spec 347). Kept separate so a backend
+ * without them still serves the base selection (`useGraphQL` fallback).
+ */
+const signalReviewSelection = `
+  lastSignal {
+    at
+    outcome
+    reason
+    symbol
+  }
+  unreadProblems`;
+
+export const signalBotFullSelection = `${signalBotSelection}
+${signalReviewSelection}`;
+
+const signalLogEntryBaseSelection = `
   _id
   symbol
   mode
@@ -86,6 +103,19 @@ const signalLogEntrySelection = `
   receivedAt
   finishedAt`;
 
+const signalLogEntrySelection = `${signalLogEntryBaseSelection}
+  rawPayload
+  signalAt
+  lagMs
+  dealIds
+  test`;
+
+export type SignalBotLogInput = {
+  botId: string;
+  page?: number;
+  pageSize?: number;
+} & SignalLogFilter;
+
 export const signalQueries = {
   /** Whether the current user may use Signal Bots (cloud beta role). */
   signalBotsAccess: () => ({
@@ -93,24 +123,27 @@ export const signalQueries = {
     variables: {},
   }),
 
-  signalBotList: (input: { all?: boolean; status?: string[] } = {}) => ({
+  signalBotList: (
+    input: { all?: boolean; status?: string[] } = {},
+    withReview = true
+  ) => ({
     query: `query signalBotList($input: getDcaBotListInput) {
       signalBotList(input: $input) {
         status
         reason
         total
-        data {${signalBotSelection}}
+        data {${withReview ? signalBotFullSelection : signalBotSelection}}
       }
     }`,
     variables: { input },
   }),
 
-  getSignalBot: (input: { id: string }) => ({
+  getSignalBot: (input: { id: string }, withReview = true) => ({
     query: `query getSignalBot($input: getBotInput!) {
       getSignalBot(input: $input) {
         status
         reason
-        data {${signalBotSelection}}
+        data {${withReview ? signalBotFullSelection : signalBotSelection}}
       }
     }`,
     variables: { input },
@@ -144,15 +177,43 @@ export const signalQueries = {
     variables: { input },
   }),
 
-  signalBotLog: (input: { botId: string; page?: number; pageSize?: number }) => ({
-    query: `query signalBotLog($input: signalBotLogInput!) {
+  /**
+   * `withReview: false` is the pre-"Reviewing signals" shape: no filters and
+   * none of the new entry fields.
+   */
+  signalBotLog: (input: SignalBotLogInput, withReview = true) => {
+    const { outcome, symbol, problemsOnly, ...base } = input;
+    const variables = withReview
+      ? {
+          input: {
+            ...base,
+            ...(outcome?.length ? { outcome } : {}),
+            ...(symbol ? { symbol } : {}),
+            ...(problemsOnly ? { problemsOnly: true } : {}),
+          },
+        }
+      : { input: base };
+    return {
+      query: `query signalBotLog($input: signalBotLogInput!) {
       signalBotLog(input: $input) {
         status
         reason
         data {
           total
-          result {${signalLogEntrySelection}}
+          result {${withReview ? signalLogEntrySelection : signalLogEntryBaseSelection}}
         }
+      }
+    }`,
+      variables,
+    };
+  },
+
+  /** Resets the bot's `unreadProblems` (the user opened the signal log). */
+  markSignalLogSeen: (input: { botId: string }) => ({
+    query: `mutation markSignalLogSeen($input: markSignalLogSeenInput!) {
+      markSignalLogSeen(input: $input) {
+        status
+        reason
       }
     }`,
     variables: { input },

@@ -1,39 +1,57 @@
 /**
- * Signal Bot "Alert message" panel (main-app spec 347 §Dashboard).
+ * Signal Bot "Alert message" panel (main-app spec 347 §Dashboard, §Reviewing
+ * signals).
  *
  * Shows the `/trade_signal` webhook URL and the messages to paste into
  * TradingView: one strategy alert (tab "TradingView strategy") or the four
  * manual actions (tab "Manual actions"). Every block has a copy button,
- * modelled on the DCA bot webhook settings.
+ * modelled on the DCA bot webhook settings, and a "Send test signal" button
+ * that posts the same message with sample values and `"test": true` to the
+ * same URL: the server runs every check and plans it, trades nothing, and logs
+ * it with outcome "test".
  */
-import { Check, Copy } from 'lucide-react';
+import { Check, Copy, Send } from 'lucide-react';
 import React from 'react';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { InfoIcon, Tooltip } from '@/components/ui/tooltip';
+import { useLatestPrices } from '@/hooks/useLatestPrices';
+import { postTestSignal, type TestSignalResult } from '@/hooks/useSignalBots';
 import { copyToClipboard, generateWebhookUrl } from '@/lib/webhookUtils';
+import { normalizePairKey } from '@/utils/pairs';
 
 import {
   buildManualActionMessage,
+  buildManualTestPayload,
   buildStrategyAlertMessage,
+  buildStrategyTestPayload,
   visibleManualActions,
+  type SignalManualAction,
 } from './signalAlertTemplates';
+import { SIGNAL_TOOLTIPS } from './signalTooltips';
 
 export interface SignalWebhookPanelProps {
   /** The Signal Bot container uuid (never a leg uuid). */
   uuid: string;
   allowShort: boolean;
   paperContext?: boolean;
+  /** The bot's pairs: a test signal is sent for one of them. */
+  pairs?: string[];
+  /** The bot's exchange, used as the test signal's `exchange`. */
+  exchange?: string;
+  /** Called after a test signal was answered (e.g. refresh the log). */
+  onTestSent?: () => void;
 }
-
-const STRATEGY_HOW_TO =
-  'In TradingView, open the strategy on the chart and create ONE alert on it (condition: the strategy, "Order fills" or "alert() function calls"). Paste this message into the alert, turn on Webhook URL under Notifications and paste the webhook URL. The bot follows the strategy position for every pair of the bot.';
-
-const MANUAL_HOW_TO =
-  'Use these for indicator alerts and scripts: one alert per action, with the message of that action and the webhook URL. "{{ticker}}" is filled in by TradingView; from a script, send the pair instead.';
 
 const useCopy = () => {
   const [copiedId, setCopiedId] = React.useState<string | null>(null);
@@ -57,9 +75,10 @@ const useCopy = () => {
 const CopyButton: React.FC<{
   copied: boolean;
   label: string;
+  tooltip: string;
   onClick: () => void;
-}> = ({ copied, label, onClick }) => (
-  <Tooltip tooltip={copied ? 'Copied!' : label}>
+}> = ({ copied, label, tooltip, onClick }) => (
+  <Tooltip tooltip={copied ? 'Copied!' : tooltip}>
     <Button
       type="button"
       size="icon"
@@ -94,8 +113,53 @@ const CodeBlock: React.FC<{
     <CopyButton
       copied={copiedId === id}
       label={copyLabel}
+      tooltip={SIGNAL_TOOLTIPS.copyMessage}
       onClick={() => onCopy(value, id)}
     />
+  </div>
+);
+
+type TestState = {
+  pending: boolean;
+  result: TestSignalResult | null;
+};
+
+const TestResult: React.FC<{ state: TestState | undefined }> = ({ state }) => {
+  if (!state?.result) return null;
+  const { ok, reason, plan } = state.result;
+  const text =
+    reason || (plan.length ? plan.join(' → ') : ok ? 'Accepted' : 'Refused');
+  return (
+    <span
+      className={`text-xs ${ok ? 'text-muted-foreground' : 'text-loss'}`}
+      role="status"
+    >
+      {text}
+    </span>
+  );
+};
+
+const TestButton: React.FC<{
+  id: string;
+  state: TestState | undefined;
+  disabled: boolean;
+  onSend: () => void;
+}> = ({ id, state, disabled, onSend }) => (
+  <div className="flex flex-wrap items-center gap-xs">
+    <Tooltip tooltip={SIGNAL_TOOLTIPS.sendTest}>
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        disabled={disabled || state?.pending}
+        onClick={onSend}
+        data-testid={`signal-test-${id}`}
+      >
+        <Send className="h-4 w-4" />
+        {state?.pending ? 'Sending…' : 'Send test signal'}
+      </Button>
+    </Tooltip>
+    <TestResult state={state} />
   </div>
 );
 
@@ -103,6 +167,9 @@ export const SignalWebhookPanel: React.FC<SignalWebhookPanelProps> = ({
   uuid,
   allowShort,
   paperContext,
+  pairs = [],
+  exchange,
+  onTestSent,
 }) => {
   const { copiedId, copy } = useCopy();
   const webhookUrl = React.useMemo(() => generateWebhookUrl(), []);
@@ -115,21 +182,64 @@ export const SignalWebhookPanel: React.FC<SignalWebhookPanelProps> = ({
     [allowShort]
   );
 
+  const [testPair, setTestPair] = React.useState<string>(pairs[0] ?? '');
+  React.useEffect(() => {
+    if (!pairs.includes(testPair)) setTestPair(pairs[0] ?? '');
+  }, [pairs, testPair]);
+
+  const prices = useLatestPrices(pairs.length > 0);
+  const samplePrice = React.useMemo(() => {
+    if (!testPair) return undefined;
+    const key = normalizePairKey(testPair);
+    const wanted = (exchange ?? '').toLowerCase();
+    const matches = prices.filter((p) => normalizePairKey(p.symbol) === key);
+    return (
+      matches.find((p) => String(p.exchange).toLowerCase() === wanted) ??
+      matches[0]
+    )?.price;
+  }, [prices, testPair, exchange]);
+
+  const [tests, setTests] = React.useState<Record<string, TestState>>({});
+  const sendTest = React.useCallback(
+    async (id: string, payload: Record<string, unknown>) => {
+      setTests((prev) => ({ ...prev, [id]: { pending: true, result: null } }));
+      const result = await postTestSignal(webhookUrl, payload);
+      setTests((prev) => ({ ...prev, [id]: { pending: false, result } }));
+      onTestSent?.();
+    },
+    [webhookUrl, onTestSent]
+  );
+
+  const sample = {
+    uuid,
+    symbol: testPair,
+    ...(exchange ? { exchange } : {}),
+    ...(samplePrice !== undefined ? { price: samplePrice } : {}),
+  };
+  const canTest = !!testPair;
+
   return (
     <Card className="space-y-md" data-testid="signal-webhook-panel">
       <CardHeader className="p-0">
         <div className="flex flex-col gap-sm sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
           <CardTitle className="text-base">Alert message</CardTitle>
           {paperContext !== undefined ? (
-            <Badge variant={paperContext ? 'outline' : 'default'}>
-              {paperContext ? 'Paper trading' : 'Live trading'}
-            </Badge>
+            <Tooltip tooltip={SIGNAL_TOOLTIPS.tradingMode}>
+              <Badge variant={paperContext ? 'outline' : 'default'}>
+                {paperContext ? 'Paper trading' : 'Live trading'}
+              </Badge>
+            </Tooltip>
           ) : null}
         </div>
       </CardHeader>
       <CardContent className="space-y-md px-0">
         <div className="space-y-xs">
-          <div className="text-sm font-medium">Webhook URL</div>
+          <div className="flex items-center gap-xs text-sm font-medium">
+            Webhook URL
+            <Tooltip tooltip={SIGNAL_TOOLTIPS.webhookUrl}>
+              <InfoIcon />
+            </Tooltip>
+          </div>
           <div className="flex gap-xs items-start">
             <div className="flex-1 rounded-lg border border-dashed border-border/60 bg-muted/40 p-sm">
               <div className="break-all text-xs sm:text-sm font-mono">
@@ -139,10 +249,34 @@ export const SignalWebhookPanel: React.FC<SignalWebhookPanelProps> = ({
             <CopyButton
               copied={copiedId === 'webhook-url'}
               label="Copy webhook URL"
+              tooltip={SIGNAL_TOOLTIPS.copyWebhookUrl}
               onClick={() => copy(webhookUrl, 'webhook-url')}
             />
           </div>
         </div>
+
+        {pairs.length > 1 ? (
+          <div className="flex flex-wrap items-center gap-xs text-sm">
+            <span className="flex items-center gap-xs font-medium">
+              Test pair
+              <Tooltip tooltip={SIGNAL_TOOLTIPS.testPair}>
+                <InfoIcon />
+              </Tooltip>
+            </span>
+            <Select value={testPair} onValueChange={setTestPair}>
+              <SelectTrigger className="w-44" data-testid="signal-test-pair">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {pairs.map((p) => (
+                  <SelectItem key={p} value={p}>
+                    {p}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        ) : null}
 
         <Tabs defaultValue="strategy" className="w-full">
           <TabsList className="w-auto!" fullWidth={false}>
@@ -152,7 +286,7 @@ export const SignalWebhookPanel: React.FC<SignalWebhookPanelProps> = ({
           <TabsContent value="strategy" className="mt-sm space-y-xs">
             <div className="flex items-center gap-xs text-sm font-medium">
               Strategy alert message
-              <Tooltip tooltip={STRATEGY_HOW_TO}>
+              <Tooltip tooltip={SIGNAL_TOOLTIPS.strategyMessage}>
                 <InfoIcon />
               </Tooltip>
             </div>
@@ -163,11 +297,19 @@ export const SignalWebhookPanel: React.FC<SignalWebhookPanelProps> = ({
               copiedId={copiedId}
               onCopy={copy}
             />
+            <TestButton
+              id="strategy"
+              state={tests['strategy']}
+              disabled={!canTest}
+              onSend={() =>
+                void sendTest('strategy', buildStrategyTestPayload(sample))
+              }
+            />
           </TabsContent>
           <TabsContent value="manual" className="mt-sm space-y-md">
             <div className="flex items-center gap-xs text-sm font-medium">
               Manual action messages
-              <Tooltip tooltip={MANUAL_HOW_TO}>
+              <Tooltip tooltip={SIGNAL_TOOLTIPS.manualMessages}>
                 <InfoIcon />
               </Tooltip>
             </div>
@@ -185,6 +327,17 @@ export const SignalWebhookPanel: React.FC<SignalWebhookPanelProps> = ({
                   copyLabel={`Copy ${a.label.toLowerCase()} message`}
                   copiedId={copiedId}
                   onCopy={copy}
+                />
+                <TestButton
+                  id={a.action}
+                  state={tests[a.action]}
+                  disabled={!canTest}
+                  onSend={() =>
+                    void sendTest(
+                      a.action,
+                      buildManualTestPayload(a.action as SignalManualAction, sample)
+                    )
+                  }
                 />
               </div>
             ))}

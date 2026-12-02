@@ -1,19 +1,19 @@
 /**
  * Deals of a Signal Bot: both legs merged (long + short), open and closed,
- * newest first, with the direction of each deal. Reads the hedge DCA deal list
- * (spec 347: deals reuse the hedge DCA operations). That list matches
- * `deal.botId`, which is the LEG's id, so it is scoped to the two leg ids —
- * the container id matches no deal. Without a status filter the server
- * returns active deals only, so open and closed are read separately.
+ * newest first, with the direction of each deal (data: `useSignalBotDeals`).
+ * A row opens the deal in the shared deal detail drawer.
  */
 import React from 'react';
 
 import { Badge } from '@/components/ui/badge';
 import { AccountDateTimeCell } from '@/components/ui/data-table/AccountDateTimeCell';
 import EmptyState from '@/components/ui/empty-state';
-import { useHedgeDcaDeals } from '@/hooks/useHedgeDeals';
 import { DCADealStatusEnum, StrategyEnum, type DCADeals } from '@/types';
 import type { SignalBot } from '@/types/signalBot';
+
+import { SignalDealDrawer } from './SignalDealDrawer';
+import { SIGNAL_TOOLTIPS } from './signalTooltips';
+import { useSignalBotDeals } from './useSignalBotDeals';
 
 const STATUS_LABEL: Record<string, string> = {
   [DCADealStatusEnum.open]: 'Open',
@@ -39,31 +39,8 @@ export const SignalDirectionBadge: React.FC<{ strategy?: string }> = ({
   );
 
 export const SignalDealsTable: React.FC<{ bot: SignalBot }> = ({ bot }) => {
-  const legIds = React.useMemo(
-    () => (bot.bots ?? []).map((leg) => leg._id).filter(Boolean),
-    [bot.bots]
-  );
-  const enabled = legIds.length > 0;
-  const open = useHedgeDcaDeals({
-    botIds: legIds,
-    status: DCADealStatusEnum.open,
-    enabled,
-  });
-  const closed = useHedgeDcaDeals({
-    botIds: legIds,
-    status: DCADealStatusEnum.closed,
-    enabled,
-  });
-  const isLoading = enabled && (open.isLoading || closed.isLoading);
-  const rows = React.useMemo(() => {
-    const byId = new Map<string, DCADeals>();
-    for (const deal of [...(open.deals ?? []), ...(closed.deals ?? [])]) {
-      byId.set(deal._id, deal);
-    }
-    return [...byId.values()].sort(
-      (a, b) => (b.createTime ?? 0) - (a.createTime ?? 0)
-    );
-  }, [open.deals, closed.deals]);
+  const { deals: rows, isLoading } = useSignalBotDeals(bot);
+  const [openDeal, setOpenDeal] = React.useState<DCADeals | null>(null);
 
   if (!isLoading && rows.length === 0) {
     return <EmptyState size="widget" title="No deals yet" />;
@@ -86,7 +63,12 @@ export const SignalDealsTable: React.FC<{ bot: SignalBot }> = ({ bot }) => {
           {rows.map((deal) => {
             const profit = deal.profit?.total;
             return (
-              <tr key={deal._id} className="border-b border-border/50">
+              <tr
+                key={deal._id}
+                className="border-b border-border/50 cursor-pointer hover:bg-muted/30"
+                onClick={() => setOpenDeal(deal)}
+                title={SIGNAL_TOOLTIPS.openDealRow}
+              >
                 <td className="py-xs pr-sm font-medium">
                   {deal.symbol?.symbol}
                 </td>
@@ -123,6 +105,9 @@ export const SignalDealsTable: React.FC<{ bot: SignalBot }> = ({ bot }) => {
           })}
         </tbody>
       </table>
+      {openDeal ? (
+        <SignalDealDrawer deal={openDeal} onClose={() => setOpenDeal(null)} />
+      ) : null}
     </div>
   );
 };

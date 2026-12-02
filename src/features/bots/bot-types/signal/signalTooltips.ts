@@ -1,0 +1,105 @@
+/**
+ * Every tooltip on the Signal Bot screens, in one place so the wording can be
+ * reviewed against the backend rules (main-app spec 347) in one read.
+ */
+export const SIGNAL_TOOLTIPS = {
+  // ── Form: Main ──────────────────────────────────────────────────────────
+  name: 'Shown in the bot list. Leave it empty to name the bot after its pairs.',
+  exchange:
+    'The exchange account the bot trades on. It cannot be changed after the bot is created.',
+  pairs:
+    'The pairs this bot trades. A signal for any other pair is refused and logged. TradingView tickers such as BINANCE:BTCUSDT.P are matched to the pair. One deal per pair at a time.',
+  maxDeals:
+    'How many pairs can hold a deal at the same time. Empty = one deal for every pair. A signal that would open a deal above the limit is refused.',
+
+  // ── Form: Entry ─────────────────────────────────────────────────────────
+  orderSize:
+    "Size of each new deal, in the unit picked next to it. A strategy alert's position sizes are only used as ratios to add to or reduce an open deal; how big a new deal is always comes from here.",
+  orderSizeType:
+    'Unit of the order size: quote or base currency, USD, or a percent of your free or total balance.',
+  entryOrderType:
+    'Market buys or sells right away. Limit places a limit order at the current price, which may not fill if the price moves away.',
+  leverage: 'Leverage set on the pair before a deal opens.',
+  marginType:
+    'Cross or isolated margin for the pair. Default keeps what is set on the exchange.',
+  profitCurrency:
+    'Choose quote currency if you expect the pair to move sideways or down and you want to make profit in quote currency. Choose the base currency if you expect the pair to move sideways or up and you want to make profit in base currency.',
+
+  // ── Form: Exit ──────────────────────────────────────────────────────────
+  takeProfit:
+    "Optional. The bot closes the deal at this profit, even if the strategy is still in the position. Without it, deals close only on a signal. The strategy's next alert brings the bot back in line.",
+  stopLoss:
+    'Optional. The bot closes the deal at this loss (below the entry for a long, above it for a short), even if the strategy is still in the position.',
+
+  // ── Form: Signal behaviour ──────────────────────────────────────────────
+  allowShort:
+    'Let signals open short deals. Off: the bot never opens a short deal. On by default for futures, off for spot.',
+  reverseOnOpposite:
+    'Manual actions: an enter for the other side closes the open deal, waits until it is closed, then opens the new side. Off: such a signal is refused. Strategy alerts always follow the strategy.',
+  openOnReconcile:
+    "Strategy alerts: when an alert shows the strategy already in a position the bot does not hold (for example after the bot's own take profit or stop loss), open a deal to catch up. Off: do nothing and wait for the strategy's next entry.",
+  sizeFromSignal:
+    'Manual actions: a new deal uses the "size" in the message, in the order size unit, instead of the order size above. Without this, "size" on an enter only sets how much to add to an open deal.',
+  maxSignalAge:
+    "Signals whose timestamp is older than this are refused, so a delayed alert can't trade at an old price. 0 = no limit.",
+
+  // ── Form: buttons ───────────────────────────────────────────────────────
+  save: 'Save the settings. Open deals keep running.',
+  create: 'Create the bot. Start it from its page to begin acting on signals.',
+  cancel: 'Leave without saving.',
+
+  // ── Alert message panel ─────────────────────────────────────────────────
+  tradingMode:
+    'Signals trade on the account this bot belongs to: paper (simulated) or live.',
+  webhookUrl:
+    "Paste into the alert's Webhook URL field (Notifications tab) in TradingView. The uuid in the message tells Gainium which bot the alert is for.",
+  copyWebhookUrl: 'Copy the webhook URL.',
+  copyMessage: 'Copy the message.',
+  strategyMessage:
+    'In TradingView, create ONE alert on the strategy (condition: the strategy, "Order fills" or "alert() function calls"), paste this message and turn on the webhook URL. The bot follows the strategy\'s position on every pair of the bot: it opens, adds, reduces, reverses and closes as the strategy does.',
+  manualMessages:
+    'For indicator alerts and scripts: one alert per action, with that action\'s message and the webhook URL. TradingView fills in "{{ticker}}"; from a script, send the pair instead.',
+  testPair: 'The pair the test signals are sent for.',
+  sendTest:
+    'Sends this message with sample values and "test": true to the webhook URL. Gainium runs every check and plans what it would do with the bot\'s current deals, but trades nothing. The result shows here and in the signal log as Test.',
+
+  // ── Signal log ──────────────────────────────────────────────────────────
+  outcomeFilter: 'Show only signals with these outcomes.',
+  pairFilter: 'Show only signals for this pair.',
+  problemsOnly: 'Show only refused, failed and partly executed signals.',
+  lag: "Time from the signal's own timestamp to when Gainium received it. Highlighted when it is over the bot's max signal age.",
+  outcome:
+    'Executed: done. Partial: some steps did not go through. No action: nothing to do. Duplicate: this signal_id was already handled. Refused: not accepted (see the reason). Failed: accepted, but an order failed. Test: planned only, nothing traded.',
+  copyPayload: 'Copy the message as Gainium received it.',
+  plan: 'The steps Gainium planned for this signal, in order.',
+  openDeal: 'Open this deal.',
+  logRow: 'Open the signal details: the received message, plan and deals.',
+
+  // ── List and bot page ───────────────────────────────────────────────────
+  lastSignal:
+    'The newest signal this bot received and what happened to it.',
+  unreadProblems:
+    "Refused, failed or partly executed signals since you last opened this bot's signal log.",
+  newBot: 'Create a bot that trades from TradingView alerts.',
+  start:
+    'Start the bot. It acts only on signals and opens nothing by itself.',
+  stop: 'Stop the bot. Signals that arrive while it is stopped are refused and logged.',
+  edit: "Edit the bot's settings.",
+  delete: 'Delete the bot.',
+  stopLeave:
+    'Stop the bot and leave the open deals as they are. The bot no longer manages them.',
+  stopClose: 'Close every open deal with a market order, then stop the bot.',
+  openDealRow: 'Open the deal.',
+} as const;
+
+/** Manual action tooltips (as built: spec 347 §Webhook). */
+export const SIGNAL_ACTION_TOOLTIPS = {
+  enterLong:
+    'Opens a long deal on the pair. If a long is open, adds to it: by "size" (in the order size unit) or by one more order of the order size. If a short is open, closes it first and then opens the long (when reversing is on).',
+  exitLong:
+    'Closes the long deal. With "size", reduces it by that percent instead. Does nothing if no long is open.',
+  enterShort:
+    'Opens a short deal on the pair. If a short is open, adds to it: by "size" (in the order size unit) or by one more order of the order size. If a long is open, closes it first and then opens the short (when reversing is on).',
+  exitShort:
+    'Closes the short deal. With "size", reduces it by that percent instead. Does nothing if no short is open.',
+} as const;

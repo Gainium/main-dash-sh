@@ -1,6 +1,12 @@
 import React from 'react';
-import { afterEach, describe, expect, test } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, test, vi } from 'vitest';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
 import { SignalWebhookPanel } from '@/features/bots/bot-types/signal/SignalWebhookPanel';
@@ -23,6 +29,7 @@ const renderPanel = (allowShort: boolean, uuid = 'u') =>
 
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
 });
 
 describe('SignalWebhookPanel', () => {
@@ -44,5 +51,38 @@ describe('SignalWebhookPanel', () => {
     expect(screen.queryByTestId('signal-message-enterLong')).toBeTruthy();
     expect(screen.queryByTestId('signal-message-exitLong')).toBeTruthy();
     expect(screen.queryByTestId('signal-message-enterShort')).toBeNull();
+  });
+
+  test('sends the strategy test signal to the webhook URL and shows the reason', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ status: 'OK', reason: 'test: would open long' }),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const onTestSent = vi.fn();
+    render(
+      <MemoryRouter>
+        <SignalWebhookPanel
+          uuid="c-uuid"
+          allowShort={true}
+          pairs={['BTCUSDT']}
+          exchange="binance"
+          onTestSent={onTestSent}
+        />
+      </MemoryRouter>
+    );
+    fireEvent.click(screen.getByTestId('signal-test-strategy'));
+    await waitFor(() => expect(onTestSent).toHaveBeenCalled());
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(String(url)).toMatch(/trade_signal$/);
+    const body = JSON.parse(init.body);
+    expect(body).toMatchObject({
+      uuid: 'c-uuid',
+      action: 'strategy',
+      symbol: 'BTCUSDT',
+      test: true,
+    });
+    expect(screen.getByText('test: would open long')).toBeTruthy();
   });
 });

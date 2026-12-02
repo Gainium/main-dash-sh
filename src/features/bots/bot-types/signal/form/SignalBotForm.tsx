@@ -39,8 +39,12 @@ import type { ExchangeInUser } from '@/types/exchange.types';
 import { getProviderIcon, isFuturesExchange } from '@/utils/exchangeUtils';
 import { resolveStoredPairSymbol } from '@/utils/pairs';
 
+import { Tooltip } from '@/components/ui/tooltip';
+import { TerminalButtonStack } from '@/components/ui/terminal-button-stack';
+import { SIGNAL_TOOLTIPS } from '../signalTooltips';
 import {
   defaultAllowShort,
+  defaultProfitCurrency,
   validateSignalForm,
   type SignalFormErrors,
   type SignalFormState,
@@ -154,6 +158,10 @@ export const SignalBotForm: React.FC<SignalBotFormProps> = ({
           allowShort: allowShortTouched.current
             ? prev.allowShort
             : defaultAllowShort(nextFutures),
+          // Seeded per venue as in the DCA form (base on COIN-M).
+          profitCurrency: sameProvider
+            ? prev.profitCurrency
+            : defaultProfitCurrency(next.provider),
         };
       });
     },
@@ -222,7 +230,7 @@ export const SignalBotForm: React.FC<SignalBotFormProps> = ({
         </CardHeader>
         <CardContent className="px-0">
           <SectionGrid>
-            <SettingsRow name="Name" tooltip="Shown in the bot list. Leave empty to name it after the pairs.">
+            <SettingsRow name="Name" tooltip={SIGNAL_TOOLTIPS.name}>
               <Input
                 value={form.name}
                 onChange={(e) => update('name', e.target.value)}
@@ -233,7 +241,7 @@ export const SignalBotForm: React.FC<SignalBotFormProps> = ({
             </SettingsRow>
             <SettingsRow
               name="Exchange"
-              tooltip="The account the bot trades on. It cannot be changed after the bot is created."
+              tooltip={SIGNAL_TOOLTIPS.exchange}
             >
               <Select
                 value={form.exchangeUUID}
@@ -261,7 +269,7 @@ export const SignalBotForm: React.FC<SignalBotFormProps> = ({
             </SettingsRow>
             <SettingsRow
               name="Pairs"
-              tooltip="Signals for pairs outside this list are refused. One deal per pair."
+              tooltip={SIGNAL_TOOLTIPS.pairs}
               colSpan={2}
             >
               <MultiSelect
@@ -275,7 +283,7 @@ export const SignalBotForm: React.FC<SignalBotFormProps> = ({
             </SettingsRow>
             <SettingsRow
               name="Max open deals"
-              tooltip="How many pairs may hold a deal at once. Empty = no limit."
+              tooltip={SIGNAL_TOOLTIPS.maxDeals}
             >
               <Input
                 type="number"
@@ -301,7 +309,7 @@ export const SignalBotForm: React.FC<SignalBotFormProps> = ({
           <SectionGrid>
             <SettingsRow
               name="Order size"
-              tooltip="Size of a new deal. Strategy alerts only use the strategy's sizes as ratios for adding and reducing."
+              tooltip={SIGNAL_TOOLTIPS.orderSize}
             >
               <div className="flex gap-xs">
                 <Input
@@ -320,9 +328,14 @@ export const SignalBotForm: React.FC<SignalBotFormProps> = ({
                     update('orderSizeType', v as OrderSizeTypeEnum)
                   }
                 >
-                  <SelectTrigger className="w-44" data-testid="signal-order-size-type">
-                    <SelectValue />
-                  </SelectTrigger>
+                  <Tooltip tooltip={SIGNAL_TOOLTIPS.orderSizeType}>
+                    <SelectTrigger
+                      className="w-44"
+                      data-testid="signal-order-size-type"
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                  </Tooltip>
                   <SelectContent>
                     {Object.values(OrderSizeTypeEnum).map((t) => (
                       <SelectItem key={t} value={t}>
@@ -336,7 +349,7 @@ export const SignalBotForm: React.FC<SignalBotFormProps> = ({
             </SettingsRow>
             <SettingsRow
               name="Entry order type"
-              tooltip="Market fills at once. Limit is placed at the signal price."
+              tooltip={SIGNAL_TOOLTIPS.entryOrderType}
             >
               <Select
                 value={form.startOrderType}
@@ -353,7 +366,7 @@ export const SignalBotForm: React.FC<SignalBotFormProps> = ({
             </SettingsRow>
             {futures ? (
               <>
-                <SettingsRow name="Leverage" tooltip="Leverage set on the pair before a deal opens.">
+                <SettingsRow name="Leverage" tooltip={SIGNAL_TOOLTIPS.leverage}>
                   <Input
                     type="number"
                     inputMode="decimal"
@@ -365,7 +378,7 @@ export const SignalBotForm: React.FC<SignalBotFormProps> = ({
                   />
                   <FieldError message={visibleErrors.leverage} />
                 </SettingsRow>
-                <SettingsRow name="Margin type" tooltip="Default keeps the margin type set on the exchange.">
+                <SettingsRow name="Margin type" tooltip={SIGNAL_TOOLTIPS.marginType}>
                   <Select
                     value={form.marginType}
                     onValueChange={(v) =>
@@ -386,6 +399,25 @@ export const SignalBotForm: React.FC<SignalBotFormProps> = ({
                 </SettingsRow>
               </>
             ) : null}
+            {!futures ? (
+              <SettingsRow
+                name="Profit currency"
+                tooltip={SIGNAL_TOOLTIPS.profitCurrency}
+                tooltipURL="/help/profit-in-base-and-quote"
+              >
+                <TerminalButtonStack
+                  value={form.profitCurrency}
+                  onValueChange={(v) =>
+                    update('profitCurrency', v === 'base' ? 'base' : 'quote')
+                  }
+                  options={[
+                    { value: 'base', label: 'Base' },
+                    { value: 'quote', label: 'Quote' },
+                  ]}
+                  className="w-full"
+                />
+              </SettingsRow>
+            ) : null}
           </SectionGrid>
         </CardContent>
       </Card>
@@ -398,7 +430,7 @@ export const SignalBotForm: React.FC<SignalBotFormProps> = ({
           <SectionGrid>
             <SettingsRow
               name="Take profit"
-              tooltip="Optional. The bot closes the deal at this profit even if the strategy is still in the position; the next strategy alert re-syncs."
+              tooltip={SIGNAL_TOOLTIPS.takeProfit}
               headerAlign="center"
               trailing={
                 <Switch
@@ -426,7 +458,7 @@ export const SignalBotForm: React.FC<SignalBotFormProps> = ({
             </SettingsRow>
             <SettingsRow
               name="Stop loss"
-              tooltip="Optional. The bot closes the deal at this loss even if the strategy is still in the position; the next strategy alert re-syncs."
+              tooltip={SIGNAL_TOOLTIPS.stopLoss}
               headerAlign="center"
               trailing={
                 <Switch
@@ -464,7 +496,7 @@ export const SignalBotForm: React.FC<SignalBotFormProps> = ({
           <SectionGrid>
             <ToggleRow
               name="Allow short"
-              tooltip="Open short deals on short signals. Off: short signals only close long deals."
+              tooltip={SIGNAL_TOOLTIPS.allowShort}
               checked={form.allowShort}
               onChange={(v) => {
                 allowShortTouched.current = true;
@@ -474,28 +506,28 @@ export const SignalBotForm: React.FC<SignalBotFormProps> = ({
             />
             <ToggleRow
               name="Reverse on opposite enter"
-              tooltip="An enter for the other side closes the open deal and then opens the new side. Off: such a signal is refused."
+              tooltip={SIGNAL_TOOLTIPS.reverseOnOpposite}
               checked={form.reverseOnOpposite}
               onChange={(v) => update('reverseOnOpposite', v)}
               testId="signal-reverse"
             />
             <ToggleRow
               name="Open when strategy already in a position"
-              tooltip="When an alert shows the strategy already in a position the bot does not hold (for example after a bot take profit), open a deal to catch up. Off: wait for the strategy's next entry."
+              tooltip={SIGNAL_TOOLTIPS.openOnReconcile}
               checked={form.openOnReconcile}
               onChange={(v) => update('openOnReconcile', v)}
               testId="signal-open-on-reconcile"
             />
             <ToggleRow
               name="Size from signal"
-              tooltip={'Manual actions only: a new deal uses the "size" field of the message (quote amount) instead of the order size above.'}
+              tooltip={SIGNAL_TOOLTIPS.sizeFromSignal}
               checked={form.sizeFromSignal}
               onChange={(v) => update('sizeFromSignal', v)}
               testId="signal-size-from-signal"
             />
             <SettingsRow
               name="Max signal age"
-              tooltip="Signals with a timestamp older than this are refused. 0 = no limit."
+              tooltip={SIGNAL_TOOLTIPS.maxSignalAge}
             >
               <Input
                 type="number"
@@ -519,13 +551,21 @@ export const SignalBotForm: React.FC<SignalBotFormProps> = ({
 
       <div className="flex flex-wrap justify-end gap-xs">
         {onCancel ? (
-          <Button type="button" variant="ghost" onClick={onCancel}>
-            Cancel
-          </Button>
+          <Tooltip tooltip={SIGNAL_TOOLTIPS.cancel}>
+            <Button type="button" variant="ghost" onClick={onCancel}>
+              Cancel
+            </Button>
+          </Tooltip>
         ) : null}
-        <Button type="submit" disabled={saving} data-testid="signal-save">
-          {saving ? 'Saving…' : mode === 'create' ? 'Create bot' : 'Save'}
-        </Button>
+        <Tooltip
+          tooltip={
+            mode === 'create' ? SIGNAL_TOOLTIPS.create : SIGNAL_TOOLTIPS.save
+          }
+        >
+          <Button type="submit" disabled={saving} data-testid="signal-save">
+            {saving ? 'Saving…' : mode === 'create' ? 'Create bot' : 'Save'}
+          </Button>
+        </Tooltip>
       </div>
     </form>
   );

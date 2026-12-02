@@ -17,7 +17,13 @@ import { InlineError } from '@/components/ui/inline-error';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import Widget from '@/components/ui/widget';
 import ExchangeIcon from '@/components/widgets/shared/ExchangeIcon';
+import { InfoIcon, Tooltip } from '@/components/ui/tooltip';
 import { SignalBotActions } from '@/features/bots/bot-types/signal/SignalBotActions';
+import {
+  SignalLastSignal,
+  SignalUnreadBadge,
+} from '@/features/bots/bot-types/signal/SignalLastSignal';
+import { SIGNAL_TOOLTIPS } from '@/features/bots/bot-types/signal/signalTooltips';
 import { SignalDealsTable } from '@/features/bots/bot-types/signal/SignalDealsTable';
 import { SignalStatusBadge } from '@/features/bots/bot-types/signal/SignalStatusBadge';
 import {
@@ -67,6 +73,14 @@ const SignalBotsTable: React.FC<{ bots: SignalBot[] }> = ({ bots }) => {
             <th className="py-xs pr-sm font-medium">Exchange</th>
             <th className="py-xs pr-sm font-medium">Pairs</th>
             <th className="py-xs pr-sm font-medium">Status</th>
+            <th className="py-xs pr-sm font-medium">
+              <span className="inline-flex items-center gap-1">
+                Last signal
+                <Tooltip tooltip={SIGNAL_TOOLTIPS.lastSignal}>
+                  <InfoIcon />
+                </Tooltip>
+              </span>
+            </th>
             <th className="py-xs pr-sm font-medium text-right">Open deals</th>
             <th className="py-xs pr-sm font-medium text-right">Profit</th>
             <th className="py-xs font-medium" />
@@ -83,7 +97,10 @@ const SignalBotsTable: React.FC<{ bots: SignalBot[] }> = ({ bots }) => {
                 onClick={() => navigate(`/signal/${bot._id}`)}
               >
                 <td className="py-xs pr-sm font-medium">
-                  {signalBotName(bot)}
+                  <span className="inline-flex items-center gap-xs">
+                    {signalBotName(bot)}
+                    <SignalUnreadBadge count={bot.unreadProblems} />
+                  </span>
                 </td>
                 <td className="py-xs pr-sm">
                   {leg?.exchange ? (
@@ -101,6 +118,9 @@ const SignalBotsTable: React.FC<{ bots: SignalBot[] }> = ({ bots }) => {
                 </td>
                 <td className="py-xs pr-sm">
                   <SignalStatusBadge bot={bot} />
+                </td>
+                <td className="py-xs pr-sm">
+                  <SignalLastSignal last={bot.lastSignal} showSymbol />
                 </td>
                 <td className="py-xs pr-sm text-right tabular-nums">
                   {bot.dealsInBot?.active ?? 0}
@@ -162,14 +182,16 @@ const SignalBotsBody: React.FC = () => {
               <TabsTrigger value="deals">Deals</TabsTrigger>
             </TabsList>
             {readOnly ? null : (
-              <Button
-                size="sm"
-                onClick={() => navigate('/signal/new')}
-                data-testid="signal-new"
-              >
-                <Plus className="h-4 w-4" />
-                New Signal Bot
-              </Button>
+              <Tooltip tooltip={SIGNAL_TOOLTIPS.newBot}>
+                <Button
+                  size="sm"
+                  onClick={() => navigate('/signal/new')}
+                  data-testid="signal-new"
+                >
+                  <Plus className="h-4 w-4" />
+                  New Signal Bot
+                </Button>
+              </Tooltip>
             )}
           </div>
           <TabsContent value="bots" className="mt-0">

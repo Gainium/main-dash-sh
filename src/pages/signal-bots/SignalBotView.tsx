@@ -1,9 +1,10 @@
 /**
  * Signal Bot — bot page. Route: `/signal/:id`.
  *
- * Header with status and actions, the alert message panel (webhook URL +
- * the messages to paste into TradingView), the merged deals of both legs and
- * the signal log.
+ * Header with status, last signal and actions, the alert message panel
+ * (webhook URL, the messages to paste into TradingView, test signals), the
+ * merged deals of both legs and the signal log (unread-problems badge, cleared
+ * when the tab is opened).
  */
 import React from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -25,7 +26,15 @@ import {
   signalBotName,
   signalBotPairs,
 } from '@/features/bots/bot-types/signal/form/signalFormModel';
-import { useSignalBot } from '@/hooks/useSignalBots';
+import {
+  SignalLastSignal,
+  SignalUnreadBadge,
+} from '@/features/bots/bot-types/signal/SignalLastSignal';
+import {
+  invalidateSignalBotCaches,
+  useMarkSignalLogSeen,
+  useSignalBot,
+} from '@/hooks/useSignalBots';
 import { getProviderIcon } from '@/utils/exchangeUtils';
 import { SignalAccessGuard } from './SignalAccessGuard';
 
@@ -35,6 +44,21 @@ const SignalBotViewBody: React.FC<{ id: string }> = ({ id }) => {
   const navigate = useNavigate();
   const { bot, isLoading, error } = useSignalBot(id);
   const [tab, setTab] = React.useState<Tab>('deals');
+  const [logRefresh, setLogRefresh] = React.useState(0);
+  const markSeen = useMarkSignalLogSeen();
+  const markSeenRef = React.useRef(markSeen.mutate);
+  markSeenRef.current = markSeen.mutate;
+  const botId = bot?._id;
+
+  // Opening the Signal log tab clears the bot's unread-problems count.
+  React.useEffect(() => {
+    if (tab === 'log' && botId) markSeenRef.current(botId);
+  }, [tab, botId]);
+
+  const handleTestSent = React.useCallback(() => {
+    setLogRefresh((n) => n + 1);
+    invalidateSignalBotCaches();
+  }, []);
 
   if (!bot) {
     if (isLoading) return null;
@@ -64,6 +88,10 @@ const SignalBotViewBody: React.FC<{ id: string }> = ({ id }) => {
               <h1 className="text-lg font-semibold">{signalBotName(bot)}</h1>
               <SignalStatusBadge bot={bot} />
             </div>
+            <div className="flex flex-wrap items-center gap-xs text-sm">
+              <span className="text-muted-foreground">Last signal</span>
+              <SignalLastSignal last={bot.lastSignal} showSymbol />
+            </div>
             <div className="flex flex-wrap items-center gap-xs text-sm text-muted-foreground">
               {leg?.exchange ? (
                 <span className="flex items-center gap-xs">
@@ -92,6 +120,9 @@ const SignalBotViewBody: React.FC<{ id: string }> = ({ id }) => {
         <SignalWebhookPanel
           uuid={bot.uuid}
           allowShort={form.allowShort}
+          pairs={pairs}
+          {...(leg?.exchange ? { exchange: String(leg.exchange) } : {})}
+          onTestSent={handleTestSent}
           {...(typeof bot.paperContext === 'boolean'
             ? { paperContext: bot.paperContext }
             : {})}
@@ -102,13 +133,22 @@ const SignalBotViewBody: React.FC<{ id: string }> = ({ id }) => {
         <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)}>
           <TabsList className="w-auto! mb-sm" fullWidth={false}>
             <TabsTrigger value="deals">Deals</TabsTrigger>
-            <TabsTrigger value="log">Signal log</TabsTrigger>
+            <TabsTrigger value="log">
+              <span className="inline-flex items-center gap-xs">
+                Signal log
+                {tab !== 'log' ? (
+                  <SignalUnreadBadge count={bot.unreadProblems} />
+                ) : null}
+              </span>
+            </TabsTrigger>
           </TabsList>
           <TabsContent value="deals" className="mt-0">
             <SignalDealsTable bot={bot} />
           </TabsContent>
           <TabsContent value="log" className="mt-0">
-            {tab === 'log' ? <SignalLogTable botId={bot._id} /> : null}
+            {tab === 'log' ? (
+              <SignalLogTable bot={bot} refreshKey={logRefresh} />
+            ) : null}
           </TabsContent>
         </Tabs>
       </Widget>

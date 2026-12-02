@@ -18,11 +18,13 @@ import {
 } from '@/components/ui/dialog';
 import { useBotDelete, useBotStatusToggle } from '@/hooks/useBotMutations';
 import { invalidateSignalBotCaches } from '@/hooks/useSignalBots';
+import { Tooltip } from '@/components/ui/tooltip';
 import { useIsReadOnly } from '@/lib/demoMode';
 import { BotTypesEnum, CloseDCATypeEnum } from '@/types';
 import type { SignalBot } from '@/types/signalBot';
 
 import { isSignalBotRunning } from './signalBotStatus';
+import { SIGNAL_TOOLTIPS } from './signalTooltips';
 
 export const SignalBotActions: React.FC<{
   bot: SignalBot;
@@ -60,51 +62,59 @@ export const SignalBotActions: React.FC<{
   return (
     <div className="flex items-center gap-xs" onClick={stopPropagation}>
       {running ? (
-        <Button
-          type="button"
-          size={size}
-          variant="outline"
-          disabled={busy}
-          onClick={() => setStopOpen(true)}
-          data-testid="signal-stop"
-        >
-          <Square className="h-4 w-4" />
-          Stop
-        </Button>
+        <Tooltip tooltip={SIGNAL_TOOLTIPS.stop}>
+          <Button
+            type="button"
+            size={size}
+            variant="outline"
+            disabled={busy}
+            onClick={() => setStopOpen(true)}
+            data-testid="signal-stop"
+          >
+            <Square className="h-4 w-4" />
+            Stop
+          </Button>
+        </Tooltip>
       ) : (
+        <Tooltip tooltip={SIGNAL_TOOLTIPS.start}>
+          <Button
+            type="button"
+            size={size}
+            variant="outline"
+            disabled={busy || bot.status === 'archive'}
+            onClick={() => setStatus('open')}
+            data-testid="signal-start"
+          >
+            <Play className="h-4 w-4" />
+            Start
+          </Button>
+        </Tooltip>
+      )}
+      <Tooltip tooltip={SIGNAL_TOOLTIPS.edit}>
         <Button
           type="button"
           size={size}
-          variant="outline"
-          disabled={busy || bot.status === 'archive'}
-          onClick={() => setStatus('open')}
-          data-testid="signal-start"
+          variant="ghost"
+          aria-label="Edit bot"
+          onClick={() => navigate(`/signal/edit/${bot._id}`)}
+          data-testid="signal-edit"
         >
-          <Play className="h-4 w-4" />
-          Start
+          <Pencil className="h-4 w-4" />
         </Button>
-      )}
-      <Button
-        type="button"
-        size={size}
-        variant="ghost"
-        aria-label="Edit bot"
-        onClick={() => navigate(`/signal/edit/${bot._id}`)}
-        data-testid="signal-edit"
-      >
-        <Pencil className="h-4 w-4" />
-      </Button>
-      <Button
-        type="button"
-        size={size}
-        variant="ghost"
-        aria-label="Delete bot"
-        disabled={busy}
-        onClick={() => setDeleteOpen(true)}
-        data-testid="signal-delete"
-      >
-        <Trash2 className="h-4 w-4" />
-      </Button>
+      </Tooltip>
+      <Tooltip tooltip={SIGNAL_TOOLTIPS.delete}>
+        <Button
+          type="button"
+          size={size}
+          variant="ghost"
+          aria-label="Delete bot"
+          disabled={busy}
+          onClick={() => setDeleteOpen(true)}
+          data-testid="signal-delete"
+        >
+          <Trash2 className="h-4 w-4" />
+        </Button>
+      </Tooltip>
 
       <Dialog open={stopOpen} onOpenChange={setStopOpen}>
         <DialogContent className="max-w-md">
@@ -112,20 +122,24 @@ export const SignalBotActions: React.FC<{
             <DialogTitle>Stop the bot</DialogTitle>
           </DialogHeader>
           <DialogFooter className="flex flex-wrap gap-xs">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => stop(CloseDCATypeEnum.leave)}
-            >
-              Leave deals open
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              onClick={() => stop(CloseDCATypeEnum.closeByMarket)}
-            >
-              Close deals at market
-            </Button>
+            <Tooltip tooltip={SIGNAL_TOOLTIPS.stopLeave}>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => stop(CloseDCATypeEnum.leave)}
+              >
+                Leave deals open
+              </Button>
+            </Tooltip>
+            <Tooltip tooltip={SIGNAL_TOOLTIPS.stopClose}>
+              <Button
+                type="button"
+                variant="destructive"
+                onClick={() => stop(CloseDCATypeEnum.closeByMarket)}
+              >
+                Close deals at market
+              </Button>
+            </Tooltip>
           </DialogFooter>
         </DialogContent>
       </Dialog>

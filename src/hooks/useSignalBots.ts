@@ -21,6 +21,7 @@ import type {
   SignalBot,
   SignalBotInput,
   SignalLogEntry,
+  SignalLogFilter,
 } from '@/types/signalBot';
 import { useGraphQL } from './useGraphQL';
 
@@ -89,6 +90,7 @@ export function useSignalBots(options?: { archived?: boolean }) {
     'signalBotList',
     signalQueries.signalBotList(input),
     {
+      fallbackQuery: signalQueries.signalBotList(input, false),
       staleTime: 15_000,
       refetchInterval: 30_000,
     }
@@ -114,6 +116,7 @@ export function useSignalBot(id: string | undefined) {
     signalQueries.getSignalBot(input),
     {
       enabled: !!id,
+      fallbackQuery: signalQueries.getSignalBot(input, false),
       staleTime: 10_000,
       refetchInterval: 20_000,
     }
@@ -132,28 +135,103 @@ export function useSignalBot(id: string | undefined) {
 export function useSignalBotLog(
   botId: string | undefined,
   page: number,
-  pageSize: number
+  pageSize: number,
+  filter: SignalLogFilter = {}
 ) {
-  const input = { botId: botId ?? '', page, pageSize };
-  const result = useGraphQL<{ result?: SignalLogEntry[] | null; total?: number | null }>(
-    'signalBotLog',
-    signalQueries.signalBotLog(input),
-    {
-      enabled: !!botId,
-      staleTime: 5_000,
-      refetchInterval: 15_000,
-    }
-  );
+  const input = { botId: botId ?? '', page, pageSize, ...filter };
+  const result = useGraphQL<{
+    result?: SignalLogEntry[] | null;
+    total?: number | null;
+  }>('signalBotLog', signalQueries.signalBotLog(input), {
+    enabled: !!botId,
+    // A backend without the review fields / filters still serves the log.
+    fallbackQuery: signalQueries.signalBotLog(input, false),
+    staleTime: 5_000,
+    refetchInterval: 15_000,
+  });
   const ok = result.data?.status === 'OK';
   const logPage = ok ? result.data?.data : null;
   return {
     entries: Array.isArray(logPage?.result) ? logPage.result : [],
     total: logPage?.total ?? 0,
     isLoading: result.isLoading,
+    refetch: result.refetch,
     error:
       (result.data?.status === 'NOTOK'
         ? result.data.reason
         : result.error?.message) ?? null,
+  };
+}
+
+const signalGraphQLClient = () => {
+  const { tokens } = useAuthStore.getState();
+  if (!tokens?.accessToken) throw new Error('Authentication required');
+  const isLiveTrading = useUIStore.getState().isLiveTrading;
+  const config = getGraphQLConfig(tokens, isLiveTrading);
+  return new GraphQLClient(graphqlEndpoint(), config.token, config.paperContext);
+};
+
+/**
+ * Resets the bot's unread-problem count when the user opens its signal log.
+ * Best effort: a failure only leaves the badge up.
+ */
+export function useMarkSignalLogSeen() {
+  return useMutation({
+    mutationFn: async (botId: string) => {
+      const { query, variables } = signalQueries.markSignalLogSeen({ botId });
+      await signalGraphQLClient().request(query, variables);
+      return botId;
+    },
+    onSuccess: () =>
+      invalidateListCaches(['signalBotList', 'getSignalBot']),
+  });
+}
+
+export interface TestSignalResult {
+  ok: boolean;
+  reason: string | null;
+  plan: string[];
+}
+
+/**
+ * Posts a test payload to the same `/trade_signal` URL the alert panel shows.
+ * The server plans it against the bot's current state and trades nothing.
+ */
+export async function postTestSignal(
+  webhookUrl: string,
+  payload: Record<string, unknown>
+): Promise<TestSignalResult> {
+  let response: Response;
+  try {
+    response = await fetch(webhookUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+  } catch (e) {
+    return {
+      ok: false,
+      reason: e instanceof Error ? e.message : 'Could not reach the webhook',
+      plan: [],
+    };
+  }
+  let body: {
+    status?: string;
+    reason?: string | null;
+    data?: { plan?: unknown } | null;
+  } | null = null;
+  try {
+    body = await response.json();
+  } catch {
+    body = null;
+  }
+  const plan = Array.isArray(body?.data?.plan)
+    ? (body.data.plan as unknown[]).map(String)
+    : [];
+  return {
+    ok: response.ok && body?.status !== 'NOTOK',
+    reason: body?.reason ?? (response.ok ? null : `HTTP ${response.status}`),
+    plan,
   };
 }
 
@@ -164,15 +242,7 @@ async function runSignalMutation(
   field: 'createSignalBot' | 'changeSignalBot',
   gql: { query: string; variables: unknown }
 ): Promise<SaveResult> {
-  const { tokens } = useAuthStore.getState();
-  if (!tokens?.accessToken) throw new Error('Authentication required');
-  const isLiveTrading = useUIStore.getState().isLiveTrading;
-  const config = getGraphQLConfig(tokens, isLiveTrading);
-  const client = new GraphQLClient(
-    graphqlEndpoint(),
-    config.token,
-    config.paperContext
-  );
+  const client = signalGraphQLClient();
   const result = await client.request<Record<string, ReturnResult<SaveResult>>>(
     gql.query,
     gql.variables as Record<string, unknown>,

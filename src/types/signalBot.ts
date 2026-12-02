@@ -76,6 +76,17 @@ export interface SignalBot {
   profit?: { total?: number; totalUsd?: number };
   dealsInBot?: { active?: number; all?: number };
   bots?: SignalBotLeg[];
+  /** The newest signal-log entry (spec 347 §Reviewing signals). */
+  lastSignal?: SignalLastSignal | null;
+  /** Refused / failed / partial signals since the log was last opened. */
+  unreadProblems?: number | null;
+}
+
+export interface SignalLastSignal {
+  at?: string | number | null;
+  outcome?: SignalLogOutcome | string | null;
+  reason?: string | null;
+  symbol?: string | null;
 }
 
 export type SignalLogOutcome =
@@ -84,7 +95,15 @@ export type SignalLogOutcome =
   | 'noop'
   | 'duplicate'
   | 'refused'
-  | 'failed';
+  | 'failed'
+  | 'test';
+
+/** Outcomes that count as problems ("Problems only", unread badge). */
+export const SIGNAL_PROBLEM_OUTCOMES: readonly SignalLogOutcome[] = [
+  'refused',
+  'failed',
+  'partial',
+];
 
 export interface SignalLogEntry {
   _id: string;
@@ -99,6 +118,22 @@ export interface SignalLogEntry {
   reason?: string | null;
   receivedAt?: string | number;
   finishedAt?: string | number | null;
+  /** The received body as sent (JSON string, capped at 4 KB). */
+  rawPayload?: string | null;
+  /** The signal's own `timestamp`, when it parsed. */
+  signalAt?: string | number | null;
+  /** receivedAt − signalAt, in ms. */
+  lagMs?: number | null;
+  /** Deals the signal opened, changed or closed. */
+  dealIds?: string[] | null;
+  /** A "Send test signal" run: planned only, nothing traded. */
+  test?: boolean | null;
+}
+
+export interface SignalLogFilter {
+  outcome?: string[];
+  symbol?: string;
+  problemsOnly?: boolean;
 }
 
 /**
