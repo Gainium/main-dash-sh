@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.140.21] - 2026-12-02
+
+### Fixed
+
+- Deal details on phones: the Chart tab no longer leaves an empty strip below the chart
+
 ## [2.140.20] - 2026-12-01
 
 ### Added
