@@ -247,6 +247,7 @@ export const TradeDetailContent: React.FC<TradeDetailContentProps> = ({
                 botType={getBotType(trade.type)}
                 size="sm"
                 chipStyle="solid"
+                {...(trade.type === 'Signal' && { label: 'Signal' })}
               />
             </div>
           </Card>
@@ -593,34 +594,36 @@ export const TradeDetailContent: React.FC<TradeDetailContentProps> = ({
         </div>
       )}
 
-      {/* Levels Progress */}
-      <div>
-        <h3 className="text-lg font-semibold mb-4 flex items-center gap-xs">
-          <Layers className="w-5 h-5" />
-          Progress
-        </h3>
-        <Card className="p-md">
-          <div className="space-y-md">
-            <div className="flex justify-between items-center">
-              <div className="text-sm text-muted-foreground">
-                {positionEntries ? 'Position' : 'Levels Completed'}
+      {/* Levels Progress — a Signal Bot deal has no DCA ladder */}
+      {trade.type !== 'Signal' && (
+        <div>
+          <h3 className="text-lg font-semibold mb-4 flex items-center gap-xs">
+            <Layers className="w-5 h-5" />
+            Progress
+          </h3>
+          <Card className="p-md">
+            <div className="space-y-md">
+              <div className="flex justify-between items-center">
+                <div className="text-sm text-muted-foreground">
+                  {positionEntries ? 'Position' : 'Levels Completed'}
+                </div>
+                <div className="font-medium">
+                  <DealLevelsText dealId={trade.id} levels={trade.levels} />
+                </div>
               </div>
-              <div className="font-medium">
-                <DealLevelsText dealId={trade.id} levels={trade.levels} />
+              <div className="w-full bg-muted rounded-full h-3">
+                <div
+                  className="bg-primary h-3 rounded-full transition-all duration-300"
+                  style={{ width: `${progressPercentage}%` }}
+                />
+              </div>
+              <div className="text-sm text-muted-foreground text-center">
+                {formatPercentage(progressPercentage / 100)}
               </div>
             </div>
-            <div className="w-full bg-muted rounded-full h-3">
-              <div
-                className="bg-primary h-3 rounded-full transition-all duration-300"
-                style={{ width: `${progressPercentage}%` }}
-              />
-            </div>
-            <div className="text-sm text-muted-foreground text-center">
-              {formatPercentage(progressPercentage / 100)}
-            </div>
-          </div>
-        </Card>
-      </div>
+          </Card>
+        </div>
+      )}
 
       {/* Created Time */}
       {trade.created && (

@@ -59,6 +59,8 @@ export interface DealRef {
   futures: boolean;
   /** Risk-based DCA deal: its levels belong to the risk engine. */
   riskBased: boolean;
+  /** A Signal Bot leg's deal (spec 347): DCA engine, no DCA ladder. */
+  signal?: boolean;
   levels: { complete: number; all: number } | undefined;
   percentBasis: PercentBasis | undefined;
   /**
@@ -144,6 +146,7 @@ export function dealRefFromTrade(trade: DealTradeSource): DealRef {
     // top-level `futures`, the trades page carries it under `settings`.
     futures: !!(trade.futures ?? trade.settings?.futures),
     riskBased: !!trade.riskBased,
+    ...(trade.type === 'Signal' && { signal: true }),
     levels: trade.levels,
     percentBasis: trade.percentBasis,
     trade,

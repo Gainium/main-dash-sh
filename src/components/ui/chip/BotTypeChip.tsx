@@ -11,6 +11,8 @@ interface BotTypeChipProps {
   showIcon?: boolean;
   iconOnly?: boolean;
   className?: string;
+  /** Overrides the type's label, e.g. "Signal" for a Signal Bot deal. */
+  label?: string;
 }
 
 export const BotTypeChip: React.FC<BotTypeChipProps> = ({
@@ -20,6 +22,7 @@ export const BotTypeChip: React.FC<BotTypeChipProps> = ({
   showIcon = true,
   iconOnly = false,
   className,
+  label,
 }) => {
   const config = getBotTypeConfig(botType);
   const IconComponent = config.icon;
@@ -75,7 +78,7 @@ export const BotTypeChip: React.FC<BotTypeChipProps> = ({
       {showIcon && (
         <IconComponent size={iconSizeMap[size]} className="shrink-0" />
       )}
-      <span className="truncate">{config.label}</span>
+      <span className="truncate">{label ?? config.label}</span>
     </Chip>
   );
 };

@@ -1,8 +1,31 @@
-import type { SignalBot } from '@/types/signalBot';
+import type { SignalBot, SignalLegProblem } from '@/types/signalBot';
 
 /** A Signal Bot container is running while open (error keeps it running). */
 export const isSignalBotRunning = (bot: Pick<SignalBot, 'status'>): boolean =>
   bot.status === 'open' || bot.status === 'range' || bot.status === 'error';
+
+/**
+ * The side that is not running while the bot shows running, or null. Only a
+ * running bot has one: a stopped bot's sides are stopped on purpose.
+ */
+export const signalLegProblem = (
+  bot: Pick<SignalBot, 'status' | 'legProblem'>
+): SignalLegProblem | null =>
+  isSignalBotRunning(bot) && bot.legProblem?.side ? bot.legProblem : null;
+
+/** Badge text: which side is down. */
+export const legProblemLabel = (problem: SignalLegProblem): string =>
+  problem.side === 'both'
+    ? 'Both sides down'
+    : problem.side === 'short'
+      ? 'Short side down'
+      : 'Long side down';
+
+export const legProblemReason = (problem: SignalLegProblem): string =>
+  problem.reason ||
+  (problem.side === 'both'
+    ? 'Neither side of this Signal Bot is running.'
+    : `The ${problem.side ?? 'long'} side of this Signal Bot is not running.`);
 
 /**
  * Open deals and profit of a Signal Bot: the sum of its two legs. The

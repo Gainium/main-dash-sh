@@ -138,6 +138,7 @@ export function useDealDetailView({
       long: isLongStrategy(trade.strategy),
       futures: !!settings?.futures,
       riskBased: !!settings?.useRiskReward,
+      ...(trade.type === 'Signal' && { signal: true }),
       levels: displayTrade.levels,
       percentBasis: basis ?? undefined,
       trade: undefined,

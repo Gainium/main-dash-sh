@@ -94,7 +94,13 @@ const signalReviewSelection = `
     reason
     symbol
   }
-  unreadProblems`;
+  unreadProblems
+  legProblem {
+    side
+    status
+    reason
+    at
+  }`;
 
 export const signalBotFullSelection = `${signalBotSelection}
 ${signalReviewSelection}`;

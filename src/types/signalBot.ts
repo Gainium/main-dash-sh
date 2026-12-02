@@ -82,6 +82,22 @@ export interface SignalBot {
   lastSignal?: SignalLastSignal | null;
   /** Refused / failed / partial signals since the log was last opened. */
   unreadProblems?: number | null;
+  /** A side that is not running while the bot is (null when both run). */
+  legProblem?: SignalLegProblem | null;
+}
+
+/**
+ * One side of a running Signal Bot is not running: it failed its start checks
+ * (e.g. an existing position with other leverage) or stopped on an error.
+ * Derived by the server; a side still starting is never reported.
+ */
+export interface SignalLegProblem {
+  side?: 'long' | 'short' | 'both' | string | null;
+  /** The side's own status (`closed` or `error`). */
+  status?: string | null;
+  /** Why, from the bot's messages; says what to do when nothing explains it. */
+  reason?: string | null;
+  at?: number | null;
 }
 
 export interface SignalLastSignal {

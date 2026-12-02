@@ -31,6 +31,10 @@ import {
   SignalUnreadBadge,
 } from '@/features/bots/bot-types/signal/SignalLastSignal';
 import {
+  legProblemReason,
+  signalLegProblem,
+} from '@/features/bots/bot-types/signal/signalBotStatus';
+import {
   invalidateSignalBotCaches,
   useMarkSignalLogSeen,
   useSignalBot,
@@ -78,6 +82,7 @@ const SignalBotViewBody: React.FC<{ id: string }> = ({ id }) => {
   const leg = primaryLeg(bot);
   const form = formFromSignalBot(bot);
   const pairs = signalBotPairs(bot);
+  const legProblem = signalLegProblem(bot);
 
   return (
     <div className="flex flex-col gap-md p-sm sm:p-md">
@@ -110,6 +115,14 @@ const SignalBotViewBody: React.FC<{ id: string }> = ({ id }) => {
             </div>
             {bot.statusReason && bot.status === 'error' ? (
               <p className="text-sm text-loss">{bot.statusReason}</p>
+            ) : null}
+            {legProblem ? (
+              <p
+                className="max-w-3xl text-sm text-warning"
+                data-testid="signal-leg-problem-reason"
+              >
+                {legProblemReason(legProblem)}
+              </p>
             ) : null}
           </div>
           <SignalBotActions bot={bot} afterDelete="/signal" />

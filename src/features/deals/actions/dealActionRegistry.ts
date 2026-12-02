@@ -109,6 +109,16 @@ const kinds =
     allowed.includes(deal.kind);
 
 const anyKind = kinds(...DEAL_KINDS);
+/**
+ * A Signal Bot leg's deal (spec 347) runs on the DCA engine but has no DCA
+ * ladder: no safety orders to execute early and no levels to change.
+ */
+export const isSignalDeal = (deal: DealRef): boolean =>
+  !!deal.signal || deal.trade?.type === 'Signal';
+const withoutSignal =
+  (visible: (deal: DealRef) => boolean) =>
+  (deal: DealRef): boolean =>
+    visible(deal) && !isSignalDeal(deal);
 const never: Check = () => null;
 const needsBot: Check = (deal) => (deal.botId ? null : NO_BOT_REASON);
 const needsOpen: Check = (deal) => (isDealOpen(deal) ? null : NOT_OPEN_REASON);
@@ -203,7 +213,7 @@ export const DEAL_ACTIONS: readonly DealActionDef[] = [
     icon: Zap,
     group: 'manage',
     menu: true,
-    visible: kinds('dca', 'hedgeDca'),
+    visible: withoutSignal(kinds('dca', 'hedgeDca')),
     disabledReason: firstReason(needsBot, executeNextDcaBlockedReason),
   },
   {
@@ -224,7 +234,7 @@ export const DEAL_ACTIONS: readonly DealActionDef[] = [
     icon: SlidersHorizontal,
     group: 'manage',
     menu: true,
-    visible: kinds('dca', 'combo', 'hedgeDca', 'hedgeCombo'),
+    visible: withoutSignal(kinds('dca', 'combo', 'hedgeDca', 'hedgeCombo')),
     disabledReason: firstReason(needsBot, needsOpen, (deal) =>
       deal.riskBased ? RISK_BASED_REASON : null
     ),
@@ -236,8 +246,9 @@ export const DEAL_ACTIONS: readonly DealActionDef[] = [
     group: 'move',
     menu: true,
     // Never a hedge leg's deal: moving one leg's deal out would detach it
-    // from its pair, leaving the hedge one-sided.
-    visible: kinds('dca', 'combo'),
+    // from its pair, leaving the hedge one-sided. A Signal Bot leg's deal is
+    // the same: the bot would lose track of its position on that pair.
+    visible: withoutSignal(kinds('dca', 'combo')),
     disabledReason: firstReason(needsBot, needsOpen),
     bulk: { appliesTo: 'all' },
   },
