@@ -23,6 +23,7 @@ import {
   toCreateSignalBotInput,
   validateSignalForm,
   entryStartOrderType,
+  cleanVars,
 } from '@/features/bots/bot-types/signal/form/signalFormModel';
 import {
   BotMarginTypeEnum,
@@ -205,6 +206,7 @@ describe('Signal Bot form model', () => {
       name: 'Signal USDT',
       exchange: 'binance',
       exchangeUUID: 'ex-1',
+      vars: null,
       settings: {
         baseOrderSize: '50',
         orderSizeType: OrderSizeTypeEnum.quote,
@@ -321,6 +323,55 @@ describe('Signal Bot form model', () => {
     });
     expect(input.settings.startOrderType).toBe(OrderTypeEnum.limit);
     expect(form.tpExecution).toMatchObject({ mode: 'limit', timeoutSec: 0 });
+  });
+
+  it('keeps the global-variable bindings and caps max open deals at 200', () => {
+    const vars = {
+      list: ['v1'],
+      paths: [{ path: 'maxNumberOfOpenDeals' as const, variable: 'v1' }],
+    };
+    const form = {
+      ...createDefaultSignalForm(false),
+      exchangeUUID: 'ex',
+      exchange: 'binance',
+      baseOrderSize: '10',
+      vars,
+    };
+    expect(toCreateSignalBotInput(form, false).vars).toEqual(vars);
+    expect(toChangeSignalBotInput('id', form, false).vars).toEqual(vars);
+    expect(cleanVars({ list: ['x'], paths: [] })).toBeNull();
+    expect(
+      validateSignalForm({ ...form, maxNumberOfOpenDeals: '201' }, false)
+        .maxNumberOfOpenDeals
+    ).toBe('Use 200 or less');
+    expect(
+      validateSignalForm({ ...form, maxNumberOfOpenDeals: '200' }, false)
+    ).toEqual({});
+    const bot: SignalBot = {
+      _id: 'c3',
+      status: 'open',
+      bots: [
+        {
+          _id: 'l',
+          vars: { list: ['v1'], paths: [{ path: 'tpPerc', variable: 'v1' }] },
+          settings: { strategy: StrategyEnum.long, baseOrderSize: '10' },
+        },
+      ],
+    };
+    expect(formFromSignalBot(bot).vars).toEqual({
+      list: ['v1'],
+      paths: [{ path: 'tpPerc', variable: 'v1' }],
+    });
+  });
+
+  it('the form menu offers Reset to defaults, not Import / Export, for a Signal Bot', async () => {
+    const { buildSurfaceItems } = await import('@/features/bots/actions/botActions');
+    const { toBotRef } = await import('@/features/bots/actions/botRef');
+    const ctx = { readOnly: false, viewOnly: false, starred: false, pending: {}, form: { mode: 'create' as const } };
+    const signal = toBotRef({ _id: '', status: '', kind: 'signal', bots: [] }, 'hedgeDca');
+    expect(buildSurfaceItems('form', signal, ctx).map((i) => i.id)).toEqual(['resetDefaults']);
+    const hedge = toBotRef({ _id: '', status: '', bots: [] }, 'hedgeDca');
+    expect(buildSurfaceItems('form', hedge, ctx).map((i) => i.id)).toContain('importExport');
   });
 
   it('reads and writes the execution blocks (spec 242)', () => {

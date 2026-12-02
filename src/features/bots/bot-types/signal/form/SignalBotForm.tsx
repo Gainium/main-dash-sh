@@ -32,7 +32,10 @@ import {
 } from 'lucide-react';
 import React from 'react';
 
+import { mapWidgetMenuItemsToPanelMenu } from '@/components/bots/panels/menuUtils';
 import { BalanceInput } from '@/components/ui/balance-input';
+import { ConfirmationDialog } from '@/components/ui/confirmation-dialog';
+import { FieldVariableBinding } from '@/components/ui/field-variable-binding';
 import { InlineError } from '@/components/ui/inline-error';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -40,6 +43,7 @@ import { MasonryLayout } from '@/components/ui/MasonryLayout';
 import { NumberInput } from '@/components/ui/number-input';
 import {
   ResponsiveButtonRow,
+  type OverflowMenuItem,
   type ResponsiveButtonConfig,
   type ResponsiveButtonRenderProps,
 } from '@/components/ui/ResponsiveButtonRow';
@@ -59,6 +63,7 @@ import {
   useExchangesFromContext,
   useTradingPairsFromContext,
 } from '@/contexts/ExchangeDataContext';
+import { BotVarBindingContext } from '@/contexts/bots/form/BotVarBindingContext';
 import ExchangeSelector from '@/features/bots/bot-types/dca/form/components/exchangeSelector';
 import { InputButtonsSlider } from '@/features/bots/shared/components/InputButtonsSlider';
 import { OrderExecutionSettings } from '@/features/bots/shared/components/OrderExecutionSettings';
@@ -84,8 +89,10 @@ import {
 } from '@/features/bots/widgets/BotForm/sectionScrollSpy';
 import type { BotFormUpdateValue, Fields } from '@/features/bots';
 import { useIsReadOnly } from '@/lib/demoMode';
+import { toast } from '@/lib/toast';
 import { useBalanceStore } from '@/stores/live/balanceStore';
 import {
+  type BotVars,
   BotMarginTypeEnum,
   BotTypesEnum,
   DCATypeEnum,
@@ -93,6 +100,7 @@ import {
 } from '@/types';
 import type { BotFormAlert, BotFormAlerts, BotFormData } from '@/types/bots/form';
 import type { ExchangeInUser } from '@/types/exchange.types';
+import type { GlobalVariable } from '@/types/globalVariables';
 import { getBotTypeIcon } from '@/utils/botUtils';
 import { calculateCost, signalCostPerDeal } from '@/utils/bots/credits';
 import { isFuturesExchange } from '@/utils/exchangeUtils';
@@ -100,8 +108,10 @@ import { resolveStoredPairSymbol } from '@/utils/pairs';
 
 import { SIGNAL_TOOLTIPS } from '../signalTooltips';
 import {
+  createDefaultSignalForm,
   defaultAllowShort,
   defaultProfitCurrency,
+  MAX_SIGNAL_OPEN_DEALS,
   parseMaxOpenDeals,
   validateSignalForm,
   type SignalFormErrors,
@@ -128,6 +138,20 @@ export interface SignalBotFormProps {
   onChartChange?: (chart: { pair?: string; exchange?: string }) => void;
   /** Edit: the bot's start / stop button in the footer. */
   statusControl?: SignalStatusControl;
+  /**
+   * The bot form's ⋮ menu items (the actions registry's `form` surface),
+   * built by the layout; `resetDefaults` is handled here.
+   */
+  formMenuItems?: SignalFormMenuItem[];
+}
+
+/** One `form`-surface action for the footer's ⋮ menu. */
+export interface SignalFormMenuItem {
+  id: string;
+  label: string;
+  icon?: React.ComponentType<{ className?: string }>;
+  disabled?: boolean;
+  onSelect?: () => void;
 }
 
 type SectionId =
@@ -255,6 +279,7 @@ export const SignalBotForm: React.FC<SignalBotFormProps> = ({
   onChartChange,
   currentPairs = [],
   statusControl,
+  formMenuItems = [],
 }) => {
   const readOnly = useIsReadOnly();
   const [form, setForm] = React.useState<SignalFormState>(initial);
@@ -282,6 +307,44 @@ export const SignalBotForm: React.FC<SignalBotFormProps> = ({
       setForm((prev) => ({ ...prev, [key]: value })),
     []
   );
+
+  // Global-variable bindings, kept the way the bot form keeps them so the
+  // shared binding controls work here unchanged.
+  const setBotVars = React.useCallback(
+    (next: React.SetStateAction<BotVars | null>) =>
+      setForm((prev) => ({
+        ...prev,
+        vars: typeof next === 'function' ? next(prev.vars) : next,
+      })),
+    []
+  );
+  const bindingContext = React.useMemo(
+    () => ({ mode, botVars: form.vars, setBotVars }),
+    [mode, form.vars, setBotVars]
+  );
+  /** A bound value lands in the field it drives, as in the bot form. */
+  const applyVariable = React.useCallback(
+    (
+      key: 'name' | 'maxNumberOfOpenDeals' | 'baseOrderSize' | 'tpPerc' | 'slPerc',
+      variable: GlobalVariable | null
+    ) => {
+      if (!variable || variable.value === undefined || variable.value === null) {
+        return;
+      }
+      const raw = String(variable.value).trim();
+      if (!raw) return;
+      const value =
+        key === 'maxNumberOfOpenDeals'
+          ? String(Number.parseInt(raw, 10) || '')
+          : key === 'slPerc'
+            ? String(Math.abs(Number(raw)) || '')
+            : raw;
+      if (value) update(key, value);
+    },
+    [update]
+  );
+  const isBound = (path: string) =>
+    !!form.vars?.paths?.some((p) => p.path === path);
 
   const selectExchange = React.useCallback(
     (uuid: string) => {
@@ -492,37 +555,67 @@ export const SignalBotForm: React.FC<SignalBotFormProps> = ({
     [maxDeals, credits.deals]
   );
 
-  // Capital chip: every allowed deal at the order size, when the size is an
-  // amount in a known currency (a % of balance has no fixed amount, as in
-  // the bot form; a base size depends on the pair).
+  // The free balance the order is paid from, once the bot's quote is known.
+  const balances = useBalanceStore((st) => st.balances);
+  const sizeBalance = React.useMemo(() => {
+    const asset =
+      form.orderSizeType === OrderSizeTypeEnum.quote ? knownQuote : undefined;
+    if (!asset || !form.exchangeUUID) return undefined;
+    return balances.find(
+      (b) =>
+        b.exchangeUUID === form.exchangeUUID &&
+        b.asset?.toUpperCase() === asset.toUpperCase()
+    )?.free;
+  }, [balances, form.orderSizeType, form.exchangeUUID, knownQuote]);
+  // Capital chip, as the bot form's: every allowed deal at the order size,
+  // in the deposit currency. A % of balance has no fixed amount (hidden, as
+  // in the bot form). Before the first signal the quote may be unknown: the
+  // amount is then shown in the size's own unit ("Quote").
   const fundsInfo = React.useMemo<FundsInfo | null>(() => {
+    if (
+      form.orderSizeType === OrderSizeTypeEnum.percFree ||
+      form.orderSizeType === OrderSizeTypeEnum.percTotal
+    ) {
+      return null;
+    }
     const size = Number(form.baseOrderSize);
     const deals = maxDeals ?? 1;
+    const total = Number.isFinite(size) && size > 0 ? size * deals : 0;
     const currency =
       form.orderSizeType === OrderSizeTypeEnum.usd
         ? 'USD'
-        : form.orderSizeType === OrderSizeTypeEnum.quote
-          ? knownQuote
-          : undefined;
-    if (!currency || !Number.isFinite(size) || size <= 0) return null;
-    const total = size * deals;
+        : form.orderSizeType === OrderSizeTypeEnum.base
+          ? 'Base'
+          : (knownQuote ?? 'Quote');
+    const available = form.orderSizeType === OrderSizeTypeEnum.quote
+      ? sizeBalance
+      : undefined;
+    const pct =
+      available !== undefined && available > 0 ? (total / available) * 100 : null;
     return {
       title: 'Capital required',
-      symbol: currency === 'USD' ? 'USDT' : currency,
+      symbol: knownQuote ?? 'USDT',
       amountLabel: fmt(total),
       totalLabel: `${fmt(total)} ${currency}`,
       rows: [
         {
-          label: `Order size (×${deals} deals)`,
+          label: `Base orders (×${deals} deals)`,
           value: `${fmt(total)} ${currency}`,
         },
       ],
       dca: null,
-      availableLabel: null,
-      pctRequired: null,
-      overspend: false,
+      availableLabel:
+        available !== undefined ? `${fmt(available)} ${currency}` : null,
+      pctRequired: pct,
+      overspend: pct !== null && pct > 100,
     };
-  }, [form.baseOrderSize, form.orderSizeType, maxDeals, knownQuote]);
+  }, [
+    form.baseOrderSize,
+    form.orderSizeType,
+    maxDeals,
+    knownQuote,
+    sizeBalance,
+  ]);
 
   // The chart follows the first allowed pair (else the bot's first pair), or
   // the pair clicked in the allow list.
@@ -668,18 +761,6 @@ export const SignalBotForm: React.FC<SignalBotFormProps> = ({
       size="md"
     />
   );
-  // The free balance the order is paid from, once the bot's quote is known.
-  const balances = useBalanceStore((st) => st.balances);
-  const sizeBalance = React.useMemo(() => {
-    const asset =
-      form.orderSizeType === OrderSizeTypeEnum.quote ? knownQuote : undefined;
-    if (!asset || !form.exchangeUUID) return undefined;
-    return balances.find(
-      (b) =>
-        b.exchangeUUID === form.exchangeUUID &&
-        b.asset?.toUpperCase() === asset.toUpperCase()
-    )?.free;
-  }, [balances, form.orderSizeType, form.exchangeUUID, knownQuote]);
   const leverage = Math.max(1, Math.round(Number(form.leverage) || 1));
   const setLeverage = (value: number | string) => {
     const n = Number(value);
@@ -699,13 +780,22 @@ export const SignalBotForm: React.FC<SignalBotFormProps> = ({
               tooltip={SIGNAL_TOOLTIPS.name}
               navId="name"
             >
-              <Input
-                value={form.name}
-                onChange={(e) => update('name', e.target.value)}
-                placeholder="Enter a descriptive bot name"
-                maxLength={100}
-                data-testid="signal-name"
-              />
+              <FieldVariableBinding
+                path="name"
+                varType="text"
+                tooltip="Bind bot name"
+                variant="inline"
+                onVariableSelected={(v) => applyVariable('name', v)}
+                onVariableResolved={(v) => applyVariable('name', v)}
+              >
+                <Input
+                  value={form.name}
+                  onChange={(e) => update('name', e.target.value)}
+                  placeholder="Enter a descriptive bot name"
+                  maxLength={100}
+                  data-testid="signal-name"
+                />
+              </FieldVariableBinding>
             </SettingsRow>
             <div data-testid="signal-exchange">
               <ExchangeSelector
@@ -725,16 +815,37 @@ export const SignalBotForm: React.FC<SignalBotFormProps> = ({
               navId="max-open-deals"
               alerts={alertsOf('maxNumberOfOpenDeals')}
             >
-              <NumberInput
-                value={form.maxNumberOfOpenDeals}
-                onChange={(v) => update('maxNumberOfOpenDeals', String(v ?? ''))}
-                min={1}
-                step={1}
-                showControls={false}
-                endAdornment={unitAdornment('deals', { size: 'sm' })}
-                className="w-full"
-                data-testid="signal-max-deals"
-              />
+              <div className="space-y-xs">
+                <FieldVariableBinding
+                  path="maxNumberOfOpenDeals"
+                  varType="int"
+                  tooltip="Bind max open deals"
+                  variant="inline"
+                  onVariableSelected={(v) =>
+                    applyVariable('maxNumberOfOpenDeals', v)
+                  }
+                  onVariableResolved={(v) =>
+                    applyVariable('maxNumberOfOpenDeals', v)
+                  }
+                >
+                  <NumberInput
+                    value={form.maxNumberOfOpenDeals}
+                    onChange={(v) =>
+                      update('maxNumberOfOpenDeals', String(v ?? ''))
+                    }
+                    min={1}
+                    step={1}
+                    showControls={false}
+                    endAdornment={unitAdornment('deals', { size: 'sm' })}
+                    className="w-full"
+                    disabled={isBound('maxNumberOfOpenDeals')}
+                    data-testid="signal-max-deals"
+                  />
+                </FieldVariableBinding>
+                <p className="text-xs text-muted-foreground">
+                  Max opened deals {MAX_SIGNAL_OPEN_DEALS}
+                </p>
+              </div>
             </SettingsRow>
           </MasonryLayout>
         );
@@ -873,6 +984,14 @@ export const SignalBotForm: React.FC<SignalBotFormProps> = ({
                 alerts={alertsOf('baseOrderSize')}
               >
                 <div data-testid="signal-order-size">
+                  <FieldVariableBinding
+                    path="baseOrderSize"
+                    varType="number"
+                    tooltip="Bind base order size"
+                    variant="inline"
+                    onVariableSelected={(v) => applyVariable('baseOrderSize', v)}
+                    onVariableResolved={(v) => applyVariable('baseOrderSize', v)}
+                  >
                   <BalanceInput
                     value={
                       form.baseOrderSize === ''
@@ -901,7 +1020,8 @@ export const SignalBotForm: React.FC<SignalBotFormProps> = ({
                       ? { availableBalance: sizeBalance }
                       : {})}
                     showRefreshButton={false}
-                    showPercentageButtons={false}
+                    showPercentageButtons={sizeBalance !== undefined}
+                    disabled={isBound('baseOrderSize')}
                     min={0}
                     {...(isPercSize ? { max: 100 } : {})}
                     errorField="signalBaseOrderSize"
@@ -912,6 +1032,7 @@ export const SignalBotForm: React.FC<SignalBotFormProps> = ({
                         : undefined
                     }
                   />
+                  </FieldVariableBinding>
                 </div>
               </SettingsRow>
             </MasonryLayout>
@@ -1016,6 +1137,12 @@ export const SignalBotForm: React.FC<SignalBotFormProps> = ({
                     sliderMax={250}
                     sliderValue={Math.abs(Number(form.tpPerc) || 0)}
                     presetButtons={TP_PRESETS}
+                    varBindingPath="tpPerc"
+                    varType="number"
+                    varTooltip="Bind take profit %"
+                    onVariableSelected={(v) => applyVariable('tpPerc', v)}
+                    onVariableResolved={(v) => applyVariable('tpPerc', v)}
+                    isVariableBound={isBound('tpPerc')}
                   />
                 </div>
               </SettingsRow>
@@ -1063,6 +1190,12 @@ export const SignalBotForm: React.FC<SignalBotFormProps> = ({
                     sliderValue={Math.abs(Number(form.slPerc) || 0)}
                     onSliderChange={(v) => update('slPerc', String(v))}
                     presetButtons={SL_PRESETS}
+                    varBindingPath="slPerc"
+                    varType="number"
+                    varTooltip="Bind stop loss %"
+                    onVariableSelected={(v) => applyVariable('slPerc', v)}
+                    onVariableResolved={(v) => applyVariable('slPerc', v)}
+                    isVariableBound={isBound('slPerc')}
                   />
                 </div>
               </SettingsRow>
@@ -1092,6 +1225,36 @@ export const SignalBotForm: React.FC<SignalBotFormProps> = ({
   const submitTitle =
     mode === 'create' ? SIGNAL_TOOLTIPS.create : SIGNAL_TOOLTIPS.save;
   const affiliate = !!currentExchange?.affiliate;
+  // The bot form's ⋮ menu: the actions registry's form items for this bot.
+  const [showResetConfirm, setShowResetConfirm] = React.useState(false);
+  const overflowMenuItems = React.useMemo(
+    (): OverflowMenuItem[] =>
+      (mapWidgetMenuItemsToPanelMenu(
+        formMenuItems.map((item) => ({
+          label: item.label,
+          ...(item.icon ? { icon: item.icon } : {}),
+          ...(item.disabled ? { disabled: true } : {}),
+          onSelect:
+            item.id === 'resetDefaults'
+              ? () => setShowResetConfirm(true)
+              : (item.onSelect ?? (() => undefined)),
+        })),
+        { triggerAriaLabel: 'Open form options', idPrefix: 'signal-form-menu' }
+      )?.items ?? []) as OverflowMenuItem[],
+    [formMenuItems]
+  );
+  const resetToDefaults = React.useCallback(() => {
+    setForm((prev) => ({
+      ...createDefaultSignalForm(futures),
+      // The account stays: Reset changes the settings, not where they trade.
+      exchangeUUID: prev.exchangeUUID,
+      exchange: prev.exchange,
+      profitCurrency: defaultProfitCurrency(prev.exchange),
+    }));
+    allowShortTouched.current = false;
+    setShowErrors(false);
+    toast.success('Settings reset to defaults');
+  }, [futures]);
   const buttonConfigs = React.useMemo((): ResponsiveButtonConfig[] => {
     const configs: ResponsiveButtonConfig[] = [
       {
@@ -1205,6 +1368,7 @@ export const SignalBotForm: React.FC<SignalBotFormProps> = ({
     // Not a <form>: the pair picker's dialog renders through a portal, and a
     // button in it would otherwise submit this form (React events bubble
     // through portals). Saving is the footer button only, as in the bot form.
+    <BotVarBindingContext.Provider value={bindingContext}>
     <div className="flex h-full min-h-0 flex-col" data-testid="signal-bot-form">
       <div className="sticky top-2 z-30 mx-1 mb-3 rounded-lg bg-background/95 px-2 py-1.5 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-background/80">
         <div className="flex items-center gap-2">
@@ -1297,10 +1461,23 @@ export const SignalBotForm: React.FC<SignalBotFormProps> = ({
             alignment="left"
             highestPriorityFullWidth
             compactThreshold={280}
+            enableOverflowMenu={overflowMenuItems.length > 0}
+            overflowMenuItems={overflowMenuItems}
+            overflowMenuTriggerClassName="rounded-lg"
+          />
+          <ConfirmationDialog
+            open={showResetConfirm}
+            onOpenChange={setShowResetConfirm}
+            title="Reset to defaults?"
+            description="This resets all settings to their defaults and cannot be undone."
+            confirmText="Reset"
+            variant="destructive"
+            onConfirm={resetToDefaults}
           />
         </FormFooterFrame>
       </div>
     </div>
+    </BotVarBindingContext.Provider>
   );
 };
 

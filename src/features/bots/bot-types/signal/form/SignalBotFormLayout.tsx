@@ -18,6 +18,7 @@ import WidgetContainer from '@/components/layout/WidgetContainer';
 import { BotActionsModals } from '@/components/bots/BotActionsModals';
 import EmptyState from '@/components/ui/empty-state';
 import { useTradingPairsFromContext } from '@/contexts/ExchangeDataContext';
+import { buildSurfaceItems } from '@/features/bots/actions/botActions';
 import { toBotRef } from '@/features/bots/actions/botRef';
 import { useBotActions } from '@/hooks/useBotActions';
 import { useSignalBots } from '@/hooks/useSignalBots';
@@ -28,6 +29,7 @@ import { DrawerSignalLog } from '../drawer/DrawerSignalLog';
 import {
   SignalBotForm,
   type SignalBotFormProps,
+  type SignalFormMenuItem,
   type SignalStatusControl,
 } from './SignalBotForm';
 
@@ -84,10 +86,29 @@ export const SignalBotFormLayout: React.FC<Props> = ({ botId, ...formProps }) =>
   // Edit: the footer's start / stop, run by the shared bot actions (the same
   // runner the list, cards and drawer use for a Signal Bot).
   const botRef = React.useMemo(
-    () => toBotRef(signalBot ?? { _id: botId ?? '', status: '' }, 'hedgeDca'),
+    () =>
+      toBotRef(
+        signalBot ?? { _id: botId ?? '', status: '', kind: 'signal', bots: [] },
+        'hedgeDca'
+      ),
     [signalBot, botId]
   );
-  const botActions = useBotActions(botRef);
+  const botActions = useBotActions(botRef, {
+    form: { mode: formProps.mode },
+  });
+  // The footer's ⋮ menu: the registry's `form` surface for this bot (the
+  // same source as the bot form's menu); the form handles Reset.
+  const formMenuItems = React.useMemo<SignalFormMenuItem[]>(
+    () =>
+      buildSurfaceItems('form', botActions.bot, botActions.ctx).map((item) => ({
+        id: item.id,
+        label: item.label,
+        icon: item.icon,
+        ...(item.disabled ? { disabled: true } : {}),
+        onSelect: () => botActions.run(item.id),
+      })),
+    [botActions]
+  );
   const { run } = botActions;
   const statusControl = React.useMemo<SignalStatusControl | undefined>(
     () =>
@@ -115,6 +136,7 @@ export const SignalBotFormLayout: React.FC<Props> = ({ botId, ...formProps }) =>
       <SignalBotForm
         {...formProps}
         onChartChange={handleChartChange}
+        formMenuItems={formMenuItems}
         {...(statusControl ? { statusControl } : {})}
       />
     ),

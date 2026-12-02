@@ -5,6 +5,7 @@
  * tested on its own.
  */
 import {
+  type BotVars,
   BotMarginTypeEnum,
   OrderSizeTypeEnum,
   OrderTypeEnum,
@@ -61,6 +62,11 @@ export interface SignalFormState {
   sizeFromSignal: boolean;
   /** Currency the profit is kept in. Chosen on spot; fixed by the market on futures. */
   profitCurrency: 'base' | 'quote';
+  /**
+   * Global-variable bindings (name, max open deals, order size, TP, SL), as
+   * the bot form keeps them; mirrored into both sides by the server.
+   */
+  vars: BotVars | null;
 }
 
 /**
@@ -135,6 +141,7 @@ export const createDefaultSignalForm = (
   maxSignalAgeSec: String(DEFAULT_MAX_SIGNAL_AGE_SEC),
   sizeFromSignal: false,
   profitCurrency: 'quote',
+  vars: null,
 });
 
 const str = (value: unknown): string =>
@@ -226,8 +233,24 @@ export const formFromSignalBot = (bot: SignalBot): SignalFormState => {
       s.profitCurrency === 'base' || s.profitCurrency === 'quote'
         ? s.profitCurrency
         : defaultProfitCurrency(str(leg?.exchange)),
+    vars: cleanVars(leg?.vars),
   };
 };
+
+/** Stored bindings without GraphQL nulls; null when nothing is bound. */
+export const cleanVars = (vars: BotVars | null | undefined): BotVars | null => {
+  const paths = (vars?.paths ?? [])
+    .filter((p) => p?.path && p?.variable)
+    .map((p) => ({ path: p.path, variable: p.variable }));
+  if (!paths.length) return null;
+  return {
+    list: [...new Set(paths.map((p) => p.variable))],
+    paths,
+  };
+};
+
+/** The highest Max open deals the form takes, as in the bot form. */
+export const MAX_SIGNAL_OPEN_DEALS = 200;
 
 const positive = (value: string): boolean => {
   const n = Number(value);
@@ -262,8 +285,11 @@ export const validateSignalForm = (
   } else if (form.useSl && Number(form.slPerc) >= 100) {
     errors.slPerc = 'Use less than 100%';
   }
-  if (parseMaxOpenDeals(form.maxNumberOfOpenDeals) === null) {
+  const maxDeals = parseMaxOpenDeals(form.maxNumberOfOpenDeals);
+  if (maxDeals === null) {
     errors.maxNumberOfOpenDeals = 'Use a whole number of 1 or more';
+  } else if (maxDeals > MAX_SIGNAL_OPEN_DEALS) {
+    errors.maxNumberOfOpenDeals = `Use ${MAX_SIGNAL_OPEN_DEALS} or less`;
   }
   if (futures && !positive(form.leverage)) {
     errors.leverage = 'Enter a leverage of 1 or more';
@@ -352,6 +378,7 @@ export const toCreateSignalBotInput = (
   name: form.name.trim() || defaultSignalBotName(form),
   exchange: form.exchange,
   exchangeUUID: form.exchangeUUID,
+  vars: cleanVars(form.vars),
   settings: settingsOf(form, futures),
   signalSettings: signalSettingsOf(form),
 });
@@ -363,6 +390,7 @@ export const toChangeSignalBotInput = (
 ): ChangeSignalBotInput => ({
   id,
   name: form.name.trim() || defaultSignalBotName(form),
+  vars: cleanVars(form.vars),
   settings: settingsOf(form, futures),
   signalSettings: signalSettingsOf(form),
 });

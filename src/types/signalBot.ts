@@ -9,6 +9,7 @@
  */
 import type {
   BotMarginTypeEnum,
+  BotVars,
   BotStatus,
   HedgeBot,
   DCATypeEnum,
@@ -79,6 +80,8 @@ export interface SignalLegSettings {
 
 export interface SignalBotLeg {
   _id: string;
+  /** Global-variable bindings (the same on both legs). */
+  vars?: BotVars | null;
   uuid?: string;
   status?: BotStatus | string;
   exchange?: ExchangeEnum | string;

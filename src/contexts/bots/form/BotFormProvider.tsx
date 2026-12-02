@@ -35,6 +35,7 @@ import {
 
 import type { PrecisionGuard } from '@/features/bots/shared/utils/order-guard';
 import { useBotFormRegistryContext } from '@/features/bots/widgets/BotForm/context';
+import { BotVarBindingContext } from '@/contexts/bots/form/BotVarBindingContext';
 import { type TradingPair } from '@/hooks/useTradingPairs';
 import { GraphQLClient, DEFAULT_READ_TIMEOUT_MS } from '@/lib/api';
 import { requestFavoriteIndicators } from '@/utils/indicators/favoritePresets';
@@ -2418,9 +2419,11 @@ export const useOptionalBotFormBinding = (): {
   setBotVars: Dispatch<SetStateAction<BotVars | null>>;
 } | null => {
   const context = useContext(BotFormStateContext);
-  const mode = context?.mode;
-  const botVars = context?.botVars ?? null;
-  const setBotVars = context?.setBotVars;
+  // A settings form outside a bot form (Signal Bot) provides the slice alone.
+  const standalone = useContext(BotVarBindingContext);
+  const mode = context?.mode ?? standalone?.mode;
+  const botVars = (context ? context.botVars : standalone?.botVars) ?? null;
+  const setBotVars = context?.setBotVars ?? standalone?.setBotVars;
   return useMemo(
     () =>
       mode && setBotVars ? { mode, botVars, setBotVars } : null,

@@ -413,7 +413,8 @@ export const botActions: readonly BotActionDef[] = [
     kinds: ALL_BOT_KINDS,
     mutating: false,
     handler: 'surface',
-    visible: (_bot, ctx) => !!ctx.form,
+    // A Signal Bot's settings are not a bot-form JSON (no import mapping).
+    visible: (bot, ctx) => !!ctx.form && !bot.signal,
   },
   {
     id: 'resetDefaults',

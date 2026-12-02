@@ -139,6 +139,13 @@ const executionFields = `{
 const signalExecutionSelection = `
   bots {
     _id
+    vars {
+      list
+      paths {
+        path
+        variable
+      }
+    }
     settings {
       entryExecution ${executionFields}
       tpExecution ${executionFields}
