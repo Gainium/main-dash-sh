@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.142.1] - 2026-12-02
+
+### Fixed
+
+- Signal Bot form no longer crashes for accounts with Max on bots, and no longer shows an empty chart panel
+
 ## [2.142.0] - 2026-12-02
 
 ### Changed
