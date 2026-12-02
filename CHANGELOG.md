@@ -1,5 +1,26 @@
 # Changelog
 
+## [2.141.0] - 2026-12-02
+
+### Added
+
+- Signal Bots: run a TradingView strategy or script from one alert, with an alert message panel, merged long/short deals and a signal log
+- Signal Bots: review signals with a received-message drawer, log filters, signal lag, test signals, last signal and unread problem badges, and a profit currency choice
+- Sidebar: Signal Bots has the › submenu like the other bot types, listing your Signal Bots with their status and pair.
+
+### Changed
+
+- Signal Bots use the standard bot list, drawer, deals and form; the signal history filters like Events; Signal Bot deals no longer show in Trading Bots or Hedge DCA deals and are listed as Signal on Trades
+- Signal Bots take their pairs from the alerts: the form has optional quote currency, allow list and block list filters instead of a pair picker, and the bot's current pairs show in its Signal settings
+- Signal Bot max open deals is required (a whole number of 1 or more, default 1) and shows its credits cost next to it
+- Signal Bot alert messages carry the bot's webhook secret, and the Alert message tab can replace it with a new one
+- A bot's detail drawer closes once the bot is deleted instead of staying open on it
+
+### Fixed
+
+- Signal Bots: a bot whose long or short side is not running shows which side is down (reason on hover) instead of Running; a Signal Bot deal opens labelled Signal, without Next DCA, DCA levels or level progress
+- Signal Bots: the delete confirmation names a Signal Bot instead of a hedge bot with two legs, and tooltips point to the Signals tab.
+
 ## [2.140.21] - 2026-12-02
 
 ### Fixed
