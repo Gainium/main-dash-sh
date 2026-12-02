@@ -45,9 +45,7 @@ export const SIGNAL_TOOLTIPS = {
 
   // ── Form: buttons ───────────────────────────────────────────────────────
   save: 'Save the settings. Open deals keep running.',
-  create: 'Create the bot. Start it from its page to begin acting on signals.',
-  cancel: 'Leave without saving.',
-
+  create: 'Create the bot. Start it to begin acting on signals.',
   // ── Alert message panel ─────────────────────────────────────────────────
   tradingMode:
     'Signals trade on the account this bot belongs to: paper (simulated) or live.',
@@ -61,35 +59,20 @@ export const SIGNAL_TOOLTIPS = {
     'For indicator alerts and scripts: one alert per action, with that action\'s message and the webhook URL. TradingView fills in "{{ticker}}"; from a script, send the pair instead.',
   testPair: 'The pair the test signals are sent for.',
   sendTest:
-    'Sends this message with sample values and "test": true to the webhook URL. Gainium runs every check and plans what it would do with the bot\'s current deals, but trades nothing. The result shows here and in the signal log as Test.',
+    'Sends this message with sample values and "test": true to the webhook URL. Gainium runs every check and plans what it would do with the bot\'s current deals, but trades nothing. The result shows here and in the Signals tab as Test.',
 
-  // ── Signal log ──────────────────────────────────────────────────────────
-  outcomeFilter: 'Show only signals with these outcomes.',
-  pairFilter: 'Show only signals for this pair.',
+  // ── Signals tab ──────────────────────────────────────────────────────────
   problemsOnly: 'Show only refused, failed and partly executed signals.',
   lag: "Time from the signal's own timestamp to when Gainium received it. Highlighted when it is over the bot's max signal age.",
-  outcome:
-    'Executed: done. Partial: some steps did not go through. No action: nothing to do. Duplicate: this signal_id was already handled. Refused: not accepted (see the reason). Failed: accepted, but an order failed. Test: planned only, nothing traded.',
   copyPayload: 'Copy the message as Gainium received it.',
   plan: 'The steps Gainium planned for this signal, in order.',
   openDeal: 'Open this deal.',
-  logRow: 'Open the signal details: the received message, plan and deals.',
 
-  // ── List and bot page ───────────────────────────────────────────────────
+  // ── List ───────────────────────────────────────────────────
   lastSignal:
     'The newest signal this bot received and what happened to it.',
   unreadProblems:
-    "Refused, failed or partly executed signals since you last opened this bot's signal log.",
-  newBot: 'Create a bot that trades from TradingView alerts.',
-  start:
-    'Start the bot. It acts only on signals and opens nothing by itself.',
-  stop: 'Stop the bot. Signals that arrive while it is stopped are refused and logged.',
-  edit: "Edit the bot's settings.",
-  delete: 'Delete the bot.',
-  stopLeave:
-    'Stop the bot and leave the open deals as they are. The bot no longer manages them.',
-  stopClose: 'Close every open deal with a market order, then stop the bot.',
-  openDealRow: 'Open the deal.',
+    "Refused, failed or partly executed signals since you last opened this bot's Signals tab.",
 } as const;
 
 /** Manual action tooltips (as built: spec 347 §Webhook). */

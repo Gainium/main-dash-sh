@@ -186,9 +186,25 @@ const baseAssetOf = (raw: unknown): string | undefined => {
 const HEDGE_DELETE_TITLE = 'Delete hedge bot';
 const HEDGE_DELETE_DESCRIPTION =
   'Are you sure you want to delete this hedge bot? Both legs will be removed. This action cannot be undone.';
+const SIGNAL_DELETE_TITLE = 'Delete Signal Bot';
 const DELETE_TITLE = 'Delete Bot';
 const DELETE_DESCRIPTION =
   'Are you sure you want to delete this bot? This action cannot be undone.';
+
+/**
+ * Delete confirmation copy. A Signal Bot is a hedge container underneath, but
+ * its user never sees the hedge or its two legs: plain copy, Signal Bot title.
+ */
+export const botDeleteCopy = (
+  bot: Pick<BotRef, 'kind' | 'signal'>
+): { title: string; description: string } => {
+  if (bot.signal) {
+    return { title: SIGNAL_DELETE_TITLE, description: DELETE_DESCRIPTION };
+  }
+  return isHedgeKind(bot.kind)
+    ? { title: HEDGE_DELETE_TITLE, description: HEDGE_DELETE_DESCRIPTION }
+    : { title: DELETE_TITLE, description: DELETE_DESCRIPTION };
+};
 
 export function useBotActions(
   inputBot: BotRef,
@@ -553,8 +569,8 @@ export function useBotActions(
     onDeleteModalOpenChange: setDeleteModalOpen,
     onConfirmDelete: confirmDelete,
     deletePending,
-    deleteTitle: hedge ? HEDGE_DELETE_TITLE : DELETE_TITLE,
-    deleteDescription: hedge ? HEDGE_DELETE_DESCRIPTION : DELETE_DESCRIPTION,
+    deleteTitle: botDeleteCopy(bot).title,
+    deleteDescription: botDeleteCopy(bot).description,
     deleteActiveDeals: bot.activeDeals,
     deleteTotalValue: bot.totalValue,
     deleteCurrency: bot.currency,
