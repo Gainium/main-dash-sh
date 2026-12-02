@@ -29,6 +29,17 @@ export interface SignalSettings {
   maxSignalAgeSec: number;
   /** Manual actions: take the new deal's size from the signal's `size`. */
   sizeFromSignal: boolean;
+  /** Quote assets a signal's pair may use (e.g. USDT); empty = any. */
+  quoteFilter?: string[] | null;
+  /** Only these exchange pair symbols; empty = any. */
+  allowPairs?: string[] | null;
+  /** Never these exchange pair symbols. */
+  blockPairs?: string[] | null;
+  /**
+   * Output only. True: pairs come from the signals (added on first use).
+   * False: a bot saved before that, whose pairs are its allow list.
+   */
+  pairsFromSignal?: boolean | null;
 }
 
 /** The DCA settings subset a Signal Bot uses (no safety orders, no indicators). */
@@ -85,6 +96,11 @@ export interface SignalBot {
   unreadProblems?: number | null;
   /** A side that is not running while the bot is (null when both run). */
   legProblem?: SignalLegProblem | null;
+  /**
+   * The webhook secret every signal must carry. Only `getSignalBot` fills
+   * it, for the owner; null otherwise (demo, someone else's bot).
+   */
+  signalSecret?: string | null;
 }
 
 /** Signal-only fields the Signal Bot list and drawer read on top of a hedge bot. */
@@ -181,7 +197,8 @@ export interface SignalBotInput {
   name: string;
   exchange: ExchangeEnum | string;
   exchangeUUID: string;
-  pair: string[];
+  /** Optional: pairs come from the signals and are added on first use. */
+  pair?: string[];
   baseAsset?: string[];
   quoteAsset?: string[];
   vars?: { list?: string[]; paths?: { path?: string; variable?: string }[] } | null;
@@ -202,7 +219,7 @@ export interface SignalBotInput {
     slPerc?: string;
     maxNumberOfOpenDeals: string;
   };
-  signalSettings: SignalSettings;
+  signalSettings: Omit<SignalSettings, 'pairsFromSignal'>;
 }
 
 /** Payload of `changeSignalBot` (`changeSignalBotInput`): exchange and account never change. */

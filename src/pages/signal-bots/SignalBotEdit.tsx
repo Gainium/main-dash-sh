@@ -10,6 +10,7 @@ import EmptyState from '@/components/ui/empty-state';
 import { SignalBotFormLayout } from '@/features/bots/bot-types/signal/form/SignalBotFormLayout';
 import {
   formFromSignalBot,
+  signalBotPairs,
   toChangeSignalBotInput,
   type SignalFormState,
 } from '@/features/bots/bot-types/signal/form/signalFormModel';
@@ -24,6 +25,10 @@ const SignalBotEditBody: React.FC<{ id: string }> = ({ id }) => {
   const change = useChangeSignalBot();
   const initial = React.useMemo(
     () => (bot ? formFromSignalBot(bot) : null),
+    [bot]
+  );
+  const currentPairs = React.useMemo(
+    () => (bot ? signalBotPairs(bot) : []),
     [bot]
   );
 
@@ -55,6 +60,7 @@ const SignalBotEditBody: React.FC<{ id: string }> = ({ id }) => {
       botId={id}
       mode="edit"
       initial={initial}
+      currentPairs={currentPairs}
       saving={change.isPending}
       submitError={change.error?.message ?? null}
       onSubmit={handleSubmit}

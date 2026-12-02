@@ -4,13 +4,21 @@
  */
 export const SIGNAL_TOOLTIPS = {
   // ── Form: Main ──────────────────────────────────────────────────────────
-  name: 'Shown in the bot list. Leave it empty to name the bot after its pairs.',
+  name: 'Shown in the bot list. Leave it empty to name the bot after its only allowed pair or quote currency.',
   exchange:
     'The exchange account the bot trades on. It cannot be changed after the bot is created.',
   pairs:
-    'The pairs this bot trades. A signal for any other pair is refused and logged. TradingView tickers such as BINANCE:BTCUSDT.P are matched to the pair. One deal per pair at a time.',
+    'Pairs come from your alerts: the first signal for a new pair adds it to the bot. TradingView tickers such as BINANCE:BTCUSDT.P are matched to the exchange pair. Leave all three filters empty to trade any pair the exchange lists. A signal for a pair the filters leave out is refused and logged. One deal per pair at a time.',
+  quoteFilter:
+    'Only trade pairs quoted in these currencies, for example USDT. Leave empty to accept any. One bot trades in one quote currency: its order size is in that currency, so pick the one your order size is meant in.',
+  allowPairs:
+    'Only trade these pairs. Leave empty to trade any pair that passes the other filters.',
+  blockPairs:
+    'Never trade these pairs, even when an alert sends them.',
+  currentPairs:
+    'Pairs this bot has traded so far. Each was added by the first signal for it.',
   maxDeals:
-    'How many deals the bot can hold at the same time, long and short together. Empty = one for every pair. A signal that would open a deal above the limit opens nothing (a reversal still closes the old deal).',
+    'How many deals the bot can hold at the same time, long and short together, across all pairs. A signal that would open a deal above the limit opens nothing (a reversal still closes the old deal). Each open deal allowed costs 10 credits.',
 
   // ── Form: Entry ─────────────────────────────────────────────────────────
   orderSize:
@@ -47,6 +55,12 @@ export const SIGNAL_TOOLTIPS = {
   save: 'Save the settings. Open deals keep running.',
   create: 'Create the bot. Start it to begin acting on signals.',
   // ── Alert message panel ─────────────────────────────────────────────────
+  secret:
+    'Every message must carry this secret, or Gainium refuses it. It is already in the messages below. Keep it private: anyone with the uuid and the secret can send signals to this bot.',
+  regenerateSecret:
+    'Create a new secret. The old one stops working at once, so update the message in every TradingView alert of this bot.',
+  noSecret:
+    'The secret is shown to the bot owner only. Replace <secret> with it.',
   tradingMode:
     'Signals trade on the account this bot belongs to: paper (simulated) or live.',
   webhookUrl:

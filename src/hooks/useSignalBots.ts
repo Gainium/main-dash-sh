@@ -265,7 +265,12 @@ export async function postTestSignal(
 }
 
 /** create/change return the saved Signal Bot container. */
-type SaveResult = { _id?: string | null; uuid?: string | null } | null;
+type SaveResult = {
+  _id?: string | null;
+  uuid?: string | null;
+  /** create only: the new bot's webhook secret. */
+  signalSecret?: string | null;
+} | null;
 
 async function runSignalMutation(
   field: 'createSignalBot' | 'changeSignalBot',
@@ -297,5 +302,29 @@ export function useChangeSignalBot() {
     mutationFn: (input: ChangeSignalBotInput) =>
       runSignalMutation('changeSignalBot', signalQueries.changeSignalBot(input)),
     onSuccess: () => invalidateSignalBotCaches(),
+  });
+}
+
+/**
+ * A new webhook secret for a Signal Bot. The old secret stops working at once,
+ * so every TradingView alert of the bot must be updated. Resolves to the new
+ * secret.
+ */
+export function useRegenerateSignalSecret() {
+  return useMutation({
+    mutationFn: async (botId: string): Promise<string> => {
+      const { query, variables } = signalQueries.regenerateSignalSecret({
+        botId,
+      });
+      const result = await signalGraphQLClient().request<{
+        regenerateSignalSecret?: ReturnResult<string | null> | null;
+      }>(query, variables, { timeoutMs: SIGNAL_COMMAND_TIMEOUT_MS });
+      const response = result.regenerateSignalSecret;
+      if (!response || response.status !== 'OK' || !response.data) {
+        throw new Error(response?.reason || 'Could not create a new secret');
+      }
+      return response.data;
+    },
+    onSuccess: () => invalidateListCaches(['getSignalBot']),
   });
 }

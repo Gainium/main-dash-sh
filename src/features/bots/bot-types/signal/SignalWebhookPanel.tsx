@@ -9,12 +9,18 @@
  * that posts the same message with sample values and `"test": true` to the
  * same URL: the server runs every check and plans it, trades nothing, and logs
  * it with outcome "test".
+ *
+ * Every message carries the bot's webhook secret right after the uuid. The
+ * owner sees it in full and can replace it ("New secret", themed confirm: the
+ * old secret stops working at once). Without it (demo, not the owner) the
+ * messages show a placeholder, and no test can be sent.
  */
-import { Check, Copy, Send } from 'lucide-react';
+import { Check, Copy, KeyRound, Send } from 'lucide-react';
 import React from 'react';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { ConfirmationDialog } from '@/components/ui/confirmation-dialog';
 import {
   Select,
   SelectContent,
@@ -25,11 +31,18 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { InfoIcon, Tooltip } from '@/components/ui/tooltip';
 import { useLatestPrices } from '@/hooks/useLatestPrices';
-import { postTestSignal, type TestSignalResult } from '@/hooks/useSignalBots';
+import {
+  postTestSignal,
+  useRegenerateSignalSecret,
+  type TestSignalResult,
+} from '@/hooks/useSignalBots';
+import { useIsReadOnly } from '@/lib/demoMode';
+import { toast } from '@/lib/toast';
 import { copyToClipboard, generateWebhookUrl } from '@/lib/webhookUtils';
 import { normalizePairKey } from '@/utils/pairs';
 
 import {
+  SIGNAL_SECRET_PLACEHOLDER,
   buildManualActionMessage,
   buildManualTestPayload,
   buildStrategyAlertMessage,
@@ -50,6 +63,13 @@ export interface SignalWebhookPanelProps {
   exchange?: string;
   /** Called after a test signal was answered (e.g. refresh the log). */
   onTestSent?: () => void;
+  /**
+   * The bot's webhook secret (owner only). Null/absent: the messages show a
+   * placeholder and nothing can be tested or regenerated.
+   */
+  secret?: string | null;
+  /** The Signal Bot id, needed to create a new secret. */
+  botId?: string;
 }
 
 const useCopy = () => {
@@ -175,12 +195,37 @@ export const SignalWebhookPanel: React.FC<SignalWebhookPanelProps> = ({
   pairs = [],
   exchange,
   onTestSent,
+  secret: secretProp,
+  botId,
 }) => {
   const { copiedId, copy } = useCopy();
+  const readOnly = useIsReadOnly();
   const webhookUrl = React.useMemo(() => generateWebhookUrl(), []);
+
+  // A regenerated secret shows at once, before the bot query refetches.
+  const [secret, setSecret] = React.useState<string | null>(secretProp ?? null);
+  React.useEffect(() => {
+    setSecret(secretProp ?? null);
+  }, [secretProp]);
+  const regenerate = useRegenerateSignalSecret();
+  const [confirmOpen, setConfirmOpen] = React.useState(false);
+  const canRegenerate = !!secret && !!botId && !readOnly;
+  const handleRegenerate = React.useCallback(async () => {
+    if (!botId) return;
+    try {
+      const next = await regenerate.mutateAsync(botId);
+      setSecret(next);
+      toast.success('New secret created. Update your TradingView alerts.');
+    } catch (e) {
+      toast.error(
+        e instanceof Error ? e.message : 'Could not create a new secret'
+      );
+    }
+  }, [botId, regenerate]);
+
   const strategyMessage = React.useMemo(
-    () => buildStrategyAlertMessage(uuid),
-    [uuid]
+    () => buildStrategyAlertMessage(uuid, secret),
+    [uuid, secret]
   );
   const manualActions = React.useMemo(
     () => visibleManualActions(allowShort),
@@ -217,11 +262,12 @@ export const SignalWebhookPanel: React.FC<SignalWebhookPanelProps> = ({
 
   const sample = {
     uuid,
+    secret,
     symbol: testPair,
     ...(exchange ? { exchange } : {}),
     ...(samplePrice !== undefined ? { price: samplePrice } : {}),
   };
-  const canTest = !!testPair;
+  const canTest = !!testPair && !!secret;
 
   return (
     <div className="space-y-md" data-testid="signal-webhook-panel">
@@ -256,6 +302,55 @@ export const SignalWebhookPanel: React.FC<SignalWebhookPanelProps> = ({
               onClick={() => copy(webhookUrl, 'webhook-url')}
             />
           </div>
+        </div>
+
+        <div className="space-y-xs">
+          <div className="flex items-center gap-xs text-sm font-medium">
+            Secret
+            <Tooltip
+              tooltip={secret ? SIGNAL_TOOLTIPS.secret : SIGNAL_TOOLTIPS.noSecret}
+            >
+              <InfoIcon />
+            </Tooltip>
+          </div>
+          {secret ? (
+            <div className="flex gap-xs items-start">
+              <div className="flex-1 min-w-0 rounded-lg border border-dashed border-border/60 bg-muted/40 p-sm">
+                <div
+                  className="break-all text-xs sm:text-sm font-mono"
+                  data-testid="signal-secret"
+                >
+                  {secret}
+                </div>
+              </div>
+              <CopyButton
+                copied={copiedId === 'secret'}
+                label="Copy secret"
+                tooltip="Copy the secret."
+                onClick={() => copy(secret, 'secret')}
+              />
+              {canRegenerate ? (
+                <Tooltip tooltip={SIGNAL_TOOLTIPS.regenerateSecret}>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-8 shrink-0"
+                    disabled={regenerate.isPending}
+                    onClick={() => setConfirmOpen(true)}
+                    data-testid="signal-regenerate-secret"
+                  >
+                    <KeyRound className="h-4 w-4" />
+                    {regenerate.isPending ? 'Creating…' : 'New secret'}
+                  </Button>
+                </Tooltip>
+              ) : null}
+            </div>
+          ) : (
+            <div className="rounded-lg border border-dashed border-border/60 bg-muted/40 p-sm text-xs sm:text-sm font-mono text-muted-foreground">
+              {SIGNAL_SECRET_PLACEHOLDER}
+            </div>
+          )}
         </div>
 
         {pairs.length > 1 ? (
@@ -325,7 +420,12 @@ export const SignalWebhookPanel: React.FC<SignalWebhookPanelProps> = ({
                   </Tooltip>
                 </div>
                 <CodeBlock
-                  value={buildManualActionMessage(uuid, a.action)}
+                  value={buildManualActionMessage(
+                    uuid,
+                    a.action,
+                    undefined,
+                    secret
+                  )}
                   id={a.action}
                   copyLabel={`Copy ${a.label.toLowerCase()} message`}
                   copiedId={copiedId}
@@ -347,6 +447,15 @@ export const SignalWebhookPanel: React.FC<SignalWebhookPanelProps> = ({
           </TabsContent>
         </Tabs>
       </div>
+      <ConfirmationDialog
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
+        title="Create a new secret?"
+        description="The old secret stops working immediately: update the message in every TradingView alert of this bot."
+        confirmText="Create new secret"
+        variant="destructive"
+        onConfirm={() => void handleRegenerate()}
+      />
     </div>
   );
 };

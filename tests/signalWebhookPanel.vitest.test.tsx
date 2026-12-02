@@ -8,6 +8,22 @@ import {
   waitFor,
 } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+
+const regen = vi.hoisted(() => ({ calls: [] as string[], next: 'new-secret' }));
+vi.mock('@/hooks/useSignalBots', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/hooks/useSignalBots')>();
+  return {
+    ...actual,
+    useRegenerateSignalSecret: () => ({
+      isPending: false,
+      mutateAsync: async (botId: string) => {
+        regen.calls.push(botId);
+        return regen.next;
+      },
+    }),
+  };
+});
 
 import { SignalWebhookPanel } from '@/features/bots/bot-types/signal/SignalWebhookPanel';
 
@@ -20,14 +36,21 @@ globalThis.ResizeObserver ??= class {
   disconnect() {}
 } as unknown as typeof ResizeObserver;
 
+const Providers: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <QueryClientProvider client={new QueryClient()}>
+    <MemoryRouter>{children}</MemoryRouter>
+  </QueryClientProvider>
+);
+
 const renderPanel = (allowShort: boolean, uuid = 'u') =>
   render(
-    <MemoryRouter>
+    <Providers>
       <SignalWebhookPanel uuid={uuid} allowShort={allowShort} />
-    </MemoryRouter>
+    </Providers>
   );
 
 afterEach(() => {
+  regen.calls = [];
   cleanup();
   vi.unstubAllGlobals();
 });
@@ -66,15 +89,16 @@ describe('SignalWebhookPanel', () => {
     vi.stubGlobal('fetch', fetchMock);
     const onTestSent = vi.fn();
     render(
-      <MemoryRouter>
+      <Providers>
         <SignalWebhookPanel
           uuid="c-uuid"
+          secret="s3cret"
           allowShort={true}
           pairs={['BTCUSDT']}
           exchange="binance"
           onTestSent={onTestSent}
         />
-      </MemoryRouter>
+      </Providers>
     );
     fireEvent.click(screen.getByTestId('signal-test-strategy'));
     await waitFor(() => expect(onTestSent).toHaveBeenCalled());
@@ -83,11 +107,64 @@ describe('SignalWebhookPanel', () => {
     const body = JSON.parse(init.body);
     expect(body).toMatchObject({
       uuid: 'c-uuid',
+      secret: 's3cret',
       action: 'strategy',
       symbol: 'BTCUSDT',
       test: true,
     });
     // The plan is what the user needs to see, not the generic reason.
     expect(screen.getByText('Nothing traded. Would: open long')).toBeTruthy();
+  });
+
+  test('without the secret: placeholder in the message, no test, no regenerate', () => {
+    render(
+      <Providers>
+        <SignalWebhookPanel
+          uuid="c"
+          allowShort={false}
+          pairs={['BTCUSDT']}
+          botId="b1"
+        />
+      </Providers>
+    );
+    const msg = JSON.parse(
+      screen.getByTestId('signal-message-strategy').textContent ?? '{}'
+    );
+    expect(msg.secret).toBe('<secret>');
+    expect(screen.queryByTestId('signal-regenerate-secret')).toBeNull();
+    expect(
+      (screen.getByTestId('signal-test-strategy') as HTMLButtonElement).disabled
+    ).toBe(true);
+  });
+
+  test('shows the secret and replaces it after a confirmed regenerate', async () => {
+    render(
+      <Providers>
+        <SignalWebhookPanel
+          uuid="c"
+          secret="old-secret"
+          allowShort={false}
+          botId="bot-1"
+        />
+      </Providers>
+    );
+    expect(screen.getByTestId('signal-secret').textContent).toBe('old-secret');
+    const msg = () =>
+      JSON.parse(
+        screen.getByTestId('signal-message-strategy').textContent ?? '{}'
+      );
+    expect(Object.keys(msg()).slice(0, 2)).toEqual(['uuid', 'secret']);
+    expect(msg().secret).toBe('old-secret');
+
+    fireEvent.click(screen.getByTestId('signal-regenerate-secret'));
+    // The themed confirm dialog, not a browser confirm().
+    expect(screen.getByText('Create a new secret?')).toBeTruthy();
+    expect(regen.calls).toEqual([]);
+    fireEvent.click(screen.getByRole('button', { name: 'Create new secret' }));
+    await waitFor(() =>
+      expect(screen.getByTestId('signal-secret').textContent).toBe('new-secret')
+    );
+    expect(regen.calls).toEqual(['bot-1']);
+    expect(msg().secret).toBe('new-secret');
   });
 });

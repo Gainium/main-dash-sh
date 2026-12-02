@@ -104,8 +104,24 @@ const signalReviewSelection = `
     at
   }`;
 
+/**
+ * Pair filters (pairs come from the signals) and the webhook secret. Merged
+ * into `signalSettings` by GraphQL field merging; kept apart from the base
+ * selection so an older backend still serves the bot (fallback query).
+ * `signalSecret` is filled by `getSignalBot` only, for the owner.
+ */
+const signalFilterSelection = `
+  signalSettings {
+    pairsFromSignal
+    quoteFilter
+    allowPairs
+    blockPairs
+  }`;
+
 export const signalBotFullSelection = `${signalBotSelection}
-${signalReviewSelection}`;
+${signalReviewSelection}
+${signalFilterSelection}
+  signalSecret`;
 
 const signalSettingsSelection = `
   uuid
@@ -125,7 +141,8 @@ const signalSettingsSelection = `
 export const signalBotListSelection = (withReview = true) =>
   `${hedgeComboBotFragment}
 ${signalSettingsSelection}
-${withReview ? signalReviewSelection : ''}`;
+${withReview ? `${signalReviewSelection}
+${signalFilterSelection}` : ''}`;
 
 const signalLogEntryBaseSelection = `
   _id
@@ -193,6 +210,7 @@ export const signalQueries = {
         data {
           _id
           uuid
+          signalSecret
         }
       }
     }`,
@@ -246,6 +264,21 @@ export const signalQueries = {
       variables,
     };
   },
+
+  /**
+   * A new webhook secret for the bot; the old one stops working at once.
+   * `data` is the new secret.
+   */
+  regenerateSignalSecret: (input: { botId: string }) => ({
+    query: `mutation regenerateSignalSecret($input: regenerateSignalSecretInput!) {
+      regenerateSignalSecret(input: $input) {
+        status
+        reason
+        data
+      }
+    }`,
+    variables: { input },
+  }),
 
   /** Resets the bot's `unreadProblems` (the user opened the signal log). */
   markSignalLogSeen: (input: { botId: string }) => ({

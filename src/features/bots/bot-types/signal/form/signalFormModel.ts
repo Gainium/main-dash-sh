@@ -22,7 +22,14 @@ export interface SignalFormState {
   name: string;
   exchangeUUID: string;
   exchange: string;
-  pairs: string[];
+  /**
+   * Pair filters (pairs come from the signals and are added to the bot on
+   * first use). Quote assets (e.g. USDT), allow list and block list of
+   * exchange pair symbols; empty = no filter.
+   */
+  quoteFilter: string[];
+  allowPairs: string[];
+  blockPairs: string[];
   baseOrderSize: string;
   orderSizeType: OrderSizeTypeEnum;
   startOrderType: OrderTypeEnum;
@@ -51,6 +58,17 @@ export const defaultProfitCurrency = (exchange: string): 'base' | 'quote' =>
 
 export const DEFAULT_MAX_SIGNAL_AGE_SEC = 120;
 
+/** Max open deals is required (spec 347): a whole number >= 1, default 1. */
+export const DEFAULT_MAX_OPEN_DEALS = '1';
+
+/** The max open deals the form's value stands for, or null when invalid. */
+export const parseMaxOpenDeals = (value: string): number | null => {
+  const trimmed = value.trim();
+  if (!/^\d+$/.test(trimmed)) return null;
+  const n = Number(trimmed);
+  return Number.isSafeInteger(n) && n >= 1 ? n : null;
+};
+
 /** `allowShort` default: on for futures, off for spot (spec 347). */
 export const defaultAllowShort = (futures: boolean): boolean => futures;
 
@@ -60,7 +78,9 @@ export const createDefaultSignalForm = (
   name: '',
   exchangeUUID: '',
   exchange: '',
-  pairs: [],
+  quoteFilter: [],
+  allowPairs: [],
+  blockPairs: [],
   baseOrderSize: '',
   orderSizeType: OrderSizeTypeEnum.quote,
   startOrderType: OrderTypeEnum.market,
@@ -70,7 +90,7 @@ export const createDefaultSignalForm = (
   tpPerc: '',
   useSl: false,
   slPerc: '',
-  maxNumberOfOpenDeals: '',
+  maxNumberOfOpenDeals: DEFAULT_MAX_OPEN_DEALS,
   allowShort: defaultAllowShort(futures),
   openOnReconcile: false,
   reverseOnOpposite: true,
@@ -82,6 +102,11 @@ export const createDefaultSignalForm = (
 const str = (value: unknown): string =>
   value === undefined || value === null ? '' : String(value);
 
+const list = (value: unknown): string[] =>
+  Array.isArray(value)
+    ? value.filter((v): v is string => typeof v === 'string' && v !== '')
+    : [];
+
 /** The leg whose settings the form edits (both legs share them; long first). */
 export const primaryLeg = (bot: SignalBot) =>
   bot.bots?.find((b) => b.settings?.strategy === StrategyEnum.long) ??
@@ -90,6 +115,7 @@ export const primaryLeg = (bot: SignalBot) =>
 export const signalBotName = (bot: SignalBot): string =>
   primaryLeg(bot)?.settings?.name || 'Signal bot';
 
+/** The pairs the bot holds now (added by its signals). */
 export const signalBotPairs = (bot: SignalBot): string[] => {
   const fromLeg = primaryLeg(bot)?.settings?.pair;
   if (fromLeg?.length) return fromLeg;
@@ -109,7 +135,11 @@ export const formFromSignalBot = (bot: SignalBot): SignalFormState => {
     name: s.name ?? '',
     exchangeUUID: leg?.exchangeUUID ?? '',
     exchange: str(leg?.exchange),
-    pairs: signalBotPairs(bot),
+    // A bot saved before pairs came from signals reads its pairs back as its
+    // allow list (the server returns them there).
+    quoteFilter: list(signal.quoteFilter),
+    allowPairs: list(signal.allowPairs),
+    blockPairs: list(signal.blockPairs),
     baseOrderSize: str(s.baseOrderSize),
     orderSizeType: s.orderSizeType ?? defaults.orderSizeType,
     startOrderType: s.startOrderType ?? defaults.startOrderType,
@@ -120,7 +150,8 @@ export const formFromSignalBot = (bot: SignalBot): SignalFormState => {
     useSl: !!s.useSl,
     // Stored negative (below entry for a long); the form edits the distance.
     slPerc: s.useSl ? str(s.slPerc).replace(/^-/, '') : '',
-    maxNumberOfOpenDeals: str(s.maxNumberOfOpenDeals),
+    maxNumberOfOpenDeals:
+      str(s.maxNumberOfOpenDeals).trim() || DEFAULT_MAX_OPEN_DEALS,
     allowShort: signal.allowShort ?? defaults.allowShort,
     openOnReconcile: signal.openOnReconcile ?? defaults.openOnReconcile,
     reverseOnOpposite: signal.reverseOnOpposite ?? defaults.reverseOnOpposite,
@@ -149,7 +180,9 @@ export const validateSignalForm = (
 ): SignalFormErrors => {
   const errors: SignalFormErrors = {};
   if (!form.exchangeUUID) errors.exchangeUUID = 'Pick an exchange';
-  if (!form.pairs.length) errors.pairs = 'Pick at least one pair';
+  if (form.blockPairs.some((p) => form.allowPairs.includes(p))) {
+    errors.blockPairs = 'A pair cannot be both allowed and blocked';
+  }
   if (!positive(form.baseOrderSize)) {
     errors.baseOrderSize = 'Enter an order size above 0';
   } else if (
@@ -167,11 +200,7 @@ export const validateSignalForm = (
   } else if (form.useSl && Number(form.slPerc) >= 100) {
     errors.slPerc = 'Use less than 100%';
   }
-  if (
-    form.maxNumberOfOpenDeals.trim() !== '' &&
-    (!Number.isInteger(Number(form.maxNumberOfOpenDeals)) ||
-      Number(form.maxNumberOfOpenDeals) < 1)
-  ) {
+  if (parseMaxOpenDeals(form.maxNumberOfOpenDeals) === null) {
     errors.maxNumberOfOpenDeals = 'Use a whole number of 1 or more';
   }
   if (
@@ -192,12 +221,18 @@ export const validateSignalForm = (
   return errors;
 };
 
-const signalSettingsOf = (form: SignalFormState): SignalSettings => ({
+const signalSettingsOf = (
+  form: SignalFormState
+): SignalBotInput['signalSettings'] => ({
   allowShort: form.allowShort,
   openOnReconcile: form.openOnReconcile,
   reverseOnOpposite: form.reverseOnOpposite,
   maxSignalAgeSec: Math.max(0, Math.floor(Number(form.maxSignalAgeSec) || 0)),
   sizeFromSignal: form.sizeFromSignal,
+  // Always sent: an empty list clears the filter.
+  quoteFilter: [...form.quoteFilter],
+  allowPairs: [...form.allowPairs],
+  blockPairs: [...form.blockPairs],
 });
 
 const settingsOf = (
@@ -221,7 +256,9 @@ const settingsOf = (
   ...(form.useTp ? { tpPerc: form.tpPerc.trim() } : {}),
   useSl: form.useSl,
   ...(form.useSl ? { slPerc: form.slPerc.trim() } : {}),
-  maxNumberOfOpenDeals: form.maxNumberOfOpenDeals.trim(),
+  maxNumberOfOpenDeals: String(
+    parseMaxOpenDeals(form.maxNumberOfOpenDeals) ?? DEFAULT_MAX_OPEN_DEALS
+  ),
   // Futures profit lands in the margin asset (base on COIN-M, quote on
   // USDⓈ-M), as in the DCA form; only spot offers the choice.
   profitCurrency: futures
@@ -229,15 +266,17 @@ const settingsOf = (
     : form.profitCurrency,
 });
 
+/** Name for a bot saved without one: after its only allowed pair or quote. */
 export const defaultSignalBotName = (form: SignalFormState): string => {
-  const first = form.pairs[0];
-  if (!first) return 'Signal bot';
-  return form.pairs.length > 1
-    ? `Signal ${first} +${form.pairs.length - 1}`
-    : `Signal ${first}`;
+  if (form.allowPairs.length === 1) return `Signal ${form.allowPairs[0]}`;
+  if (form.quoteFilter.length === 1) return `Signal ${form.quoteFilter[0]}`;
+  return 'Signal bot';
 };
 
-/** Paper vs live is not part of the input: it rides the `paper-context` header. */
+/**
+ * No `pair`: pairs come from the signals. Paper vs live is not part of the
+ * input: it rides the `paper-context` header.
+ */
 export const toCreateSignalBotInput = (
   form: SignalFormState,
   futures: boolean
@@ -245,7 +284,6 @@ export const toCreateSignalBotInput = (
   name: form.name.trim() || defaultSignalBotName(form),
   exchange: form.exchange,
   exchangeUUID: form.exchangeUUID,
-  pair: form.pairs,
   settings: settingsOf(form, futures),
   signalSettings: signalSettingsOf(form),
 });
@@ -257,7 +295,6 @@ export const toChangeSignalBotInput = (
 ): ChangeSignalBotInput => ({
   id,
   name: form.name.trim() || defaultSignalBotName(form),
-  pair: form.pairs,
   settings: settingsOf(form, futures),
   signalSettings: signalSettingsOf(form),
 });

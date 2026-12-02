@@ -1,13 +1,15 @@
 /**
  * Read-only view of a Signal Bot's own settings (the "Signal" sub-tab of the
  * drawer's Settings tab, in the place of the hedge bot's shared settings):
- * the signal behaviour switches and the max signal age. The rest — size,
+ * the pair filters, the pairs its signals added, the signal behaviour
+ * switches and the max signal age. The rest — size,
  * entry type, TP/SL, leverage — is each side's settings (Long / Short tabs).
  */
 import React from 'react';
 
 import { InfoIcon, Tooltip } from '@/components/ui/tooltip';
-import type { SignalListBot } from '@/types/signalBot';
+import CoinPair from '@/components/widgets/shared/CoinPair';
+import type { SignalBot, SignalListBot } from '@/types/signalBot';
 
 import { SIGNAL_TOOLTIPS } from '../signalTooltips';
 
@@ -29,13 +31,71 @@ const Row: React.FC<{
 
 const onOff = (value: boolean | undefined) => (value ? 'On' : 'Off');
 
+const Pairs: React.FC<{ symbols: string[]; exchange?: string | undefined }> = ({
+  symbols,
+  exchange,
+}) => (
+  <CoinPair
+    symbols={symbols}
+    maxDisplay={4}
+    iconSize="sm"
+    layout="horizontal"
+    {...(exchange ? { exchange } : {})}
+  />
+);
+
+/** The pairs a Signal Bot holds, as BASE/QUOTE when the assets are known. */
+const signalHeldPairs = (
+  symbol: SignalBot['symbol'] | null | undefined
+): string[] =>
+  (symbol ?? [])
+    .map((s) => {
+      const v = s.value;
+      if (v?.baseAsset && v.quoteAsset) return `${v.baseAsset}/${v.quoteAsset}`;
+      return v?.symbol ?? s.key ?? '';
+    })
+    .filter(Boolean);
+
 export const SignalSettingsCard: React.FC<{
   settings: SignalListBot['signalSettings'];
-}> = ({ settings }) => {
+  /** The bot's container `symbol` list: the pairs its signals added. */
+  symbol?: SignalBot['symbol'] | null;
+  exchange?: string | undefined;
+}> = ({ settings, symbol, exchange }) => {
   const s = settings ?? {};
   const maxAge = Number(s.maxSignalAgeSec ?? 0);
+  const quotes = s.quoteFilter ?? [];
+  const allow = s.allowPairs ?? [];
+  const block = s.blockPairs ?? [];
+  const held = signalHeldPairs(symbol);
   return (
     <div className="space-y-2" data-testid="signal-settings-card">
+      <Row
+        label="Quote currency"
+        tooltip={SIGNAL_TOOLTIPS.quoteFilter}
+        value={quotes.length ? quotes.join(', ') : 'Any'}
+      />
+      <Row
+        label="Allow list"
+        tooltip={SIGNAL_TOOLTIPS.allowPairs}
+        value={
+          allow.length ? <Pairs symbols={allow} exchange={exchange} /> : 'Any'
+        }
+      />
+      {block.length ? (
+        <Row
+          label="Block list"
+          tooltip={SIGNAL_TOOLTIPS.blockPairs}
+          value={<Pairs symbols={block} exchange={exchange} />}
+        />
+      ) : null}
+      {held.length ? (
+        <Row
+          label="Pairs (added by signals)"
+          tooltip={SIGNAL_TOOLTIPS.currentPairs}
+          value={<Pairs symbols={held} exchange={exchange} />}
+        />
+      ) : null}
       <Row
         label="Allow short"
         tooltip={SIGNAL_TOOLTIPS.allowShort}

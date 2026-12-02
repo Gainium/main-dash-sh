@@ -80,6 +80,12 @@ export interface UseBotActionsOptions {
   /** Share id carried into the backtest route (share-link visitors). */
   shareId?: string;
   handlers?: Partial<Record<BotActionId, () => void>>;
+  /**
+   * Called once the bot is deleted: after the success modal is dismissed, or
+   * right away without it. A surface that shows the bot (the detail drawer)
+   * closes itself here instead of staying open on a bot that is gone.
+   */
+  onDeleted?: () => void;
 }
 
 /** A start/stop request, with the options the stop/start dialogs collect. */
@@ -216,7 +222,14 @@ export function useBotActions(
     form,
     shareId,
     handlers,
+    onDeleted,
   } = options;
+  // Read through a ref: a fresh callback each render must not churn the
+  // memoized controller.
+  const onDeletedRef = useRef(onDeleted);
+  onDeletedRef.current = onDeleted;
+  // A delete succeeded and its success modal is still up.
+  const deletedPendingRef = useRef(false);
 
   const navigate = useNavigate();
   const { setLiveTrading } = usePaperContext();
@@ -406,7 +419,12 @@ export function useBotActions(
         type: target.kind as BotTypesEnum,
       });
       setDeleteModalOpen(false);
-      if (showSuccessModal) setSuccessModalOpen(true);
+      if (showSuccessModal) {
+        deletedPendingRef.current = true;
+        setSuccessModalOpen(true);
+      } else {
+        onDeletedRef.current?.();
+      }
     } catch (error) {
       // The mutation already surfaced a toast; keep the modal open so the
       // user can retry or cancel.
@@ -415,6 +433,14 @@ export function useBotActions(
     // `mutateAsync` is stable; the mutation object is not.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [deleteMutation.mutateAsync, showSuccessModal]);
+
+  const handleSuccessModalOpenChange = useCallback((open: boolean) => {
+    setSuccessModalOpen(open);
+    if (!open && deletedPendingRef.current) {
+      deletedPendingRef.current = false;
+      onDeletedRef.current?.();
+    }
+  }, []);
 
   const run = useCallback((id: BotActionId) => {
     const {
@@ -576,7 +602,7 @@ export function useBotActions(
     deleteCurrency: bot.currency,
     deleteLastActivity: bot.lastActivity,
     successModalOpen,
-    onSuccessModalOpenChange: setSuccessModalOpen,
+    onSuccessModalOpenChange: handleSuccessModalOpenChange,
     successType: 'delete',
     ...(hedge && bot.hedge?.spot
       ? {

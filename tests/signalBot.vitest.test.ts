@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  SIGNAL_SECRET_PLACEHOLDER,
   buildManualActionMessage,
   buildManualTestPayload,
   buildStrategyAlertMessage,
@@ -17,6 +18,7 @@ import {
   createDefaultSignalForm,
   defaultProfitCurrency,
   formFromSignalBot,
+  parseMaxOpenDeals,
   toChangeSignalBotInput,
   toCreateSignalBotInput,
   validateSignalForm,
@@ -32,9 +34,13 @@ import type { SignalBot } from '@/types/signalBot';
 
 describe('Signal Bot alert messages', () => {
   it('builds the strategy alert from TradingView placeholders only', () => {
-    const msg = JSON.parse(buildStrategyAlertMessage('uuid-1'));
+    const text = buildStrategyAlertMessage('uuid-1', 'sec-ret');
+    const msg = JSON.parse(text);
+    // The secret sits right after the uuid.
+    expect(Object.keys(msg).slice(0, 3)).toEqual(['uuid', 'secret', 'action']);
     expect(msg).toEqual({
       uuid: 'uuid-1',
+      secret: 'sec-ret',
       action: 'strategy',
       exchange: '{{exchange}}',
       symbol: '{{ticker}}',
@@ -59,13 +65,29 @@ describe('Signal Bot alert messages', () => {
     ).not.toContain('signalId');
   });
 
+  it('shows a placeholder where the secret is not available', () => {
+    expect(JSON.parse(buildStrategyAlertMessage('u')).secret).toBe(
+      SIGNAL_SECRET_PLACEHOLDER
+    );
+    expect(
+      JSON.parse(buildManualActionMessage('u', WebhookActionEnum.enterLong))
+        .secret
+    ).toBe(SIGNAL_SECRET_PLACEHOLDER);
+  });
+
   it('builds a manual action payload', () => {
     expect(
       JSON.parse(
-        buildManualActionMessage('u', WebhookActionEnum.exitShort, 'BTCUSDT')
+        buildManualActionMessage(
+          'u',
+          WebhookActionEnum.exitShort,
+          'BTCUSDT',
+          'sec'
+        )
       )
     ).toEqual({
       uuid: 'u',
+      secret: 'sec',
       action: 'exitShort',
       symbol: 'BTCUSDT',
       signal_id: '{{timenow}}',
@@ -93,11 +115,71 @@ describe('Signal Bot form model', () => {
     expect(spot.startOrderType).toBe(OrderTypeEnum.market);
   });
 
-  it('flags missing exchange, pairs and size', () => {
+  it('flags missing exchange and size (pairs are optional filters)', () => {
     const errors = validateSignalForm(createDefaultSignalForm(), false);
     expect(Object.keys(errors).sort()).toEqual(
-      ['baseOrderSize', 'exchangeUUID', 'pairs'].sort()
+      ['baseOrderSize', 'exchangeUUID'].sort()
     );
+  });
+
+  it('max open deals is required: a whole number of 1 or more, default 1', () => {
+    const base = {
+      ...createDefaultSignalForm(false),
+      exchangeUUID: 'ex',
+      exchange: 'binance',
+      baseOrderSize: '10',
+    };
+    expect(base.maxNumberOfOpenDeals).toBe('1');
+    expect(validateSignalForm(base, false)).toEqual({});
+    for (const bad of ['', ' ', '0', '-1', '1.5', 'abc', '2e1']) {
+      expect(
+        validateSignalForm({ ...base, maxNumberOfOpenDeals: bad }, false)
+          .maxNumberOfOpenDeals
+      ).toBe('Use a whole number of 1 or more');
+    }
+    expect(parseMaxOpenDeals(' 3 ')).toBe(3);
+    expect(parseMaxOpenDeals('0')).toBeNull();
+    expect(
+      toCreateSignalBotInput({ ...base, maxNumberOfOpenDeals: '4' }, false)
+        .settings.maxNumberOfOpenDeals
+    ).toBe('4');
+  });
+
+  it('maps the pair filters and never sends pairs', () => {
+    const form = {
+      ...createDefaultSignalForm(false),
+      exchangeUUID: 'ex',
+      exchange: 'binance',
+      baseOrderSize: '10',
+      quoteFilter: ['USDT'],
+      allowPairs: ['BTCUSDT'],
+      blockPairs: ['DOGEUSDT'],
+    };
+    const create = toCreateSignalBotInput(form, false);
+    expect(create).not.toHaveProperty('pair');
+    expect(create.signalSettings).toMatchObject({
+      quoteFilter: ['USDT'],
+      allowPairs: ['BTCUSDT'],
+      blockPairs: ['DOGEUSDT'],
+    });
+    expect(create.name).toBe('Signal BTCUSDT');
+    // Empty lists are sent as [] so a save clears them.
+    const cleared = toChangeSignalBotInput(
+      'id',
+      { ...form, quoteFilter: [], allowPairs: [], blockPairs: [] },
+      false
+    );
+    expect(cleared).not.toHaveProperty('pair');
+    expect(cleared.signalSettings).toMatchObject({
+      quoteFilter: [],
+      allowPairs: [],
+      blockPairs: [],
+    });
+    expect(cleared.name).toBe('Signal bot');
+    expect(
+      validateSignalForm({ ...form, blockPairs: ['BTCUSDT'] }, false)
+        .blockPairs
+    ).toBeDefined();
   });
 
   it('maps the form to createSignalBot input (spot: no leverage)', () => {
@@ -105,7 +187,7 @@ describe('Signal Bot form model', () => {
       ...createDefaultSignalForm(false),
       exchangeUUID: 'ex-1',
       exchange: 'binance',
-      pairs: ['BTCUSDT', 'ETHUSDT'],
+      quoteFilter: ['USDT'],
       baseOrderSize: '50',
       useTp: true,
       tpPerc: '2',
@@ -114,10 +196,9 @@ describe('Signal Bot form model', () => {
     expect(validateSignalForm(form, false)).toEqual({});
     const input = toCreateSignalBotInput(form, false);
     expect(input).toEqual({
-      name: 'Signal BTCUSDT +1',
+      name: 'Signal USDT',
       exchange: 'binance',
       exchangeUUID: 'ex-1',
-      pair: ['BTCUSDT', 'ETHUSDT'],
       settings: {
         baseOrderSize: '50',
         orderSizeType: OrderSizeTypeEnum.quote,
@@ -126,7 +207,7 @@ describe('Signal Bot form model', () => {
         useTp: true,
         tpPerc: '2',
         useSl: false,
-        maxNumberOfOpenDeals: '',
+        maxNumberOfOpenDeals: '1',
         profitCurrency: 'quote',
       },
       signalSettings: {
@@ -135,6 +216,9 @@ describe('Signal Bot form model', () => {
         reverseOnOpposite: true,
         maxSignalAgeSec: 0,
         sizeFromSignal: false,
+        quoteFilter: ['USDT'],
+        allowPairs: [],
+        blockPairs: [],
       },
     });
   });
@@ -151,6 +235,11 @@ describe('Signal Bot form model', () => {
         reverseOnOpposite: false,
         maxSignalAgeSec: 30,
         sizeFromSignal: true,
+        // A bot saved before pairs came from signals: its pairs come back as
+        // its allow list.
+        pairsFromSignal: false,
+        allowPairs: ['BTCUSDT'],
+        quoteFilter: null,
       },
       bots: [
         {
@@ -206,7 +295,11 @@ describe('Signal Bot form model', () => {
       reverseOnOpposite: false,
       maxSignalAgeSec: 30,
       sizeFromSignal: true,
+      quoteFilter: [],
+      allowPairs: ['BTCUSDT'],
+      blockPairs: [],
     });
+    expect(input).not.toHaveProperty('pair');
   });
 
   it('marks a COIN-M futures bot as futures + coinm', () => {
@@ -214,7 +307,6 @@ describe('Signal Bot form model', () => {
       ...createDefaultSignalForm(true),
       exchangeUUID: 'ex-3',
       exchange: 'binanceCoinm',
-      pairs: ['BTCUSD_PERP'],
       baseOrderSize: '1',
       leverage: '3',
     };
@@ -253,6 +345,7 @@ describe('Signal Bot test signals', () => {
   it('fills the strategy template with a long-from-flat sample and test:true', () => {
     const payload = buildStrategyTestPayload({
       uuid: 'u',
+      secret: 's3',
       symbol: 'BTCUSDT',
       exchange: 'binance',
       price: 97000.5,
@@ -260,6 +353,7 @@ describe('Signal Bot test signals', () => {
     });
     expect(payload).toEqual({
       uuid: 'u',
+      secret: 's3',
       action: 'strategy',
       exchange: 'BINANCE',
       symbol: 'BTCUSDT',
@@ -286,11 +380,13 @@ describe('Signal Bot test signals', () => {
     expect(
       buildManualTestPayload(WebhookActionEnum.exitLong, {
         uuid: 'u',
+        secret: 's3',
         symbol: 'ETHUSDT',
         now,
       })
     ).toEqual({
       uuid: 'u',
+      secret: 's3',
       action: 'exitLong',
       symbol: 'ETHUSDT',
       signal_id: `test-${now.getTime()}`,
@@ -348,5 +444,28 @@ describe('Signal Bot list sums', () => {
         true
       ).leverage
     ).toBeDefined();
+  });
+});
+
+describe('Signal Bot credits', () => {
+  it('costs 10 credits per max open deal, whatever the pairs', async () => {
+    const { calculateCost, signalBotCost } = await import(
+      '@/utils/bots/credits'
+    );
+    const { BotTypesEnum, DCATypeEnum } = await import('@/types');
+    const cost = (deals: number, affiliate = false, pairs = 1) =>
+      calculateCost({
+        botType: BotTypesEnum.hedgeDca,
+        type: DCATypeEnum.signal,
+        pairs,
+        indicators: 3,
+        deals,
+        affiliate,
+      }).total;
+    expect(cost(1)).toBe(10);
+    expect(cost(3, false, 50)).toBe(30);
+    expect(cost(0)).toBe(10);
+    expect(cost(5, true)).toBe(0);
+    expect(signalBotCost(2.7)).toBe(20);
   });
 });

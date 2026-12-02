@@ -1,7 +1,9 @@
 /**
  * Alert messages a Signal Bot accepts on `/trade_signal` (main-app spec 347
- * §Input mode 1 and 2). The uuid is the CONTAINER's uuid — the only credential
- * the endpoint accepts for a Signal Bot; leg uuids are refused.
+ * §Input mode 1 and 2). The uuid is the CONTAINER's uuid (leg uuids are
+ * refused) and every message carries the bot's `secret` right after it: a
+ * missing or wrong secret is refused. Without the secret (not the owner) the
+ * templates show `SIGNAL_SECRET_PLACEHOLDER` instead.
  *
  * Kept as pure string builders so the exact text the user pastes into
  * TradingView is unit tested: a wrong key here silently matches nothing.
@@ -12,10 +14,20 @@ import { SIGNAL_ACTION_TOOLTIPS } from './signalTooltips';
 
 const pretty = (value: unknown) => JSON.stringify(value, null, 2);
 
+/** Shown in place of the secret when it is not available. */
+export const SIGNAL_SECRET_PLACEHOLDER = '<secret>';
+
+const secretOrPlaceholder = (secret: string | null | undefined) =>
+  secret || SIGNAL_SECRET_PLACEHOLDER;
+
 /** One alert on the strategy, built only from TradingView placeholders. */
-export const buildStrategyAlertMessage = (uuid: string): string =>
+export const buildStrategyAlertMessage = (
+  uuid: string,
+  secret?: string | null
+): string =>
   pretty({
     uuid,
+    secret: secretOrPlaceholder(secret),
     action: WebhookActionEnum.strategy,
     exchange: '{{exchange}}',
     symbol: '{{ticker}}',
@@ -77,10 +89,12 @@ export const SIGNAL_MANUAL_ACTIONS: {
 export const buildManualActionMessage = (
   uuid: string,
   action: SignalManualAction,
-  symbol = '{{ticker}}'
+  symbol = '{{ticker}}',
+  secret?: string | null
 ): string =>
   pretty({
     uuid,
+    secret: secretOrPlaceholder(secret),
     action,
     symbol,
     signal_id: '{{timenow}}',
@@ -93,6 +107,8 @@ export const visibleManualActions = (allowShort: boolean) =>
 /** Sample values for a test signal (what TradingView would fill in). */
 export interface TestSignalSample {
   uuid: string;
+  /** The bot's webhook secret (a test without it is refused like any signal). */
+  secret?: string | null;
   symbol: string;
   exchange?: string;
   price?: number;
@@ -110,12 +126,14 @@ const testSignalId = (now: Date) => `test-${now.getTime()}`;
  */
 export const buildStrategyTestPayload = ({
   uuid,
+  secret,
   symbol,
   exchange,
   price,
   now = new Date(),
 }: TestSignalSample): Record<string, unknown> => ({
   uuid,
+  secret: secretOrPlaceholder(secret),
   action: WebhookActionEnum.strategy,
   exchange: (exchange ?? '').toUpperCase(),
   symbol,
@@ -138,9 +156,10 @@ export const buildStrategyTestPayload = ({
 /** A manual action with a real pair and `"test": true`. */
 export const buildManualTestPayload = (
   action: SignalManualAction,
-  { uuid, symbol, now = new Date() }: TestSignalSample
+  { uuid, secret, symbol, now = new Date() }: TestSignalSample
 ): Record<string, unknown> => ({
   uuid,
+  secret: secretOrPlaceholder(secret),
   action,
   symbol,
   signal_id: testSignalId(now),

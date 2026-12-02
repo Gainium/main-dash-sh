@@ -119,6 +119,7 @@ import type { SignalListBot } from '@/types/signalBot';
 import { SignalUnreadBadge } from '@/features/bots/bot-types/signal/SignalLastSignal';
 import { SignalLegProblemChip } from '@/features/bots/bot-types/signal/SignalStatusBadge';
 import { SignalSettingsCard } from '@/features/bots/bot-types/signal/drawer/SignalSettingsCard';
+import { signalBotExchange } from '@/features/bots/bot-types/signal/signalBotStatus';
 import { useBotHeaderDecoration } from '@/lib/extensions/botFormExtensions';
 import DrawerWidgetRenderer from '../widgets/bots/drawer/DrawerWidgetRenderer';
 import { DealsLoadingIndicator } from '../widgets/bots/drawer/DealsLoadingIndicator';
@@ -1122,6 +1123,9 @@ const BotDetailsDrawerInner: React.FC<BotDetailsDrawerProps> = React.memo(
     const botActions = useBotActions(actionBotRef, {
       viewOnly,
       handlers: actionHandlers,
+      // A deleted bot must not stay on screen: close the drawer (back to the
+      // list) once the delete is confirmed. Every bot type, not only Signal.
+      onDeleted: () => handleDrawerOpenChange(false),
     });
 
     const handleDrawerClose = () => {
@@ -2333,6 +2337,8 @@ const BotDetailsDrawerInner: React.FC<BotDetailsDrawerProps> = React.memo(
                             {settingsLeg === 'hedge' && signal ? (
                               <SignalSettingsCard
                                 settings={signal.signalSettings}
+                                symbol={signal.symbol}
+                                exchange={signalBotExchange(signal)}
                               />
                             ) : settingsLeg === 'hedge' ? (
                               <HedgeSharedSettingsCard

@@ -120,6 +120,11 @@ export interface CoinFilterProps {
   onAddPairs?: (symbols: string[]) => string | undefined;
   /** Removes several pairs at once (the table picker's select-all, unticked). */
   onRemovePairs?: (symbols: string[]) => void;
+  /**
+   * Coins mode: offer only these assets (any case), e.g. one exchange's quote
+   * assets. Omit to offer every asset of every exchange.
+   */
+  coinSymbols?: readonly string[];
 }
 
 export const CoinFilter: React.FC<CoinFilterProps> = ({
@@ -142,6 +147,7 @@ export const CoinFilter: React.FC<CoinFilterProps> = ({
   maxPairs,
   onAddPairs,
   onRemovePairs,
+  coinSymbols,
 }) => {
   const [showCoinDialog, setShowCoinDialog] = useState(false);
   // When the dialog is opened via the change/swap icon on the only chip,
@@ -320,8 +326,13 @@ export const CoinFilter: React.FC<CoinFilterProps> = ({
       });
     });
 
-    return items.sort((a, b) => a.symbol.localeCompare(b.symbol));
-  }, [isPairsMode, pairsByExchange]);
+    const offered = coinSymbols
+      ? new Set(coinSymbols.map((c) => c.toUpperCase()))
+      : null;
+    return items
+      .filter((item) => !offered || offered.has(item.symbol))
+      .sort((a, b) => a.symbol.localeCompare(b.symbol));
+  }, [isPairsMode, pairsByExchange, coinSymbols]);
 
   // Mark candidates that don't share the anchor asset (quote for longs, base
   // for shorts/coinm) with the current selection. They stay in the list but

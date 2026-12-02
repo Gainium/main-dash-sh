@@ -5,13 +5,21 @@
  * Built from the bot form's shared parts: the standard section header
  * (`SectionHeader`, collapsible, with the TP/SL enable switch), `SettingsRow`
  * fields in the form's masonry grid, the DCA form's exchange selector, the
- * `CoinFilter` pair picker with CoinPair chips, and the form footer
+ * `CoinFilter` asset and pair pickers with CoinPair chips for the pair
+ * filters (pairs come from the signals), the bot form's credits chip next to
+ * Max open deals, and the form footer
  * (`FormFooterFrame` + `FormSubmitButton`). The DCA form provider itself is
  * not used: a Signal Bot has no safety orders, indicators, timers or
  * cooldowns. The model and its mapping to the GraphQL inputs live in
  * `signalFormModel.ts`.
  */
-import { AlertTriangle, Play, Settings, TrendingUp } from 'lucide-react';
+import {
+  AlertTriangle,
+  Filter,
+  Play,
+  Settings,
+  TrendingUp,
+} from 'lucide-react';
 import React from 'react';
 
 import { InlineError } from '@/components/ui/inline-error';
@@ -40,17 +48,21 @@ import {
   FormSubmitButton,
 } from '@/features/bots/widgets/BotForm/components/FormFooterParts';
 import { buildExchangePairItems } from '@/features/bots/widgets/BotForm/providers/BotFormQueryProvider';
+import { CreditsChip } from '@/features/bots/widgets/BotForm/components/BotFormFooter';
 import type { BotFormUpdateValue, Fields } from '@/features/bots';
 import { useIsReadOnly } from '@/lib/demoMode';
 import {
   BotMarginTypeEnum,
   BotMarginTypeMap,
+  BotTypesEnum,
+  DCATypeEnum,
   OrderSizeTypeEnum,
   OrderTypeEnum,
 } from '@/types';
 import type { BotFormData } from '@/types/bots/form';
 import type { ExchangeInUser } from '@/types/exchange.types';
 import { getBotTypeIcon } from '@/utils/botUtils';
+import { calculateCost, signalCostPerDeal } from '@/utils/bots/credits';
 import { isFuturesExchange } from '@/utils/exchangeUtils';
 import { resolveStoredPairSymbol } from '@/utils/pairs';
 
@@ -58,6 +70,7 @@ import { SIGNAL_TOOLTIPS } from '../signalTooltips';
 import {
   defaultAllowShort,
   defaultProfitCurrency,
+  parseMaxOpenDeals,
   validateSignalForm,
   type SignalFormErrors,
   type SignalFormState,
@@ -69,6 +82,8 @@ export interface SignalBotFormProps {
   saving?: boolean;
   submitError?: string | null;
   onSubmit: (form: SignalFormState, futures: boolean) => void;
+  /** Edit: the pairs the bot holds now (added by its signals), for the chart. */
+  currentPairs?: string[];
   /** The pair (stored symbol) and exchange the chart should show. */
   onChartChange?: (chart: { pair?: string; exchange?: string }) => void;
 }
@@ -151,6 +166,9 @@ const ToggleRow: React.FC<{
 
 const SignalIcon = getBotTypeIcon('signal');
 
+/** The form's three pair lists (exchange symbols / quote assets). */
+type PairListKey = 'allowPairs' | 'blockPairs';
+
 export const SignalBotForm: React.FC<SignalBotFormProps> = ({
   mode,
   initial,
@@ -158,6 +176,7 @@ export const SignalBotForm: React.FC<SignalBotFormProps> = ({
   submitError,
   onSubmit,
   onChartChange,
+  currentPairs = [],
 }) => {
   const readOnly = useIsReadOnly();
   const [form, setForm] = React.useState<SignalFormState>(initial);
@@ -197,8 +216,11 @@ export const SignalBotForm: React.FC<SignalBotFormProps> = ({
           ...prev,
           exchangeUUID: next.uuid,
           exchange: next.provider,
-          // Pairs are exchange-specific; keep them only on the same venue.
-          pairs: sameProvider ? prev.pairs : [],
+          // Pairs and quotes are exchange-specific; keep them only on the
+          // same venue.
+          quoteFilter: sameProvider ? prev.quoteFilter : [],
+          allowPairs: sameProvider ? prev.allowPairs : [],
+          blockPairs: sameProvider ? prev.blockPairs : [],
           allowShort: allowShortTouched.current
             ? prev.allowShort
             : defaultAllowShort(nextFutures),
@@ -247,76 +269,142 @@ export const SignalBotForm: React.FC<SignalBotFormProps> = ({
     }
     return map;
   }, [pairMeta]);
-  const selectedPairs = React.useMemo(
-    () => form.pairs.map((p) => selectionByStored.get(p) ?? p),
-    [form.pairs, selectionByStored]
+  const selectionsOf = React.useCallback(
+    (stored: string[]) => stored.map((p) => selectionByStored.get(p) ?? p),
+    [selectionByStored]
   );
-  const togglePair = React.useCallback(
-    (selection: string) => {
-      const stored = toStored(selection);
-      setForm((prev) => ({
-        ...prev,
-        pairs: prev.pairs.includes(stored)
-          ? prev.pairs.filter((p) => p !== stored)
-          : [...prev.pairs, stored],
-      }));
-    },
-    [toStored]
+  const allowSelections = React.useMemo(
+    () => selectionsOf(form.allowPairs),
+    [selectionsOf, form.allowPairs]
   );
-  const removePair = React.useCallback(
-    (selection: string) => {
-      const stored = toStored(selection);
-      setForm((prev) => ({
-        ...prev,
-        pairs: prev.pairs.filter((p) => p !== stored && p !== selection),
-      }));
-    },
-    [toStored]
-  );
-  const replacePair = React.useCallback(
-    (previous: string, next: string) => {
-      const prevStored = toStored(previous);
-      const nextStored = toStored(next);
-      setForm((prev) => ({
-        ...prev,
-        pairs: prev.pairs.map((p) =>
-          p === prevStored || p === previous ? nextStored : p
-        ),
-      }));
-    },
-    [toStored]
-  );
-  const addPairs = React.useCallback(
-    (selections: string[]) => {
-      const stored = selections.map(toStored);
-      setForm((prev) => ({
-        ...prev,
-        pairs: [...prev.pairs, ...stored.filter((s) => !prev.pairs.includes(s))],
-      }));
-      return undefined;
-    },
-    [toStored]
-  );
-  const removePairs = React.useCallback(
-    (selections: string[]) => {
-      const stored = new Set(selections.map(toStored));
-      setForm((prev) => ({
-        ...prev,
-        pairs: prev.pairs.filter((p) => !stored.has(p)),
-      }));
-    },
-    [toStored]
+  const blockSelections = React.useMemo(
+    () => selectionsOf(form.blockPairs),
+    [selectionsOf, form.blockPairs]
   );
 
-  // The chart follows the first pair, or the pair clicked in the picker.
+  // Add / remove / replace for one pair list, in stored (exchange) symbols.
+  const listHandlers = React.useCallback(
+    (key: PairListKey) => ({
+      onCoinToggle: (selection: string) => {
+        const stored = toStored(selection);
+        setForm((prev) => ({
+          ...prev,
+          [key]: prev[key].includes(stored)
+            ? prev[key].filter((p) => p !== stored)
+            : [...prev[key], stored],
+        }));
+      },
+      onRemoveCoin: (selection: string) => {
+        const stored = toStored(selection);
+        setForm((prev) => ({
+          ...prev,
+          [key]: prev[key].filter((p) => p !== stored && p !== selection),
+        }));
+      },
+      onReplaceCoin: (previous: string, next: string) => {
+        const prevStored = toStored(previous);
+        const nextStored = toStored(next);
+        setForm((prev) => ({
+          ...prev,
+          [key]: prev[key].map((p) =>
+            p === prevStored || p === previous ? nextStored : p
+          ),
+        }));
+      },
+      onAddPairs: (selections: string[]) => {
+        const stored = selections.map(toStored);
+        setForm((prev) => ({
+          ...prev,
+          [key]: [
+            ...prev[key],
+            ...stored.filter((x) => !prev[key].includes(x)),
+          ],
+        }));
+        return undefined;
+      },
+      onRemovePairs: (selections: string[]) => {
+        const stored = new Set(selections.map(toStored));
+        setForm((prev) => ({
+          ...prev,
+          [key]: prev[key].filter((p) => !stored.has(p)),
+        }));
+      },
+    }),
+    [toStored]
+  );
+  const allowHandlers = React.useMemo(
+    () => listHandlers('allowPairs'),
+    [listHandlers]
+  );
+  const blockHandlers = React.useMemo(
+    () => listHandlers('blockPairs'),
+    [listHandlers]
+  );
+
+  // Quote currency picker: the exchange's quote assets only.
+  const quoteAssets = React.useMemo(() => {
+    const quotes = new Set<string>();
+    for (const item of pairItems) {
+      if (item.quoteAsset) quotes.add(item.quoteAsset.toUpperCase());
+    }
+    return [...quotes].sort();
+  }, [pairItems]);
+  const toggleQuote = React.useCallback(
+    (asset: string) =>
+      setForm((prev) => ({
+        ...prev,
+        quoteFilter: prev.quoteFilter.includes(asset)
+          ? prev.quoteFilter.filter((q) => q !== asset)
+          : [...prev.quoteFilter, asset],
+      })),
+    []
+  );
+  const removeQuote = React.useCallback(
+    (asset: string) =>
+      setForm((prev) => ({
+        ...prev,
+        quoteFilter: prev.quoteFilter.filter((q) => q !== asset),
+      })),
+    []
+  );
+  // The pair lists offer only pairs in the chosen quote currencies.
+  const filteredPairItems = React.useMemo(() => {
+    if (!form.quoteFilter.length) return pairItems;
+    const quotes = new Set(form.quoteFilter.map((q) => q.toUpperCase()));
+    return pairItems.filter(
+      (item) => !item.quoteAsset || quotes.has(item.quoteAsset.toUpperCase())
+    );
+  }, [pairItems, form.quoteFilter]);
+
+  // Credits: 10 per open deal the bot may hold; free on affiliate exchanges.
+  const maxDeals = parseMaxOpenDeals(form.maxNumberOfOpenDeals);
+  const credits = React.useMemo(
+    () =>
+      calculateCost({
+        botType: BotTypesEnum.hedgeDca,
+        type: DCATypeEnum.signal,
+        pairs: 0,
+        indicators: 0,
+        deals: maxDeals ?? 1,
+        affiliate: !!currentExchange?.affiliate,
+      }),
+    [maxDeals, currentExchange?.affiliate]
+  );
+
+  // The chart follows the first allowed pair (else the bot's first pair), or
+  // the pair clicked in the allow list.
+  const chartCandidates = React.useMemo(
+    () => (form.allowPairs.length ? form.allowPairs : currentPairs),
+    [form.allowPairs, currentPairs]
+  );
   const [chartPair, setChartPair] = React.useState<string | undefined>(
-    initial.pairs[0]
+    chartCandidates[0]
   );
   React.useEffect(() => {
-    if (!chartPair || !form.pairs.includes(chartPair)) {
-      setChartPair(form.pairs[0]);
+    if (!chartPair || !chartCandidates.includes(chartPair)) {
+      setChartPair(chartCandidates[0]);
     }
-  }, [form.pairs, chartPair]);
+  }, [chartCandidates, chartPair]);
   React.useEffect(() => {
     onChartChange?.({
       ...(chartPair ? { pair: chartPair } : {}),
@@ -373,29 +461,23 @@ export const SignalBotForm: React.FC<SignalBotFormProps> = ({
                 <FieldError message={visibleErrors.exchangeUUID} />
               </div>
               <SettingsRow
-                name="Trading Pairs"
-                tooltip={SIGNAL_TOOLTIPS.pairs}
-                navId="pair"
-              >
-                <div data-testid="signal-pairs">
-                  <CoinFilter
-                    mode="pairs"
-                    selectedCoins={selectedPairs}
-                    onCoinToggle={togglePair}
-                    onRemoveCoin={removePair}
-                    onReplaceCoin={replacePair}
-                    onAddPairs={addPairs}
-                    onRemovePairs={removePairs}
-                    pairItems={pairItems}
-                    showAllOption={false}
-                    onPairClick={(selection) => setChartPair(toStored(selection))}
-                  />
-                </div>
-                <FieldError message={visibleErrors.pairs} />
-              </SettingsRow>
-              <SettingsRow
                 name="Max open deals"
                 tooltip={SIGNAL_TOOLTIPS.maxDeals}
+                trailing={
+                  <span data-testid="signal-credits">
+                    <CreditsChip
+                      isCompact={false}
+                      credits={credits}
+                      affiliate={!!currentExchange?.affiliate}
+                      rows={[
+                        {
+                          label: `${maxDeals ?? 1} × ${signalCostPerDeal} per open deal`,
+                          value: credits.deals,
+                        },
+                      ]}
+                    />
+                  </span>
+                }
               >
                 <Input
                   type="number"
@@ -406,10 +488,65 @@ export const SignalBotForm: React.FC<SignalBotFormProps> = ({
                   onChange={(e) =>
                     update('maxNumberOfOpenDeals', e.target.value)
                   }
-                  placeholder="No limit"
                   data-testid="signal-max-deals"
                 />
                 <FieldError message={visibleErrors.maxNumberOfOpenDeals} />
+              </SettingsRow>
+            </SectionGrid>
+          </FormSection>
+
+          <FormSection
+            id="pairs"
+            icon={Filter}
+            label="Pairs"
+            tooltip={SIGNAL_TOOLTIPS.pairs}
+          >
+            <SectionGrid>
+              <SettingsRow
+                name="Quote currency"
+                tooltip={SIGNAL_TOOLTIPS.quoteFilter}
+              >
+                <div data-testid="signal-quote-filter">
+                  <CoinFilter
+                    mode="coins"
+                    selectedCoins={form.quoteFilter}
+                    onCoinToggle={toggleQuote}
+                    onRemoveCoin={removeQuote}
+                    coinSymbols={quoteAssets}
+                    showAllOption={false}
+                  />
+                </div>
+              </SettingsRow>
+              <SettingsRow
+                name="Allow list"
+                tooltip={SIGNAL_TOOLTIPS.allowPairs}
+                navId="pair"
+              >
+                <div data-testid="signal-allow-pairs">
+                  <CoinFilter
+                    mode="pairs"
+                    selectedCoins={allowSelections}
+                    {...allowHandlers}
+                    pairItems={filteredPairItems}
+                    showAllOption={false}
+                    onPairClick={(selection) => setChartPair(toStored(selection))}
+                  />
+                </div>
+              </SettingsRow>
+              <SettingsRow
+                name="Block list"
+                tooltip={SIGNAL_TOOLTIPS.blockPairs}
+              >
+                <div data-testid="signal-block-pairs">
+                  <CoinFilter
+                    mode="pairs"
+                    selectedCoins={blockSelections}
+                    {...blockHandlers}
+                    pairItems={filteredPairItems}
+                    showAllOption={false}
+                  />
+                </div>
+                <FieldError message={visibleErrors.blockPairs} />
               </SettingsRow>
             </SectionGrid>
           </FormSection>

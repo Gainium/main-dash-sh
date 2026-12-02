@@ -19,6 +19,16 @@ export const comboBaseCost = 200;
 export const dcaBaseCost = 50;
 export const terminalCost = 10;
 
+/**
+ * Signal Bot (spec 347): 10 credits per open deal it may hold (max open deals,
+ * long and short together), whatever its pairs. Max open deals is a whole
+ * number >= 1. Mirrors main-app's `signalBotCost` (the server splits it over
+ * the two sides; the bot's total is this).
+ */
+export const signalCostPerDeal = 10;
+export const signalBotCost = (deals: number): number =>
+  signalCostPerDeal * Math.max(1, Math.floor(+deals) || 1);
+
 export const calculateCost = ({
   botType,
   pairs: _pairs,
@@ -48,6 +58,13 @@ export const calculateCost = ({
       total: 0,
       deals: 0,
     };
+  }
+
+  // A Signal Bot is priced on its max open deals only (botType dca or
+  // hedgeDca with type signal: it is a hedge DCA container of signal legs).
+  if (type === DCATypeEnum.signal) {
+    const deals = signalBotCost(_deals);
+    return { base: 0, indicators: 0, pairs: 0, deals, total: deals };
   }
 
   const base =
