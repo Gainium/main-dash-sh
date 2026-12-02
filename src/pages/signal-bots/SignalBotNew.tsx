@@ -51,7 +51,6 @@ const SignalBotNew: React.FC = () => (
     <MainLayout
       pageTitle="Signal Bot - New"
       activePage="/signal/new"
-      fullyScrollable
       navigationBack
     >
       <SignalBotNewBody />

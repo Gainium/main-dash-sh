@@ -75,7 +75,6 @@ const SignalBotEdit: React.FC = () => {
       <MainLayout
         pageTitle="Signal Bot - Edit"
         activePage="/signal"
-        fullyScrollable
         navigationBack
       >
         <SignalBotEditBody id={id} />

@@ -15,7 +15,6 @@ import {
 import type { PanelContentConfig } from '@/components/bots/panels/PanelContainer';
 import WidgetContainer from '@/components/layout/WidgetContainer';
 import { BotActionsModals } from '@/components/bots/BotActionsModals';
-import EmptyState from '@/components/ui/empty-state';
 import { buildSurfaceItems } from '@/features/bots/actions/botActions';
 import { toBotRef } from '@/features/bots/actions/botRef';
 import { useBotActions } from '@/hooks/useBotActions';
@@ -130,26 +129,19 @@ export const SignalBotFormLayout: React.FC<Props> = ({ botId, ...formProps }) =>
           ),
         },
       ]
-    : [
-        {
-          key: 'alert',
-          title: 'Alert message',
-          content: (
-            <EmptyState size="widget" title="Available once the bot is created" />
-          ),
-        },
-      ];
+    : [];
 
   return (
-    <WidgetContainer layout="flex">
+    <WidgetContainer layout="flex" className="h-full min-h-0 flex-1">
     <BotPanelLayout
       form={formPanel}
-      insights={<BotPanelInsights tabs={tabs} />}
+      // Creating: nothing to show beside the form until the bot exists.
+      insights={tabs.length ? <BotPanelInsights tabs={tabs} /> : null}
+      hideMobileInsightsTab={!tabs.length}
       className="flex-1"
       botType="signal"
       mobileFullscreen
-      mobileTabLabels={{ insights: signalBot ? 'Signals' : 'Alert message' }}
-      scrollable
+      mobileTabLabels={{ insights: 'Signals' }}
     />
     {signalBot ? <BotActionsModals {...botActions.modalProps} /> : null}
     </WidgetContainer>
