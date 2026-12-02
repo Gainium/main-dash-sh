@@ -11,7 +11,7 @@
  * it with outcome "test".
  *
  * Every message carries the bot's webhook secret right after the uuid. The
- * owner sees it in full and can replace it ("New secret", themed confirm: the
+ * owner sees it in full and can replace it ("Regenerate secret", themed confirm: the
  * old secret stops working at once). Without it (demo, not the owner) the
  * messages show a placeholder, and no test can be sent.
  */
@@ -341,7 +341,7 @@ export const SignalWebhookPanel: React.FC<SignalWebhookPanelProps> = ({
                     data-testid="signal-regenerate-secret"
                   >
                     <KeyRound className="h-4 w-4" />
-                    {regenerate.isPending ? 'Creating…' : 'New secret'}
+                    {regenerate.isPending ? 'Regenerating…' : 'Regenerate secret'}
                   </Button>
                 </Tooltip>
               ) : null}
