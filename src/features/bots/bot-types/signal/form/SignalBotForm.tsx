@@ -37,6 +37,7 @@ import { BalanceInput } from '@/components/ui/balance-input';
 import { ConfirmationDialog } from '@/components/ui/confirmation-dialog';
 import { FieldVariableBinding } from '@/components/ui/field-variable-binding';
 import { InlineError } from '@/components/ui/inline-error';
+import SettingsAlert from '@/components/ui/SettingsAlert';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { MasonryLayout } from '@/components/ui/MasonryLayout';
@@ -88,6 +89,7 @@ import {
   pickActiveSection,
 } from '@/features/bots/widgets/BotForm/sectionScrollSpy';
 import type { BotFormUpdateValue, Fields } from '@/features/bots';
+import { useBotFormMutations } from '@/hooks/bots/base/useBotFormMutations';
 import { useIsReadOnly } from '@/lib/demoMode';
 import { toast } from '@/lib/toast';
 import { useBalanceStore } from '@/stores/live/balanceStore';
@@ -103,7 +105,10 @@ import type { ExchangeInUser } from '@/types/exchange.types';
 import type { GlobalVariable } from '@/types/globalVariables';
 import { getBotTypeIcon } from '@/utils/botUtils';
 import { calculateCost, signalCostPerDeal } from '@/utils/bots/credits';
-import { isFuturesExchange } from '@/utils/exchangeUtils';
+import {
+  isFuturesExchange,
+  normalizeBalanceAsset,
+} from '@/utils/exchangeUtils';
 import { resolveStoredPairSymbol } from '@/utils/pairs';
 
 import { SIGNAL_TOOLTIPS } from '../signalTooltips';
@@ -222,6 +227,7 @@ const rowAlerts = (
 
 /** The navId each field's row carries (alert button → row). */
 const NAV_IDS: Partial<Record<keyof SignalFormState, string>> = {
+  quoteFilter: 'quote-currency',
   exchangeUUID: 'exchange',
   maxNumberOfOpenDeals: 'max-open-deals',
   blockPairs: 'block-pairs',
@@ -491,13 +497,12 @@ export const SignalBotForm: React.FC<SignalBotFormProps> = ({
     }
     return [...quotes].sort();
   }, [pairItems]);
+  // One quote currency per bot (spec 347): picking one replaces the other.
   const toggleQuote = React.useCallback(
     (asset: string) =>
       setForm((prev) => ({
         ...prev,
-        quoteFilter: prev.quoteFilter.includes(asset)
-          ? prev.quoteFilter.filter((q) => q !== asset)
-          : [...prev.quoteFilter, asset],
+        quoteFilter: prev.quoteFilter.includes(asset) ? [] : [asset],
       })),
     []
   );
@@ -518,18 +523,34 @@ export const SignalBotForm: React.FC<SignalBotFormProps> = ({
     );
   }, [pairItems, form.quoteFilter]);
 
-  // The bot's quote currency when it is known before any signal: the one
-  // quote filter, else the quote every allowed pair shares.
-  const knownQuote = React.useMemo(() => {
-    if (form.quoteFilter.length === 1) return form.quoteFilter[0];
-    const quotes = new Set(
-      form.allowPairs
+  // The bot's quote currency: the one quote filter (required).
+  const knownQuote: string | undefined = form.quoteFilter[0];
+
+  // A form with no quote yet takes the bot's own (edit: the quote of the
+  // pairs it holds), else the exchange's main one: USDT, USDC, USD, …
+  React.useEffect(() => {
+    if (form.quoteFilter.length || !quoteAssets.length) return;
+    const held = new Set(
+      currentPairs
         .map((p) => pairMeta.bySelectionSymbol[selectionByStored.get(p) ?? p])
         .map((tp) => tp?.quoteAsset?.name?.toUpperCase())
-        .filter(Boolean)
+        .filter((q): q is string => !!q)
     );
-    return quotes.size === 1 ? [...quotes][0] : undefined;
-  }, [form.quoteFilter, form.allowPairs, pairMeta, selectionByStored]);
+    const pick =
+      (held.size === 1 ? [...held][0] : undefined) ??
+      ['USDT', 'USDC', 'USD', 'FDUSD', 'EUR'].find((q) =>
+        quoteAssets.includes(q)
+      ) ??
+      quoteAssets[0];
+    if (pick) update('quoteFilter', [pick]);
+  }, [
+    form.quoteFilter.length,
+    quoteAssets,
+    currentPairs,
+    pairMeta,
+    selectionByStored,
+    update,
+  ]);
 
   // Credits: 10 per open deal the bot may hold; free on affiliate exchanges.
   const maxDeals = parseMaxOpenDeals(form.maxNumberOfOpenDeals);
@@ -555,18 +576,72 @@ export const SignalBotForm: React.FC<SignalBotFormProps> = ({
     [maxDeals, credits.deals]
   );
 
-  // The free balance the order is paid from, once the bot's quote is known.
+  // Balances of the bot's account, loaded and refreshed the way the bot
+  // form does (`useBotFormMutations`), read for the quote currency.
+  const { getBalances, updateBalances } = useBotFormMutations({
+    mode,
+    ...(form.exchangeUUID ? { exchangeUUID: form.exchangeUUID } : {}),
+    botType: BotTypesEnum.hedgeDca,
+  });
+  React.useEffect(() => {
+    if (!form.exchangeUUID) return;
+    getBalances(form.exchangeUUID).catch(() => undefined);
+  }, [form.exchangeUUID, getBalances]);
+  const refreshBalances = React.useCallback(async () => {
+    if (!form.exchangeUUID) return;
+    const outcome = await updateBalances(form.exchangeUUID);
+    if (outcome.status === 'ok') {
+      toast.success(outcome.message?.trim() || 'Balances refreshed successfully.');
+    } else if (outcome.status === 'error') {
+      toast.error(`Failed to refresh balances: ${outcome.reason}`);
+    } else if (outcome.reason) {
+      toast.warning(outcome.reason);
+    }
+  }, [form.exchangeUUID, updateBalances]);
   const balances = useBalanceStore((st) => st.balances);
-  const sizeBalance = React.useMemo(() => {
-    const asset =
-      form.orderSizeType === OrderSizeTypeEnum.quote ? knownQuote : undefined;
-    if (!asset || !form.exchangeUUID) return undefined;
-    return balances.find(
+  const balanceLoading = useBalanceStore((st) => st.loading);
+  // Free balance of the quote currency (what a quote / % size is paid from).
+  const quoteBalance = React.useMemo(() => {
+    if (!knownQuote || !form.exchangeUUID) return undefined;
+    const rows = balances.filter(
       (b) =>
         b.exchangeUUID === form.exchangeUUID &&
-        b.asset?.toUpperCase() === asset.toUpperCase()
-    )?.free;
-  }, [balances, form.orderSizeType, form.exchangeUUID, knownQuote]);
+        normalizeBalanceAsset(b.asset) === knownQuote.toUpperCase()
+    );
+    return rows.reduce((sum, b) => sum + (Number(b.free) || 0), 0);
+  }, [balances, form.exchangeUUID, knownQuote]);
+  const sizeBalance =
+    form.orderSizeType === OrderSizeTypeEnum.base ||
+    form.orderSizeType === OrderSizeTypeEnum.usd
+      ? undefined
+      : quoteBalance;
+
+  // "Minimum order", as the bot form shows it: the exchange's minimum order
+  // value in the quote currency — of the allowed pairs (the largest), else of
+  // BTC/<quote>, else the most common minimum among the quote's pairs.
+  const minimumOrder = React.useMemo(() => {
+    if (!knownQuote) return undefined;
+    const q = knownQuote.toUpperCase();
+    const pairsOfQuote = Object.values(pairMeta.bySelectionSymbol).filter(
+      (tp) => tp?.quoteAsset?.name?.toUpperCase() === q
+    );
+    const minOf = (tp?: (typeof pairsOfQuote)[number]) =>
+      Number(tp?.quoteAsset?.minAmount) || 0;
+    const allowed = form.allowPairs
+      .map((p) => pairMeta.bySelectionSymbol[selectionByStored.get(p) ?? p])
+      .filter(Boolean);
+    if (allowed.length) return Math.max(...allowed.map(minOf)) || undefined;
+    const btc = pairsOfQuote.find(
+      (tp) => tp?.baseAsset?.name?.toUpperCase() === 'BTC'
+    );
+    if (btc && minOf(btc) > 0) return minOf(btc);
+    const counts = new Map<number, number>();
+    for (const tp of pairsOfQuote) {
+      const m = minOf(tp);
+      if (m > 0) counts.set(m, (counts.get(m) ?? 0) + 1);
+    }
+    return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+  }, [knownQuote, pairMeta, form.allowPairs, selectionByStored]);
   // Capital chip, as the bot form's: every allowed deal at the order size,
   // in the deposit currency. A % of balance has no fixed amount (hidden, as
   // in the bot form). Before the first signal the quote may be unknown: the
@@ -587,14 +662,14 @@ export const SignalBotForm: React.FC<SignalBotFormProps> = ({
         : form.orderSizeType === OrderSizeTypeEnum.base
           ? 'Base'
           : (knownQuote ?? 'Quote');
-    const available = form.orderSizeType === OrderSizeTypeEnum.quote
-      ? sizeBalance
-      : undefined;
+    const available =
+      form.orderSizeType === OrderSizeTypeEnum.quote ? quoteBalance : undefined;
     const pct =
       available !== undefined && available > 0 ? (total / available) * 100 : null;
     return {
       title: 'Capital required',
-      symbol: knownQuote ?? 'USDT',
+      symbol:
+        form.orderSizeType === OrderSizeTypeEnum.usd ? 'USD' : (knownQuote ?? currency),
       amountLabel: fmt(total),
       totalLabel: `${fmt(total)} ${currency}`,
       rows: [
@@ -614,7 +689,7 @@ export const SignalBotForm: React.FC<SignalBotFormProps> = ({
     form.orderSizeType,
     maxDeals,
     knownQuote,
-    sizeBalance,
+    quoteBalance,
   ]);
 
   // The chart follows the first allowed pair (else the bot's first pair), or
@@ -751,16 +826,9 @@ export const SignalBotForm: React.FC<SignalBotFormProps> = ({
       : form.orderSizeType === OrderSizeTypeEnum.base
         ? 'Base'
         : quoteLabel;
-  const sizeIcon = (
-    <CoinIcon
-      symbol={
-        form.orderSizeType === OrderSizeTypeEnum.usd
-          ? 'USDT'
-          : (knownQuote ?? 'USDT')
-      }
-      size="md"
-    />
-  );
+  // The icon is the unit's own (a base size has no coin before a signal: the
+  // label's letter tile, never another coin).
+  const sizeIcon = <CoinIcon symbol={sizeUnit} size="md" />;
   const leverage = Math.max(1, Math.round(Number(form.leverage) || 1));
   const setLeverage = (value: number | string) => {
     const n = Number(value);
@@ -855,6 +923,8 @@ export const SignalBotForm: React.FC<SignalBotFormProps> = ({
             <SettingsRow
               name="Quote currency"
               tooltip={SIGNAL_TOOLTIPS.quoteFilter}
+              navId="quote-currency"
+              alerts={alertsOf('quoteFilter')}
             >
               <div data-testid="signal-quote-filter">
                 <CoinFilter
@@ -1017,10 +1087,19 @@ export const SignalBotForm: React.FC<SignalBotFormProps> = ({
                     disableBalanceValidation
                     showBalance={sizeBalance !== undefined}
                     {...(sizeBalance !== undefined
-                      ? { availableBalance: sizeBalance }
+                      ? {
+                          availableBalance: sizeBalance,
+                          balanceCurrency: quoteLabel,
+                          balanceAmount: sizeBalance,
+                        }
                       : {})}
-                    showRefreshButton={false}
-                    showPercentageButtons={sizeBalance !== undefined}
+                    onRefreshBalance={refreshBalances}
+                    showRefreshButton={!!form.exchangeUUID}
+                    isBalanceLoading={balanceLoading}
+                    showPercentageButtons={
+                      form.orderSizeType === OrderSizeTypeEnum.quote &&
+                      sizeBalance !== undefined
+                    }
                     disabled={isBound('baseOrderSize')}
                     min={0}
                     {...(isPercSize ? { max: 100 } : {})}
@@ -1033,6 +1112,14 @@ export const SignalBotForm: React.FC<SignalBotFormProps> = ({
                     }
                   />
                   </FieldVariableBinding>
+                  {minimumOrder &&
+                  form.orderSizeType === OrderSizeTypeEnum.quote ? (
+                    <SettingsAlert
+                      variant="info"
+                      title={`Minimum order: ${fmt(minimumOrder)} ${quoteLabel}.`}
+                      className="mt-xs"
+                    />
+                  ) : null}
                 </div>
               </SettingsRow>
             </MasonryLayout>

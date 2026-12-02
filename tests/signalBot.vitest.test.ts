@@ -124,9 +124,16 @@ describe('Signal Bot form model', () => {
 
   it('flags missing exchange and size (pairs are optional filters)', () => {
     const errors = validateSignalForm(createDefaultSignalForm(), false);
+    // The quote currency is required too: one per bot (spec 347).
     expect(Object.keys(errors).sort()).toEqual(
-      ['baseOrderSize', 'exchangeUUID'].sort()
+      ['baseOrderSize', 'exchangeUUID', 'quoteFilter'].sort()
     );
+    expect(
+      validateSignalForm(
+        { ...createDefaultSignalForm(), quoteFilter: ['USDT', 'USDC'] },
+        false
+      ).quoteFilter
+    ).toBe('Pick the quote currency');
   });
 
   it('max open deals is required: a whole number of 1 or more, default 1', () => {
@@ -135,6 +142,7 @@ describe('Signal Bot form model', () => {
       exchangeUUID: 'ex',
       exchange: 'binance',
       baseOrderSize: '10',
+      quoteFilter: ['USDT'],
     };
     expect(base.maxNumberOfOpenDeals).toBe('1');
     expect(validateSignalForm(base, false)).toEqual({});
@@ -251,7 +259,7 @@ describe('Signal Bot form model', () => {
         // its allow list.
         pairsFromSignal: false,
         allowPairs: ['BTCUSDT'],
-        quoteFilter: null,
+        quoteFilter: ['USDT'],
       },
       bots: [
         {
@@ -307,7 +315,7 @@ describe('Signal Bot form model', () => {
       reverseOnOpposite: false,
       maxSignalAgeSec: 30,
       sizeFromSignal: true,
-      quoteFilter: [],
+      quoteFilter: ['USDT'],
       allowPairs: ['BTCUSDT'],
       blockPairs: [],
       closeExecution: { mode: 'market' },
@@ -335,6 +343,7 @@ describe('Signal Bot form model', () => {
       exchangeUUID: 'ex',
       exchange: 'binance',
       baseOrderSize: '10',
+      quoteFilter: ['USDT'],
       vars,
     };
     expect(toCreateSignalBotInput(form, false).vars).toEqual(vars);

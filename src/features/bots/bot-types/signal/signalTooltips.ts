@@ -15,7 +15,7 @@ export const SIGNAL_TOOLTIPS = {
   pairs:
     'Pairs come from your alerts: the first signal for a new pair adds it to the bot. TradingView tickers such as BINANCE:BTCUSDT.P are matched to the exchange pair. Leave all three filters empty to trade any pair the exchange lists. A signal for a pair the filters leave out is refused and logged. One deal per pair at a time.',
   quoteFilter:
-    'Only trade pairs quoted in these currencies, for example USDT. Leave empty to accept any. One bot trades in one quote currency: its order size is in that currency, so pick the one your order size is meant in.',
+    'The one currency the bot trades in, for example USDT: its order size, balance and profit are in it, and it only takes pairs quoted in it. Pick another Signal Bot for pairs quoted in another currency.',
   allowPairs:
     'Only trade these pairs. Leave empty to trade any pair that passes the other filters.',
   blockPairs:

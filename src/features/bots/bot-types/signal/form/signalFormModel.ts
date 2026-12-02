@@ -265,6 +265,10 @@ export const validateSignalForm = (
 ): SignalFormErrors => {
   const errors: SignalFormErrors = {};
   if (!form.exchangeUUID) errors.exchangeUUID = 'Pick an exchange';
+  // One quote currency per bot (spec 347): required, a single asset.
+  if (form.quoteFilter.length !== 1) {
+    errors.quoteFilter = 'Pick the quote currency';
+  }
   if (form.blockPairs.some((p) => form.allowPairs.includes(p))) {
     errors.blockPairs = 'A pair cannot be both allowed and blocked';
   }
