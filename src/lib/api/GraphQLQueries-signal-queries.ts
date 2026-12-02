@@ -6,10 +6,12 @@
  * ones. Deals, orders, status and delete reuse the hedge DCA operations with
  * the container id; only list/get/create/change/log/access are new.
  *
- * The selections are deliberately lean (no stats/balances): the signal pages
- * only show settings, status, pairs and profit. create/change return the
- * saved container (`fullHedgeComboBot`); only its `_id` and `uuid` are read.
+ * The list reads the full hedge container selection (the standard bot list
+ * and drawer render it); `getSignalBot` stays lean (the edit form only reads
+ * settings). create/change return the saved container (`fullHedgeComboBot`);
+ * only its `_id` and `uuid` are read.
  */
+import { hedgeComboBotFragment } from './GraphQLQueries-fragments';
 import type {
   ChangeSignalBotInput,
   SignalBotInput,
@@ -105,6 +107,26 @@ const signalReviewSelection = `
 export const signalBotFullSelection = `${signalBotSelection}
 ${signalReviewSelection}`;
 
+const signalSettingsSelection = `
+  uuid
+  kind
+  signalSettings {
+    allowShort
+    openOnReconcile
+    reverseOnOpposite
+    maxSignalAgeSec
+    sizeFromSignal
+  }`;
+
+/**
+ * The list row: the same container fields the hedge DCA list reads (so the
+ * standard list, cards and drawer work unchanged) plus the Signal fields.
+ */
+export const signalBotListSelection = (withReview = true) =>
+  `${hedgeComboBotFragment}
+${signalSettingsSelection}
+${withReview ? signalReviewSelection : ''}`;
+
 const signalLogEntryBaseSelection = `
   _id
   symbol
@@ -146,7 +168,7 @@ export const signalQueries = {
         status
         reason
         total
-        data {${withReview ? signalBotFullSelection : signalBotSelection}}
+        data {${signalBotListSelection(withReview)}}
       }
     }`,
     variables: { input },
@@ -196,7 +218,7 @@ export const signalQueries = {
    * none of the new entry fields.
    */
   signalBotLog: (input: SignalBotLogInput, withReview = true) => {
-    const { outcome, symbol, problemsOnly, ...base } = input;
+    const { outcome, symbol, problemsOnly, from, to, search, ...base } = input;
     const variables = withReview
       ? {
           input: {
@@ -204,6 +226,9 @@ export const signalQueries = {
             ...(outcome?.length ? { outcome } : {}),
             ...(symbol ? { symbol } : {}),
             ...(problemsOnly ? { problemsOnly: true } : {}),
+            ...(typeof from === 'number' ? { from } : {}),
+            ...(typeof to === 'number' ? { to } : {}),
+            ...(search ? { search } : {}),
           },
         }
       : { input: base };

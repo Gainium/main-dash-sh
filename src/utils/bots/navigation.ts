@@ -8,6 +8,13 @@ import {
 
 const DEFAULT_VIEW_ROUTE = (id: string) => `/bot/view/${id}`;
 
+/** Signal Bot routes (spec 347): the same shape as every bot type under `/signal`. */
+export const SIGNAL_BOT_BASE_PATH = '/signal';
+export const signalBotViewRoute = (id: string) =>
+  `${SIGNAL_BOT_BASE_PATH}/view/${id}`;
+export const signalBotEditRoute = (id: string) =>
+  `${SIGNAL_BOT_BASE_PATH}/edit/${id}`;
+
 // The registry IDs are hyphenated (`hedge-dca` / `hedge-combo`), but
 // `BotTypesEnum` uses camelCase (`hedgeDca` / `hedgeCombo`) and is what
 // most callers thread through `type` props. Register both spellings so

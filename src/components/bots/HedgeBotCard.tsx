@@ -48,6 +48,13 @@ import {
   type DCABot,
   type HedgeBot,
 } from '@/types';
+import type { SignalListBot } from '@/types/signalBot';
+import {
+  SignalLastSignal,
+  SignalUnreadBadge,
+} from '@/features/bots/bot-types/signal/SignalLastSignal';
+import { SignalLegProblemChip } from '@/features/bots/bot-types/signal/SignalStatusBadge';
+import { signalBotViewRoute } from '@/utils/bots/navigation';
 
 interface HedgeBotCardProps {
   item: HedgeBot;
@@ -86,6 +93,12 @@ interface HedgeBotCardProps {
   /** Combined / per-leg unrealized not live yet (see PendingLiveValue). */
   unPnlPending?: boolean | undefined;
   legUnPnlPending?: { long?: boolean; short?: boolean };
+  /**
+   * The same bot as a Signal Bot (spec 347): the card opens under `/signal`,
+   * reads "Signal", and shows the last signal, unread problems and a side
+   * that is down in the standard slots.
+   */
+  signal?: SignalListBot | undefined;
 }
 
 const findLeg = (
@@ -257,6 +270,7 @@ const HedgeBotCardComponent: React.FC<HedgeBotCardProps> = ({
   legUnPnlPerc,
   unPnlPending,
   legUnPnlPending,
+  signal,
 }) => {
   const { formatUsd } = useReportingCurrency();
   const navigate = useNavigate();
@@ -264,7 +278,10 @@ const HedgeBotCardComponent: React.FC<HedgeBotCardProps> = ({
 
   const basePath =
     botType === BotTypesEnum.hedgeCombo ? '/hedge/combo' : '/hedge/bot';
-  const viewPath = `${basePath}/view/${bot._id}`;
+  const viewPath = signal
+    ? signalBotViewRoute(bot._id)
+    : `${basePath}/view/${bot._id}`;
+  const sideLabel = signal ? 'side' : 'leg';
 
   const longLeg = findLeg(bot.bots, StrategyEnum.long);
   const shortLeg = findLeg(bot.bots, StrategyEnum.short);
@@ -274,6 +291,14 @@ const HedgeBotCardComponent: React.FC<HedgeBotCardProps> = ({
   const symbol = bot.symbol?.[0]?.value;
   const pairLabel =
     symbol?.symbol ?? `${symbol?.baseAsset ?? ''}${symbol?.quoteAsset ?? ''}`;
+  // A Signal Bot trades several pairs; a hedge bot one.
+  const pairSymbols = signal
+    ? (bot.symbol ?? [])
+        .map((s) => s.value?.symbol)
+        .filter((s): s is string => !!s)
+    : pairLabel
+      ? [pairLabel]
+      : [];
   // Resolve asset class + venue (from either leg's exchange) so tokenized
   // stocks show their real logo on the hedge card.
   const stockMeta = resolvePairAsset(
@@ -404,25 +429,29 @@ const HedgeBotCardComponent: React.FC<HedgeBotCardProps> = ({
               >
                 {name}
               </h3>
+              {signal ? (
+                <SignalUnreadBadge count={signal.unreadProblems} />
+              ) : null}
             </div>
 
             {/* Chip row — bot type + pair, flex-wrap */}
             <div className="flex items-center gap-2 flex-wrap">
               <BotTypeChip
-                botType={botType}
+                botType={signal ? ('signal' as BotTypesEnum) : botType}
                 size="xs"
                 chipStyle="soft"
                 className="shrink-0"
               />
+              {signal ? <SignalLegProblemChip bot={signal} /> : null}
               {symbol ? (
                 <CoinPair
                   baseAsset={symbol.baseAsset}
                   quoteAsset={symbol.quoteAsset}
-                  symbols={pairLabel ? [pairLabel] : []}
+                  symbols={pairSymbols}
                   assetClass={stockMeta.assetClass}
                   exchange={stockMeta.exchange}
                   baseName={stockMeta.displayName}
-                  maxDisplay={1}
+                  maxDisplay={signal ? 3 : 1}
                   iconSize="sm"
                   showText
                   layout="horizontal"
@@ -531,8 +560,16 @@ const HedgeBotCardComponent: React.FC<HedgeBotCardProps> = ({
             </div>
           </div>
 
-          <div className="mb-3 text-xs text-muted-foreground">
-            Created {formatDate(bot.created)}
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-x-sm gap-y-1 text-xs text-muted-foreground">
+            <span>Created {formatDate(bot.created)}</span>
+            {signal ? (
+              <span className="flex min-w-0 items-center gap-1">
+                Last signal
+                <span className="text-card-foreground">
+                  <SignalLastSignal last={signal.lastSignal} />
+                </span>
+              </span>
+            ) : null}
           </div>
 
           {/* Long / Short legs — status + per-leg exchange + per-leg deals
@@ -548,7 +585,7 @@ const HedgeBotCardComponent: React.FC<HedgeBotCardProps> = ({
           <div className="grid grid-cols-2 gap-2">
             <HedgeLegTile
               leg={longLeg}
-              legLabel="Long leg"
+              legLabel={`Long ${sideLabel}`}
               privacyMode={privacyMode}
               usagePercent={legUsage?.long}
               cost={legCost?.long}
@@ -559,7 +596,7 @@ const HedgeBotCardComponent: React.FC<HedgeBotCardProps> = ({
             />
             <HedgeLegTile
               leg={shortLeg}
-              legLabel="Short leg"
+              legLabel={`Short ${sideLabel}`}
               privacyMode={privacyMode}
               usagePercent={legUsage?.short}
               cost={legCost?.short}
@@ -611,6 +648,12 @@ export const HedgeBotCard = React.memo(HedgeBotCardComponent, (prev, next) => {
   if (prev.legUnPnlPerc?.short !== next.legUnPnlPerc?.short) return false;
   if (prev.privacyMode !== next.privacyMode) return false;
   if (prev.isSelected !== next.isSelected) return false;
+  if (prev.signal?.lastSignal?.at !== next.signal?.lastSignal?.at) return false;
+  if (prev.signal?.lastSignal?.outcome !== next.signal?.lastSignal?.outcome)
+    return false;
+  if (prev.signal?.unreadProblems !== next.signal?.unreadProblems) return false;
+  if (prev.signal?.legProblem?.side !== next.signal?.legProblem?.side)
+    return false;
   const a = prev.item;
   const b = next.item;
   if (a === b) return true;

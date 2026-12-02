@@ -393,6 +393,10 @@ const mapOpenTradeTypeToBotType = (
     case 'Terminal':
     case 'terminal':
       return BotTypesEnum.terminal;
+    // A Signal Bot deal (spec 347).
+    case 'Signal':
+    case 'signal':
+      return 'signal' as BotTypesEnum;
     default:
       return BotTypesEnum.dca;
   }

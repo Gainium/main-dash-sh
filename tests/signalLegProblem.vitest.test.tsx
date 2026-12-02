@@ -3,7 +3,7 @@ import { afterEach, describe, expect, test } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 
 import { BotTypeChip } from '@/components/ui/chip/BotTypeChip';
-import { SignalStatusBadge } from '@/features/bots/bot-types/signal/SignalStatusBadge';
+import { SignalLegProblemChip } from '@/features/bots/bot-types/signal/SignalStatusBadge';
 import {
   legProblemLabel,
   signalLegProblem,
@@ -46,21 +46,20 @@ describe('Signal Bot side that is not running', () => {
     expect(legProblemLabel({ side: 'both' })).toBe('Both sides down');
   });
 
-  test('the badge shows the side instead of Running, reason on hover', () => {
-    render(<SignalStatusBadge bot={bot()} />);
-    expect(screen.queryByText('Running')).toBeNull();
-    const badge = screen.getByTestId('signal-leg-problem');
-    expect(badge.textContent).toBe('Short side down');
-    fireEvent.mouseEnter(badge.parentElement ?? badge);
+  test('the chip names the side that is down, reason on hover', () => {
+    render(<SignalLegProblemChip bot={bot()} />);
+    const chip = screen.getByTestId('signal-leg-problem');
+    expect(chip.textContent).toBe('Short side down');
+    fireEvent.mouseEnter(chip.parentElement ?? chip);
     expect(screen.getAllByText(reason).length).toBeGreaterThan(0);
   });
 
-  test('a healthy or stopped bot keeps its plain badge', () => {
-    render(<SignalStatusBadge bot={bot({ legProblem: null })} />);
-    expect(screen.getByText('Running')).toBeTruthy();
+  test('a healthy or stopped bot shows no chip (the status chip says it)', () => {
+    render(<SignalLegProblemChip bot={bot({ legProblem: null })} />);
+    expect(screen.queryByTestId('signal-leg-problem')).toBeNull();
     cleanup();
-    render(<SignalStatusBadge bot={bot({ status: 'closed' })} />);
-    expect(screen.getByText('Stopped')).toBeTruthy();
+    render(<SignalLegProblemChip bot={bot({ status: 'closed' })} />);
+    expect(screen.queryByTestId('signal-leg-problem')).toBeNull();
   });
 });
 

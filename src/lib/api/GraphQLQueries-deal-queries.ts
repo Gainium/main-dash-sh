@@ -525,7 +525,11 @@ export const dealQueries = {
   },
 
   /** Closed deals of every kind and stopped grid bots, one server page. */
-  closedTradeList: (input: { dataGridInput: DataGridFilterInput }) => {
+  closedTradeList: (
+    input: { dataGridInput: DataGridFilterInput },
+    /** Signal Bot deals (spec 347); off for a backend without the field. */
+    withSignal = true
+  ) => {
     const query = `query closedTradeList($input: closedTradeListInput) {
   closedTradeList(input: $input) {
   status
@@ -550,6 +554,14 @@ export const dealQueries = {
   }
   grid {
   ${botFragment}
+  }${
+    withSignal
+      ? `
+  signal {
+  ${dcaDealFragment}
+  botName
+  }`
+      : ''
   }
   }
   }
@@ -760,6 +772,8 @@ export const dealQueries = {
       dataGridInput?: DataGridFilterInput;
       botId?: string;
       exchange?: string;
+      /** Signal Bot deals instead of hedge DCA deals (spec 347). */
+      signal?: boolean;
     },
     fields?: string
   ) => {

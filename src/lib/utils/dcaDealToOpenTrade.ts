@@ -18,7 +18,7 @@ import {
 import { isCoinmExchange, isFuturesExchange } from '@/utils/exchangeUtils';
 import { extractPairAssets } from '@/utils/pairs';
 import { formatDuration } from '@/utils/formatters';
-import { ExchangeEnum, type DCADeals } from '@/types';
+import { DCATypeEnum, ExchangeEnum, type DCADeals } from '@/types';
 import { editedSettingsOf, percentBasisFromDeal } from '@/types/dcaDeal';
 
 export function dcaDealToOpenTrade(deal: DCADeals) {
@@ -95,7 +95,10 @@ export function dcaDealToOpenTrade(deal: DCADeals) {
     quoteAsset: quoteSymbol,
     active,
     id: deal._id || deal.botId,
-    type: 'DCA' as const,
+    // A Signal Bot deal (spec 347) is labelled Signal wherever it is listed.
+    type: (deal.type === DCATypeEnum.signal ? 'Signal' : 'DCA') as
+      | 'DCA'
+      | 'Signal',
     symbol,
     strategy: deal.strategy || 'DCA',
     status: deal.status || 'Unknown',

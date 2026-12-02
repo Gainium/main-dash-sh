@@ -115,6 +115,10 @@ import {
 import { DropdownMenu, DropdownMenuTrigger } from '../ui/dropdown-menu';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../ui/tabs';
 import { getBotDrawerTabs } from '@/lib/extensions/botDrawerTabs';
+import type { SignalListBot } from '@/types/signalBot';
+import { SignalUnreadBadge } from '@/features/bots/bot-types/signal/SignalLastSignal';
+import { SignalLegProblemChip } from '@/features/bots/bot-types/signal/SignalStatusBadge';
+import { SignalSettingsCard } from '@/features/bots/bot-types/signal/drawer/SignalSettingsCard';
 import { useBotHeaderDecoration } from '@/lib/extensions/botFormExtensions';
 import DrawerWidgetRenderer from '../widgets/bots/drawer/DrawerWidgetRenderer';
 import { DealsLoadingIndicator } from '../widgets/bots/drawer/DealsLoadingIndicator';
@@ -258,6 +262,14 @@ interface BotDetailsDrawerProps {
    */
   hedge?: HedgeDrawerContext;
   /**
+   * The same bot as a Signal Bot (main-app spec 347) — with `hedge`, since a
+   * Signal Bot is a hedge DCA container. Adds the Signals tab (signal
+   * history), shows the Alert message panel in the Webhook tab's place and the
+   * Signal settings in the Settings tab's shared slot, and marks a side that
+   * is down next to the title.
+   */
+  signal?: SignalListBot;
+  /**
    * Read-only mode — true for share-link visitors and for logged-in
    * users viewing a bot they don't own. Hides edit / start-stop / clone
    * / delete actions. Mirrors main-dash useDCAPage.ts:1031.
@@ -310,6 +322,7 @@ type BuiltInBotTab =
   | 'performance'
   | 'stats'
   | 'events'
+  | 'signals'
   | 'settings'
   | 'webhook';
 /** Built-in tabs plus host-registered ones (see botDrawerTabs). */
@@ -395,6 +408,7 @@ const BotDetailsDrawerInner: React.FC<BotDetailsDrawerProps> = React.memo(
     parentBotId,
     legSwitcher,
     hedge,
+    signal,
     viewOnly = false,
     ownerUserId,
     fullWidth = false,
@@ -478,6 +492,7 @@ const BotDetailsDrawerInner: React.FC<BotDetailsDrawerProps> = React.memo(
             'orders',
             'stats',
             'events',
+            'signals',
             'settings',
             'webhook',
           ] as BotTab[]
@@ -489,10 +504,12 @@ const BotDetailsDrawerInner: React.FC<BotDetailsDrawerProps> = React.memo(
             isGrid
               ? t !== 'deals' && t !== 'webhook' && t !== 'stats'
               : t !== 'orders'
-          ),
+          )
+          // The signal history is a Signal Bot's only.
+          .filter((t) => t !== 'signals' || !!signal),
         ...extensionTabs.map((t) => t.key),
       ],
-      [isGrid, extensionTabs]
+      [isGrid, extensionTabs, signal]
     );
     const activeTab: BotTab = useMemo(
       () =>
@@ -577,6 +594,12 @@ const BotDetailsDrawerInner: React.FC<BotDetailsDrawerProps> = React.memo(
     );
     // Settings sub-switch — Hedge (shared TP/SL) / Long / Short — mirroring
     // the new hedge bot page's tab layout.
+    // A test signal from the Alert message tab refreshes the Signals tab.
+    const [signalLogRefresh, setSignalLogRefresh] = useState(0);
+    const bumpSignalLog = useCallback(
+      () => setSignalLogRefresh((n) => n + 1),
+      []
+    );
     const [settingsLeg, setSettingsLeg] = useState<'hedge' | 'long' | 'short'>(
       'hedge'
     );
@@ -603,6 +626,7 @@ const BotDetailsDrawerInner: React.FC<BotDetailsDrawerProps> = React.memo(
           ? DCADealStatusEnum.closed
           : DCADealStatusEnum.open,
       enabled: isHedge,
+      ...(signal ? { signal: true } : {}),
     });
     const hedgeLegIds = useMemo(() => {
       const ids = new Set<string>();
@@ -1801,6 +1825,9 @@ const BotDetailsDrawerInner: React.FC<BotDetailsDrawerProps> = React.memo(
                       <DetailDrawerTitle className="text-balance text-2xl leading-tight sm:text-3xl min-w-0 truncate">
                         {bot.settings.name}
                       </DetailDrawerTitle>
+                      {signal ? (
+                        <SignalLegProblemChip bot={signal} size="sm" />
+                      ) : null}
                       {headerDecoration.adornment}
                       <StaleIndicator
                         componentId={`bot-details-${bot._id}`}
@@ -1829,7 +1856,7 @@ const BotDetailsDrawerInner: React.FC<BotDetailsDrawerProps> = React.memo(
                           <ChevronRight className="h-4 w-4" />
                         )}
                       </Button>
-                      {isOwner && (
+                      {isOwner && !signal && (
                         <Button
                           variant="ghost"
                           size="sm"
@@ -1900,9 +1927,23 @@ const BotDetailsDrawerInner: React.FC<BotDetailsDrawerProps> = React.memo(
                         <TabsTrigger value="stats">Stats</TabsTrigger>
                       )}
                       <TabsTrigger value="events">Events</TabsTrigger>
+                      {signal && (
+                        <TabsTrigger value="signals">
+                          <span className="inline-flex items-center gap-1">
+                            Signals
+                            {activeTab !== 'signals' ? (
+                              <SignalUnreadBadge
+                                count={signal.unreadProblems}
+                              />
+                            ) : null}
+                          </span>
+                        </TabsTrigger>
+                      )}
                       <TabsTrigger value="settings">Settings</TabsTrigger>
                       {!isGrid && (
-                        <TabsTrigger value="webhook">Webhook</TabsTrigger>
+                        <TabsTrigger value="webhook">
+                          {signal ? 'Alert message' : 'Webhook'}
+                        </TabsTrigger>
                       )}
                       {extensionTabs.map((tab) => (
                         <TabsTrigger key={tab.key} value={tab.key}>
@@ -2023,6 +2064,7 @@ const BotDetailsDrawerInner: React.FC<BotDetailsDrawerProps> = React.memo(
                         unrealizedUsd={hedgeCombinedUnrealized}
                         unrealizedPending={hedgeCombinedPending}
                         privacyMode={privacyMode}
+                        {...(signal ? { sideNoun: 'side' } : {})}
                         onTradeSelect={handleTradeSelect}
                       />
                     ) : (
@@ -2209,6 +2251,37 @@ const BotDetailsDrawerInner: React.FC<BotDetailsDrawerProps> = React.memo(
                   </motion.div>
                 </TabsContent>
 
+                {signal && hedge && (
+                  <TabsContent value="signals" className="mt-0">
+                    <motion.div
+                      key="signals-tab"
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -10 }}
+                      transition={{ duration: 0.2 }}
+                      className="space-y-5"
+                    >
+                      <DrawerWidgetRenderer
+                        botId={hedge.wrapperId}
+                        bot={bot}
+                        privacyMode={privacyMode}
+                        widgets={[
+                          {
+                            type: 'drawer-signal-log',
+                            botId: hedge.wrapperId,
+                            props: {
+                              signalBot: signal,
+                              active: activeTab === 'signals',
+                              refreshKey: signalLogRefresh,
+                            },
+                          },
+                        ]}
+                        onTradeSelect={handleTradeSelect}
+                      />
+                    </motion.div>
+                  </TabsContent>
+                )}
+
                 <TabsContent
                   value="settings"
                   className={cn(
@@ -2246,14 +2319,22 @@ const BotDetailsDrawerInner: React.FC<BotDetailsDrawerProps> = React.memo(
                               }
                             >
                               <TabsList>
-                                <TabsTrigger value="hedge">Hedge</TabsTrigger>
-                                <TabsTrigger value="long">Long leg</TabsTrigger>
+                                <TabsTrigger value="hedge">
+                                  {signal ? 'Signal' : 'Hedge'}
+                                </TabsTrigger>
+                                <TabsTrigger value="long">
+                                  {signal ? 'Long side' : 'Long leg'}
+                                </TabsTrigger>
                                 <TabsTrigger value="short">
-                                  Short leg
+                                  {signal ? 'Short side' : 'Short leg'}
                                 </TabsTrigger>
                               </TabsList>
                             </Tabs>
-                            {settingsLeg === 'hedge' ? (
+                            {settingsLeg === 'hedge' && signal ? (
+                              <SignalSettingsCard
+                                settings={signal.signalSettings}
+                              />
+                            ) : settingsLeg === 'hedge' ? (
                               <HedgeSharedSettingsCard
                                 settings={hedge.sharedSettings}
                               />
@@ -2304,8 +2385,25 @@ const BotDetailsDrawerInner: React.FC<BotDetailsDrawerProps> = React.memo(
                   >
                     {/* Webhook — hedge stacks both legs' webhook configs
                         (each leg has its own); non-hedge shows the single
-                        bot's webhook. */}
-                    {isHedge && hedge ? (
+                        bot's webhook. A Signal Bot has one uuid for both
+                        sides: its alert message panel takes the place. */}
+                    {signal && hedge ? (
+                      <DrawerWidgetRenderer
+                        botId={hedge.wrapperId}
+                        bot={bot}
+                        privacyMode={privacyMode}
+                        widgets={[
+                          {
+                            type: 'drawer-signal-alert',
+                            botId: hedge.wrapperId,
+                            props: {
+                              signalBot: signal,
+                              onTestSent: bumpSignalLog,
+                            },
+                          },
+                        ]}
+                      />
+                    ) : isHedge && hedge ? (
                       <div className="space-y-5">
                         {[
                           { key: 'long' as const, bot: hedge.longBot },

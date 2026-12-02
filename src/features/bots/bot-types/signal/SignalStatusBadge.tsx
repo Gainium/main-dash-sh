@@ -1,49 +1,41 @@
 import { AlertTriangle } from 'lucide-react';
 import React from 'react';
 
-import { Badge } from '@/components/ui/badge';
+import { Chip } from '@/components/ui/chip';
 import { Tooltip } from '@/components/ui/tooltip';
 import type { SignalBot } from '@/types/signalBot';
 
 import {
-  isSignalBotRunning,
   legProblemLabel,
   legProblemReason,
   signalLegProblem,
 } from './signalBotStatus';
 
 /**
- * Running / Stopped / Error / Archived badge for a Signal Bot container. A
- * running bot with a side that did not start (or stopped on an error) shows
- * which side is down instead of "Running", with the reason in the tooltip.
+ * Shown next to the standard status chip of a running Signal Bot when one of
+ * its sides did not start (or stopped on an error): which side is down, the
+ * reason in the tooltip. Nothing when both sides run or the bot is stopped.
  */
-export const SignalStatusBadge: React.FC<{
+export const SignalLegProblemChip: React.FC<{
   bot: Pick<SignalBot, 'status' | 'legProblem'>;
-}> = ({ bot }) => {
+  size?: 'xs' | 'sm';
+}> = ({ bot, size = 'xs' }) => {
   const problem = signalLegProblem(bot);
-  if (problem) {
-    return (
-      <Tooltip tooltip={legProblemReason(problem)}>
-        <Badge
-          variant={problem.status === 'error' ? 'error' : 'warning'}
-          className="gap-1 whitespace-nowrap"
-          data-testid="signal-leg-problem"
-        >
-          <AlertTriangle className="h-3 w-3" />
-          {legProblemLabel(problem)}
-        </Badge>
-      </Tooltip>
-    );
-  }
-  if (bot.status === 'error') return <Badge variant="error">Error</Badge>;
-  if (bot.status === 'archive') {
-    return <Badge variant="outline">Archived</Badge>;
-  }
-  return isSignalBotRunning(bot) ? (
-    <Badge variant="success">Running</Badge>
-  ) : (
-    <Badge variant="secondary">Stopped</Badge>
+  if (!problem) return null;
+  return (
+    <Tooltip tooltip={legProblemReason(problem)}>
+      <Chip
+        variant={problem.status === 'error' ? 'error' : 'warning'}
+        chipStyle="soft"
+        size={size}
+        className="whitespace-nowrap"
+        data-testid="signal-leg-problem"
+      >
+        <AlertTriangle className="h-3 w-3 shrink-0" />
+        {legProblemLabel(problem)}
+      </Chip>
+    </Tooltip>
   );
 };
 
-export default SignalStatusBadge;
+export default SignalLegProblemChip;

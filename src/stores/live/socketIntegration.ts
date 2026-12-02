@@ -23,6 +23,7 @@ import { useComboBotsStore } from './comboBotsStore';
 import { useHedgeDcaBotsStore } from './hedgeDcaBotsStore';
 import { useHedgeComboBotsStore } from './hedgeComboBotsStore';
 import { useDealStore } from './dealStore';
+import { dealEventBucket } from './dealEventBucket';
 import { useOrderStore } from './orderStore';
 import { useTransactionsStore } from './transactionsStore';
 import { useMinigridsStore, type ComboMinigrid } from './minigridsStore';
@@ -153,13 +154,9 @@ export function initializeSocketIntegration() {
     callback: (event: WebSocketEvent) => {
       if (!event.botId) return;
 
-      // Determine deal type from botType
-      const dealType =
-        event.botType === 'combo'
-          ? 'combo'
-          : event?.data?.['type'] === 'terminal'
-            ? 'terminal'
-            : 'dca';
+      // Hedge / Signal Bot leg deals have no bucket here (see dealEventBucket).
+      const dealType = dealEventBucket(event);
+      if (!dealType) return;
 
       useDealStore.getState().updateDealFromWebSocket(
         {

@@ -1,5 +1,10 @@
 /**
- * Hedge DCA bot — list page.
+ * Hedge DCA bot — list page. Also the Signal Bot list page (spec 347): a
+ * Signal Bot is a hedge DCA container of kind `signal`, so `/signal` renders
+ * this same page with `variant="signal"` — same header, stats, Bots/Deals
+ * toggle, table/cards, filters, bulk actions and drawer — with the Signal
+ * columns (one exchange, last signal, unread problems, a side that is down)
+ * in the standard slots.
  *
  * Wraps the data in the same `WidgetContainer` / `Widget` shell that the
  * regular `/bot` (Trading Bots) page uses, so the page chrome looks
@@ -8,12 +13,12 @@
  * the regular `BotCard`'s visual language. Backed by `useHedgeDcaBots`
  * which is store-driven and updates live via `socketIntegration`.
  *
- * Routes: `/hedge/bot`.
+ * Routes: `/hedge/bot`, `/signal` (variant `signal`).
  */
 import { PendingLiveValue } from '@/components/ui/pending-live-value';
 import { useReportingCurrency } from '@/hooks/useReportingCurrency';
 import { dcaBotProfitUsdForReporting } from '@/utils/bots/reportingProfit';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Archive, Bot, Plus } from 'lucide-react';
 import type { ColumnDef } from '@tanstack/react-table';
@@ -88,6 +93,16 @@ import { useAuthStore } from '@/stores/authStore';
 import { useIsReadOnly } from '@/lib/demoMode';
 import { BOT_METRIC_DESCRIPTIONS } from '@/lib/botMetricDescriptions';
 import { useAccountTimeZone } from '@/hooks/useAccountTimeZone';
+import CoinPair from '@/components/widgets/shared/CoinPair';
+import { useSignalBots } from '@/hooks/useSignalBots';
+import { InfoIcon, Tooltip } from '@/components/ui/tooltip';
+import {
+  SignalLastSignal,
+  SignalUnreadBadge,
+} from '@/features/bots/bot-types/signal/SignalLastSignal';
+import { SignalLegProblemChip } from '@/features/bots/bot-types/signal/SignalStatusBadge';
+import { SIGNAL_TOOLTIPS } from '@/features/bots/bot-types/signal/signalTooltips';
+import type { SignalListBot } from '@/types/signalBot';
 
 const HEDGE_BOTS_WIDGET_MOTION = {
   initial: { opacity: 0, y: 20 },
@@ -110,6 +125,39 @@ const HEDGE_BOTS_TABLE_MOTION = {
   animate: { opacity: 1, y: 0 },
   transition: { duration: 0.4, delay: 0.6 },
 };
+
+/** Which list this page renders: hedge DCA bots, or Signal Bots (spec 347). */
+export type HedgeDcaListVariant = 'hedge' | 'signal';
+
+const LIST_VARIANTS = {
+  hedge: {
+    title: 'Hedge DCA Bots',
+    basePath: '/hedge/bot',
+    tableId: 'hedge-dca-bots',
+    dealsWidgetId: 'hedge-dca-bot-deals',
+    loading: 'Loading hedge bots…',
+    noMatch: 'No hedge DCA bots match your filters.',
+    emptyTitle: 'No hedge DCA bots yet',
+    emptyArchivedTitle: 'No archived hedge DCA bots',
+    emptyDescription:
+      'Hedge DCA bots pair a long and short DCA position to profit from volatility while staying market-neutral. Create one to get started.',
+    createLabel: 'Create hedge DCA bot',
+    sharedTitle: 'Shared hedge bot',
+  },
+  signal: {
+    title: 'Signal Bots',
+    basePath: '/signal',
+    tableId: 'signal-bots',
+    dealsWidgetId: 'signal-bot-deals',
+    loading: 'Loading Signal Bots…',
+    noMatch: 'No Signal Bots match your filters.',
+    emptyTitle: 'No Signal Bots yet',
+    emptyArchivedTitle: 'No archived Signal Bots',
+    emptyDescription: undefined,
+    createLabel: 'New Signal Bot',
+    sharedTitle: 'Shared Signal Bot',
+  },
+} as const;
 
 const HEDGE_CARD_VIEW_BREAKPOINTS = {
   default: 1,
@@ -144,7 +192,8 @@ const formatPair = (bot: HedgeBot): string => {
 // Without the stable identity, the DataTable would unmount + remount
 // every card on each WS price update and the entrance animation would
 // flicker.
-type EnrichedHedgeBot = HedgeBot & {
+type EnrichedHedgeBot = HedgeBot &
+  Partial<Omit<SignalListBot, keyof HedgeBot>> & {
   __unPnl?: number | undefined;
   __unPnlPerc?: number | undefined;
   __totalProfitUsd?: number;
@@ -201,7 +250,59 @@ const HedgeDcaBotCardWrapper = ({
   );
 };
 
-const HedgeDcaBots = () => {
+// Same card, Signal Bot variant (stable module-level identity, see above).
+const SignalBotCardWrapper = ({
+  item,
+  index,
+}: {
+  item: EnrichedHedgeBot;
+  index: number;
+}) => {
+  const privacyMode = useUIStore((s) => s.privacyMode);
+  return (
+    <HedgeBotCard
+      item={item}
+      index={index}
+      botType={BotTypesEnum.hedgeDca}
+      signal={item as SignalListBot}
+      privacyMode={privacyMode}
+      unPnl={item.__unPnl}
+      unPnlPerc={item.__unPnlPerc}
+      totalProfitUsd={item.__totalProfitUsd}
+      currentCost={item.__currentCost}
+      maxCost={item.__maxCost}
+      avgDaily={item.__avgDaily}
+      avgDailyPerc={item.__avgDailyPerc}
+      annualizedReturn={item.__annualizedReturn}
+      {...(item.__legUsage ? { legUsage: item.__legUsage } : {})}
+      {...(item.__legCost ? { legCost: item.__legCost } : {})}
+      {...(item.__legMaxCost ? { legMaxCost: item.__legMaxCost } : {})}
+      {...(item.__legUnPnl ? { legUnPnl: item.__legUnPnl } : {})}
+      unPnlPending={item.__unPnlPending}
+      {...(item.__legUnPnlPending
+        ? { legUnPnlPending: item.__legUnPnlPending }
+        : {})}
+      {...(item.__legUnPnlPerc ? { legUnPnlPerc: item.__legUnPnlPerc } : {})}
+    />
+  );
+};
+
+const signalLegExchange = (row: HedgeBot) => {
+  const leg =
+    row.bots?.find((b) => b.settings?.strategy === StrategyEnum.long) ??
+    row.bots?.[0];
+  return leg;
+};
+
+const HedgeDcaBots = () => <HedgeDcaBotsList variant="hedge" />;
+
+export const HedgeDcaBotsList = ({
+  variant = 'hedge',
+}: {
+  variant?: HedgeDcaListVariant;
+}) => {
+  const isSignal = variant === 'signal';
+  const copy = LIST_VARIANTS[variant];
   // Hedge bots are a premium-only feature.
   // The premium check fires AFTER all the data hooks so React's hook
   // count stays stable across `isPremium` transitions — the wasted
@@ -217,8 +318,9 @@ const HedgeDcaBots = () => {
   // real paper/live mode authoritative over the global toggle so a refresh
   // doesn't flip to the wrong mode and make the bot vanish (community thread
   // 4893, the hedge instance of 4872).
+  // (Signal Bots are not answered by the hedge DCA lookup the guard probes.)
   useBotModeGuard(selectedBotId ?? undefined, BotTypesEnum.hedgeDca, {
-    enabled: !!selectedBotId,
+    enabled: !!selectedBotId && !isSignal,
   });
 
   // Archived view: the "Show Archived" toggle swaps the list query between the
@@ -230,12 +332,27 @@ const HedgeDcaBots = () => {
     () => ({ status: showArchived ? (['archive'] as const) : [] }),
     [showArchived]
   );
+  const hedgeList = useHedgeDcaBots(
+    hedgeBotsFilter as Parameters<typeof useHedgeDcaBots>[0],
+    !isSignal
+  );
+  const signalList = useSignalBots({
+    archived: showArchived,
+    enabled: isSignal,
+  });
   const {
     bots: canonicalBots,
     isLoading,
     total: canonicalTotal,
     data: canonicalResponse,
-  } = useHedgeDcaBots(hedgeBotsFilter as Parameters<typeof useHedgeDcaBots>[0]);
+  } = isSignal
+    ? {
+        bots: signalList.bots as HedgeBot[],
+        isLoading: signalList.isLoading,
+        total: signalList.total,
+        data: signalList.data,
+      }
+    : hedgeList;
   const canonicalLoaded = Array.isArray(
     (canonicalResponse as { data?: unknown[] } | null)?.data
   )
@@ -248,12 +365,13 @@ const HedgeDcaBots = () => {
     canonical: {
       bots: canonicalBots,
       total: canonicalTotal,
-      isPartial: isPartialList(canonicalLoaded, canonicalTotal),
+      // The Signal Bot list is never capped (no server paging fallback).
+      isPartial: !isSignal && isPartialList(canonicalLoaded, canonicalTotal),
       loadedCount: canonicalLoaded,
     },
     statuses: showArchived ? ['archive'] : CANONICAL_DCA_STATUSES,
     fields: HEDGE_BOT_SERVER_FIELDS,
-    tableId: 'hedge-dca-bots',
+    tableId: copy.tableId,
     searchable: false,
   });
   const bots = botListPaging.bots;
@@ -310,7 +428,7 @@ const HedgeDcaBots = () => {
   // Server-accurate per-leg unrealized (the client price calc reads 0 for
   // bots on price-feed-less exchanges like Kraken futures). Overrides the
   // unrealized fields below so cards + table match the drawer.
-  const legUnrealized = useHedgeLegUnrealized(false);
+  const legUnrealized = useHedgeLegUnrealized(false, true, isSignal);
 
   const enrichedBots = useMemo<EnrichedHedgeBot[]>(
     () =>
@@ -397,6 +515,22 @@ const HedgeDcaBots = () => {
   });
   const selectedHedgeBot = drawerBot.bot ?? null;
 
+  // A Signal Bot is stored as a hedge DCA container, so a link built from its
+  // hedge type (a bot notification, an old bookmark) lands here: send it to
+  // the Signal Bot page.
+  const signalLookup = useSignalBots({
+    enabled: !isSignal && !!selectedBotId && drawerBot.notFound,
+  });
+  const isSignalBotId =
+    !isSignal &&
+    !!selectedBotId &&
+    signalLookup.bots.some((b) => b._id === selectedBotId);
+  useEffect(() => {
+    if (isSignalBotId && selectedBotId) {
+      navigate(`/signal/view/${selectedBotId}`, { replace: true });
+    }
+  }, [isSignalBotId, selectedBotId, navigate]);
+
   // Both legs transformed via the same formula the trading-bots page uses.
   // The drawer renders them together (combined view, no leg switcher).
   const { longBot, shortBot } = useMemo(() => {
@@ -460,12 +594,12 @@ const HedgeDcaBots = () => {
   const bulk = useBulkBotRunner(toBulkRef);
 
   const handleSelectBot = useCallback(
-    (botId: string) => navigate(`/hedge/bot/view/${botId}`),
-    [navigate]
+    (botId: string) => navigate(`${copy.basePath}/view/${botId}`),
+    [navigate, copy.basePath]
   );
   const handleCloseDrawer = useCallback(
-    () => navigate('/hedge/bot'),
-    [navigate]
+    () => navigate(copy.basePath),
+    [navigate, copy.basePath]
   );
 
   // ----- Deals tab -----
@@ -502,6 +636,7 @@ const HedgeDcaBots = () => {
         ? DCADealStatusEnum.closed
         : DCADealStatusEnum.open,
     enabled: pageTab === 'deals',
+    ...(isSignal ? { signal: true } : {}),
   });
 
   const hedgeDealsAsOpenTrades = useMemo(
@@ -512,6 +647,7 @@ const HedgeDcaBots = () => {
         ...dcaDealToOpenTrade(deal),
         hedge: true,
       })),
+    // (A Signal Bot deal maps to type 'Signal' in dcaDealToOpenTrade.)
     [hedgeDealsForTab]
   );
 
@@ -528,9 +664,24 @@ const HedgeDcaBots = () => {
           description: BOT_METRIC_DESCRIPTIONS.hedge.pair,
         },
         accessorFn: (row) => formatPair(row),
-        cell: ({ getValue }) => (
-          <span className="font-medium">{getValue() as string}</span>
-        ),
+        cell: ({ row }) => {
+          const value = row.original.symbol?.[0]?.value;
+          if (!value) return <span className="text-muted-foreground">—</span>;
+          const symbols = (row.original.symbol ?? [])
+            .map((s) => s.value?.symbol)
+            .filter((s): s is string => !!s);
+          return (
+            <CoinPair
+              baseAsset={value.baseAsset}
+              quoteAsset={value.quoteAsset}
+              symbols={symbols}
+              maxDisplay={3}
+              iconSize="sm"
+              showText
+              layout="horizontal"
+            />
+          );
+        },
       },
       {
         id: 'name',
@@ -542,9 +693,14 @@ const HedgeDcaBots = () => {
           description: BOT_METRIC_DESCRIPTIONS.hedge.name,
         },
         accessorFn: hedgeBotName,
-        cell: ({ getValue }) => (
-          <span className="truncate" title={getValue() as string}>
-            {getValue() as string}
+        cell: ({ getValue, row }) => (
+          <span className="flex min-w-0 items-center gap-xs">
+            <span className="truncate" title={getValue() as string}>
+              {getValue() as string}
+            </span>
+            {isSignal ? (
+              <SignalUnreadBadge count={row.original.unreadProblems} />
+            ) : null}
           </span>
         ),
       },
@@ -557,13 +713,61 @@ const HedgeDcaBots = () => {
         },
         accessorFn: (row) => row.status,
         cell: ({ getValue, row }) => (
-          <StatusChip
-            status={getValue() as string}
-            size="sm"
-            botId={row.original._id}
-          />
+          <span className="flex items-center gap-xs">
+            <StatusChip
+              status={getValue() as string}
+              size="sm"
+              botId={row.original._id}
+            />
+            {isSignal ? <SignalLegProblemChip bot={row.original} /> : null}
+          </span>
         ),
       },
+      ...(isSignal
+        ? ([
+      {
+        id: 'exchange',
+        header: 'Exchange',
+        meta: {
+          filterType: 'array' as const,
+          description: SIGNAL_TOOLTIPS.exchange,
+        },
+        accessorFn: (row) => signalLegExchange(row)?.exchange ?? '',
+        cell: ({ row }) => {
+          const leg = signalLegExchange(row.original);
+          if (!leg?.exchangeUUID) return '—';
+          return (
+            <ExchangeChip
+              exchangeId={leg.exchangeUUID}
+              {...(leg.exchange ? { provider: leg.exchange } : {})}
+              size="xs"
+              chipStyle="ghost"
+            />
+          );
+        },
+      },
+      {
+        id: 'lastSignal',
+        header: () => (
+          <span className="inline-flex items-center gap-1">
+            Last signal
+            <Tooltip tooltip={SIGNAL_TOOLTIPS.lastSignal}>
+              <InfoIcon />
+            </Tooltip>
+          </span>
+        ),
+        meta: {
+          filterType: 'date' as const,
+          description: SIGNAL_TOOLTIPS.lastSignal,
+        },
+        accessorFn: (row) => row.lastSignal?.at ?? undefined,
+        sortUndefined: 'last',
+        cell: ({ row }) => (
+          <SignalLastSignal last={row.original.lastSignal} showSymbol />
+        ),
+      },
+          ] as ColumnDef<EnrichedHedgeBot>[])
+        : ([
       {
         id: 'longExchange',
         header: 'Long exchange',
@@ -620,6 +824,7 @@ const HedgeDcaBots = () => {
           );
         },
       },
+          ] as ColumnDef<EnrichedHedgeBot>[])),
       {
         id: 'deals',
         header: 'Deals',
@@ -997,7 +1202,7 @@ const HedgeDcaBots = () => {
     // (the unrealized values are baked into `enrichedBots`). The only reactive
     // dep is privacyMode, which the profit/PnL cells honor by masking values,
     // plus the account zone the Created cell renders its day in.
-    [privacyMode, accountTimeZone, formatUsd]
+    [privacyMode, accountTimeZone, formatUsd, isSignal]
   );
   // Server mode only honours sorts/filters with a server field.
   const serverColumns = useMemo(
@@ -1005,7 +1210,7 @@ const HedgeDcaBots = () => {
     [columns]
   );
 
-  if (!isPremium) {
+  if (!isPremium && !isSignal) {
     return (
       <MainLayout pageTitle="Hedge DCA Bots" activePage="/hedge/bot">
         <PremiumUpgrade
@@ -1022,13 +1227,16 @@ const HedgeDcaBots = () => {
     const sharedOwnerId =
       (selectedHedgeBot as unknown as { userId?: string })?.userId;
     return (
-      <MainLayout pageTitle="Shared hedge bot" activePage="/hedge/bot">
+      <MainLayout pageTitle={copy.sharedTitle} activePage={copy.basePath}>
         {drawerPrimaryBot && selectedHedgeBot && hedgeDrawerContext ? (
           <BotDetailsDrawer
             type={BotTypesEnum.hedgeDca}
             bot={drawerPrimaryBot}
             parentBotId={selectedHedgeBot._id}
             hedge={hedgeDrawerContext}
+            {...(isSignal
+              ? { signal: selectedHedgeBot as unknown as SignalListBot }
+              : {})}
             open
             privacyMode={privacyMode}
             onClose={handleCloseDrawer}
@@ -1050,7 +1258,7 @@ const HedgeDcaBots = () => {
   }
 
   return (
-    <MainLayout pageTitle="Hedge DCA Bots" activePage="/hedge/bot">
+    <MainLayout pageTitle={copy.title} activePage={copy.basePath}>
       <div className="flex h-full min-h-0 flex-col">
         <WidgetContainer
           layout="flex"
@@ -1078,7 +1286,7 @@ const HedgeDcaBots = () => {
                 >
                   {/* Small screens: title + New stacked, stats row below */}
                   <div className="flex items-center justify-between gap-xs sm:hidden">
-                    <h2 className="text-xl font-semibold">Hedge DCA Bots</h2>
+                    <h2 className="text-xl font-semibold">{copy.title}</h2>
                     {botListPaging.partial && (
                       <PartialCount
                         shown={botListPaging.partial.shown}
@@ -1105,7 +1313,7 @@ const HedgeDcaBots = () => {
                       ) : (
                         <MotionButton
                           variant="default"
-                          onClick={() => navigate('/hedge/bot/new')}
+                          onClick={() => navigate(`${copy.basePath}/new`)}
                         >
                           <Plus className="h-4 w-4" />
                           New
@@ -1124,7 +1332,7 @@ const HedgeDcaBots = () => {
 
                   {/* Large screens: title, stats and button on a single row */}
                   <div className="hidden sm:grid sm:grid-cols-[auto_1fr_auto] sm:items-center w-full">
-                    <h2 className="text-xl font-semibold">Hedge DCA Bots</h2>
+                    <h2 className="text-xl font-semibold">{copy.title}</h2>
                     {botListPaging.partial && (
                       <PartialCount
                         shown={botListPaging.partial.shown}
@@ -1158,7 +1366,7 @@ const HedgeDcaBots = () => {
                       ) : (
                         <MotionButton
                           variant="default"
-                          onClick={() => navigate('/hedge/bot/new')}
+                          onClick={() => navigate(`${copy.basePath}/new`)}
                         >
                           <Plus className="h-4 w-4" />
                           New
@@ -1177,7 +1385,7 @@ const HedgeDcaBots = () => {
                   {...HEDGE_BOTS_TABLE_MOTION}
                 >
                     <DataTable
-                      tableId="hedge-dca-bots"
+                      tableId={copy.tableId}
                       columns={serverColumns}
                       serverSide={botListPaging.serverSide}
                       data={enrichedBots}
@@ -1186,13 +1394,17 @@ const HedgeDcaBots = () => {
                       enableGlobalFilter
                       enableColumnFilters
                       enableQuickFilterBar
-                      quickFilterBarStorageKey="hedge-dca-bots-filters"
+                      quickFilterBarStorageKey={`${copy.tableId}-filters`}
                       enableColumnVisibility
                       defaultColumnVisibility={{ botId: false, positionValue: false }}
                       enableSorting
                       enableCardView
                       defaultView="cards"
-                      cardComponent={HedgeDcaBotCardWrapper}
+                      cardComponent={
+                        isSignal
+                          ? SignalBotCardWrapper
+                          : HedgeDcaBotCardWrapper
+                      }
                       cardViewBreakpoints={HEDGE_CARD_VIEW_BREAKPOINTS}
                       cardViewGap={16}
                       showPagination
@@ -1235,9 +1447,7 @@ const HedgeDcaBots = () => {
                         </Button>
                       }
                       emptyMessage={
-                        isLoading
-                          ? 'Loading hedge bots…'
-                          : 'No hedge DCA bots match your filters.'
+                        isLoading ? copy.loading : copy.noMatch
                       }
                       emptyContent={
                         isLoading ? undefined : (
@@ -1252,13 +1462,13 @@ const HedgeDcaBots = () => {
                             }
                             title={
                               showArchived
-                                ? 'No archived hedge DCA bots'
-                                : 'No hedge DCA bots yet'
+                                ? copy.emptyArchivedTitle
+                                : copy.emptyTitle
                             }
                             description={
                               showArchived
                                 ? 'Bots you archive move here. Un-archive one to bring it back to your active list.'
-                                : 'Hedge DCA bots pair a long and short DCA position to profit from volatility while staying market-neutral. Create one to get started.'
+                                : copy.emptyDescription
                             }
                             action={
                               showArchived
@@ -1268,8 +1478,9 @@ const HedgeDcaBots = () => {
                                       setShowArchived((prev) => !prev),
                                   }
                                 : {
-                                    label: 'Create hedge DCA bot',
-                                    onClick: () => navigate('/hedge/bot/new'),
+                                    label: copy.createLabel,
+                                    onClick: () =>
+                                      navigate(`${copy.basePath}/new`),
                                     icon: <Plus className="w-5 h-5" />,
                                   }
                             }
@@ -1297,7 +1508,7 @@ const HedgeDcaBots = () => {
                 >
                   <OpenOrdersWidget
                     pinHeaderOnPageScroll
-                    widgetId="hedge-dca-bot-deals"
+                    widgetId={copy.dealsWidgetId}
                     data={{ trades: hedgeDealsAsOpenTrades }}
                     rawDeals={hedgeDealsForTab}
                     enableStatusToggle={true}
@@ -1322,6 +1533,9 @@ const HedgeDcaBots = () => {
                 bot={drawerPrimaryBot}
                 parentBotId={selectedHedgeBot._id}
                 hedge={hedgeDrawerContext}
+                {...(isSignal
+                  ? { signal: selectedHedgeBot as unknown as SignalListBot }
+                  : {})}
                 open
                 privacyMode={privacyMode}
                 onClose={handleCloseDrawer}

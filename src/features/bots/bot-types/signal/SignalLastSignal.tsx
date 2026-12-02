@@ -9,10 +9,12 @@ import { Badge } from '@/components/ui/badge';
 import { Tooltip } from '@/components/ui/tooltip';
 import type { SignalLastSignal as LastSignal } from '@/types/signalBot';
 
-import { formatAgo, outcomeMeta, outcomeTextClass } from './signalLogFormat';
+import { formatEventTime } from '@/components/widgets/bots/drawer/eventFeedFormat';
+
+import { outcomeMeta, outcomeTextClass, toMs } from './signalLogFormat';
 import { SIGNAL_TOOLTIPS } from './signalTooltips';
 
-/** Re-renders every 30 s so "2m ago" stays current. */
+/** Re-renders every 30 s so "2m ago" stays current (same wording as Events). */
 const useNow = (intervalMs = 30_000) => {
   const [now, setNow] = React.useState(() => Date.now());
   React.useEffect(() => {
@@ -26,7 +28,7 @@ export const SignalLastSignal: React.FC<{
   last?: LastSignal | null;
   showSymbol?: boolean;
 }> = ({ last, showSymbol = false }) => {
-  const now = useNow();
+  useNow();
   if (!last?.at) {
     return (
       <span className="text-muted-foreground" data-testid="signal-last-none">
@@ -46,7 +48,7 @@ export const SignalLastSignal: React.FC<{
     <Tooltip tooltip={tip}>
       <span className="whitespace-nowrap" data-testid="signal-last">
         {showSymbol && last.symbol ? `${last.symbol} · ` : ''}
-        {formatAgo(last.at, now)}
+        {formatEventTime(toMs(last.at) ?? 0)}
         {label ? (
           <>
             {' · '}

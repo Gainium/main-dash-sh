@@ -19,14 +19,14 @@ import {
   singleFilterStatus,
   type ServerFilterSpec,
 } from '../lib/botList/serverFilters';
-import type { ComboDeals, DCADeals } from '../types';
+import { DCATypeEnum, type ComboDeals, type DCADeals } from '../types';
 import type { GridBot } from '../types/gridBot';
 import { useAccountTimeZone } from './useAccountTimeZone';
 import { useDealFilterBackend } from './useDealListServerSupport';
 import { useGraphQL } from './useGraphQL';
 import { useServerTableQuery } from './useServerTableQuery';
 
-export type ClosedTradeKind = 'dca' | 'terminal' | 'combo' | 'grid';
+export type ClosedTradeKind = 'dca' | 'terminal' | 'combo' | 'grid' | 'signal';
 
 interface ClosedTradeListData {
   order: { kind: ClosedTradeKind; id: string }[];
@@ -34,6 +34,8 @@ interface ClosedTradeListData {
   terminal: DCADeals[];
   combo: ComboDeals[];
   grid: GridBot[];
+  /** Signal Bot deals (spec 347); absent on a backend without them. */
+  signal?: DCADeals[] | null;
 }
 
 const CLOSED_TRADES_SORT_TOOLTIP =
@@ -45,6 +47,7 @@ const EMPTY: ClosedTradeListData = {
   terminal: [],
   combo: [],
   grid: [],
+  signal: [],
 };
 
 export interface ClosedTrades extends ClosedTradeListData {
@@ -111,6 +114,10 @@ export function useClosedTrades(opts: {
     'closedTradeList',
     dealQueries.closedTradeList({ dataGridInput: toBotDataGridInput(fetchSq) }),
     {
+      fallbackQuery: dealQueries.closedTradeList(
+        { dataGridInput: toBotDataGridInput(fetchSq) },
+        false
+      ),
       paperContext,
       // A filter waiting on the backend probe holds the fetch.
       enabled: enabled && !fetchSq.filtersPending,
@@ -119,7 +126,18 @@ export function useClosedTrades(opts: {
     }
   );
   const ok = result.data?.status === 'OK';
-  const data = ok && result.data?.data ? result.data.data : EMPTY;
+  const raw = ok && result.data?.data ? result.data.data : EMPTY;
+  // The deal type is not in the deal selection: mark the Signal Bot deals.
+  const data = useMemo(
+    () =>
+      raw.signal?.length
+        ? {
+            ...raw,
+            signal: raw.signal.map((d) => ({ ...d, type: DCATypeEnum.signal })),
+          }
+        : raw,
+    [raw]
+  );
   const total = ok ? Number((result.data as { total?: number }).total ?? 0) : 0;
 
   const serverSide = useMemo<DataTableServerSide>(

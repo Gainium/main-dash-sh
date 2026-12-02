@@ -49,4 +49,7 @@ export type DrawerWidgetType =
   | 'drawer-combo-overview'
   | 'drawer-general-info'
   | 'drawer-bot-settings'
+  // Signal Bot (spec 347): the alert message panel and the signal history.
+  | 'drawer-signal-alert'
+  | 'drawer-signal-log'
   | 'drawer-unsupported';

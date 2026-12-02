@@ -8,7 +8,6 @@ import {
   visibleManualActions,
 } from '@/features/bots/bot-types/signal/signalAlertTemplates';
 import {
-  formatAgo,
   formatLag,
   isLagOverLimit,
   outcomeTextClass,
@@ -312,12 +311,7 @@ describe('Signal log formatting', () => {
     expect(isLagOverLimit(999_000, 0)).toBe(false);
   });
 
-  it('formats "ago" and outcome colours', () => {
-    const now = Date.parse('2026-12-02T10:00:00Z');
-    expect(formatAgo(now - 120_000, now)).toBe('2m ago');
-    expect(formatAgo(now - 10_000, now)).toBe('just now');
-    expect(formatAgo('2026-12-02T07:00:00Z', now)).toBe('3h ago');
-    expect(formatAgo(null, now)).toBe('');
+  it('outcome colours', () => {
     expect(outcomeTextClass('executed')).toBe('text-profit');
     expect(outcomeTextClass('refused')).toBe('text-loss');
   });

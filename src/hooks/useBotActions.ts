@@ -28,6 +28,8 @@ import {
   buildBotEditRoute,
   buildBotListRoute,
   buildBotViewRoute,
+  signalBotEditRoute,
+  signalBotViewRoute,
 } from '@/utils/bots/navigation';
 import { getTargetStatus } from '@/utils/botStatusUtils';
 import {
@@ -418,7 +420,12 @@ export function useBotActions(
 
     switch (id) {
       case 'openNewTab':
-        window.open(buildBotViewRoute(type, target.id), '_blank');
+        window.open(
+          target.signal
+            ? signalBotViewRoute(target.id)
+            : buildBotViewRoute(type, target.id),
+          '_blank'
+        );
         return;
       case 'star':
         toggleStar(target.id);
@@ -451,7 +458,11 @@ export function useBotActions(
         setReverseModalOpen(true);
         return;
       case 'edit':
-        go(buildBotEditRoute(type, target.id));
+        go(
+          target.signal
+            ? signalBotEditRoute(target.id)
+            : buildBotEditRoute(type, target.id)
+        );
         return;
       // Clone always opens the pre-filled create page, so the pair and
       // exchange stay editable before anything is saved.

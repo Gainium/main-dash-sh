@@ -1622,6 +1622,8 @@ export const TradeCard: React.FC<TradeCardProps> = React.memo((props) => {
       'Hedge Combo': BotTypesEnum.hedgeCombo,
       Grid: BotTypesEnum.grid,
       Terminal: BotTypesEnum.terminal,
+      // A Signal Bot deal (spec 347) wears the Signal chip.
+      Signal: 'signal' as BotTypesEnum,
       dca: BotTypesEnum.dca,
       combo: BotTypesEnum.combo,
       hedgeDca: BotTypesEnum.hedgeDca,

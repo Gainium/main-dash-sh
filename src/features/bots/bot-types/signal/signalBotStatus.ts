@@ -47,3 +47,19 @@ export const signalBotProfitUsd = (
     .filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
   return vals.length ? vals.reduce((a, b) => a + b, 0) : undefined;
 };
+
+/** The pairs (exchange symbols) of a Signal Bot, from its container. */
+export const signalBotPairSymbols = (bot: {
+  symbol?: { value?: { symbol?: string } }[] | null;
+}): string[] =>
+  (bot.symbol ?? [])
+    .map((s) => s.value?.symbol)
+    .filter((s): s is string => !!s);
+
+/** The exchange a Signal Bot trades on (both sides share it). */
+export const signalBotExchange = (bot: {
+  bots?: { exchange?: string | null }[] | null;
+}): string | undefined => {
+  const exchange = bot.bots?.find((leg) => leg.exchange)?.exchange;
+  return exchange ? String(exchange) : undefined;
+};

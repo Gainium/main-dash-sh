@@ -68,16 +68,23 @@ export const botEventTypesLabel = (types: BotEventType[]): string =>
 /** Exact `event` names the bot engines write for order activity. */
 const ORDER_EVENT_NAMES = ['Order', 'Order error', 'Take Profit', 'Stop Loss'];
 
-export interface BotEventFilters {
+/**
+ * The filter state of an events-style feed (the bot Events widget, the Signal
+ * Bot's signal history): search, a type multi-select, one pair and a time
+ * range. `T` is the type value (event types, or signal outcomes).
+ */
+export interface EventFeedFilters<T extends string = string> {
   search: string;
   /** Selected types; empty = all types. */
-  types: BotEventType[];
-  /** Exchange symbol as stored on the event (e.g. `BTCUSDT`), or '' for all. */
+  types: T[];
+  /** Exchange symbol as stored on the row (e.g. `BTCUSDT`), or '' for all. */
   symbol: string;
   /** `datetime-local` input values (local time), or ''. */
   from: string;
   to: string;
 }
+
+export type BotEventFilters = EventFeedFilters<BotEventType>;
 
 export const EMPTY_BOT_EVENT_FILTERS: BotEventFilters = {
   search: '',
@@ -88,7 +95,9 @@ export const EMPTY_BOT_EVENT_FILTERS: BotEventFilters = {
 };
 
 /** Number of structured filters set (search excluded — it's always visible). */
-export const countActiveBotEventFilters = (f: BotEventFilters): number =>
+export const countActiveBotEventFilters = (
+  f: EventFeedFilters<string>
+): number =>
   (f.types.length ? 1 : 0) + (f.symbol ? 1 : 0) + (f.from || f.to ? 1 : 0);
 
 const toIso = (local: string): string | null => {

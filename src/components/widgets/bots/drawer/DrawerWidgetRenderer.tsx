@@ -29,6 +29,8 @@ import {
   DrawerWebhookInfo,
   type DrawerWidgetType,
 } from './index';
+import { DrawerSignalAlert } from '@/features/bots/bot-types/signal/drawer/DrawerSignalAlert';
+import { DrawerSignalLog } from '@/features/bots/bot-types/signal/drawer/DrawerSignalLog';
 
 export interface DrawerWidget {
   type: DrawerWidgetType;
@@ -101,6 +103,14 @@ const WIDGET_COMPONENTS: Record<
   'drawer-combo-overview': DrawerComboOverview,
   'drawer-general-info': DrawerGeneralInfo,
   'drawer-bot-settings': DrawerBotSettings,
+  'drawer-signal-alert': DrawerSignalAlert as unknown as React.FC<{
+    widgetId: string;
+    botId: string;
+  }>,
+  'drawer-signal-log': DrawerSignalLog as unknown as React.FC<{
+    widgetId: string;
+    botId: string;
+  }>,
   'drawer-unsupported': DrawerUnsupported,
 };
 

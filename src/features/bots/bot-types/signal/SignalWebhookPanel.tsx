@@ -15,7 +15,6 @@ import React from 'react';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   Select,
   SelectContent,
@@ -225,26 +224,24 @@ export const SignalWebhookPanel: React.FC<SignalWebhookPanelProps> = ({
   const canTest = !!testPair;
 
   return (
-    <Card className="space-y-md" data-testid="signal-webhook-panel">
-      <CardHeader className="p-0">
-        <div className="flex flex-col gap-sm sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-          <CardTitle className="text-base">Alert message</CardTitle>
-          {paperContext !== undefined ? (
-            <Tooltip tooltip={SIGNAL_TOOLTIPS.tradingMode}>
-              <Badge variant={paperContext ? 'outline' : 'default'}>
-                {paperContext ? 'Paper trading' : 'Live trading'}
-              </Badge>
-            </Tooltip>
-          ) : null}
-        </div>
-      </CardHeader>
-      <CardContent className="space-y-md px-0">
+    <div className="space-y-md" data-testid="signal-webhook-panel">
+      <div className="space-y-md">
         <div className="space-y-xs">
           <div className="flex items-center gap-xs text-sm font-medium">
             Webhook URL
             <Tooltip tooltip={SIGNAL_TOOLTIPS.webhookUrl}>
               <InfoIcon />
             </Tooltip>
+            {paperContext !== undefined ? (
+              <Tooltip tooltip={SIGNAL_TOOLTIPS.tradingMode}>
+                <Badge
+                  variant={paperContext ? 'outline' : 'default'}
+                  className="ml-auto"
+                >
+                  {paperContext ? 'Paper trading' : 'Live trading'}
+                </Badge>
+              </Tooltip>
+            ) : null}
           </div>
           <div className="flex gap-xs items-start">
             <div className="flex-1 rounded-lg border border-dashed border-border/60 bg-muted/40 p-sm">
@@ -349,8 +346,8 @@ export const SignalWebhookPanel: React.FC<SignalWebhookPanelProps> = ({
             ))}
           </TabsContent>
         </Tabs>
-      </CardContent>
-    </Card>
+      </div>
+    </div>
   );
 };
 

@@ -45,7 +45,12 @@ import logger from '../lib/loggerInstance';
 import { useAuthStore } from '../stores/authStore';
 import { useUIStore } from '../stores/uiStore';
 import type { ComboDeal } from './useComboDeals';
-import type { DCADeals, DCADealStatusEnum, GridFilterItem } from '../types';
+import {
+  DCATypeEnum,
+  type DCADeals,
+  type DCADealStatusEnum,
+  type GridFilterItem,
+} from '../types';
 import { useCacheKey } from './useCacheKey';
 import { type DcaDealsResponse } from './useDcaDeals';
 import { useShareContext } from './useShareContext';
@@ -77,6 +82,11 @@ export interface UseHedgeDealsFilter {
   botId?: string;
   /** Several leg ids (e.g. both legs of one wrapper), sent as a `botId isAnyOf` filter. */
   botIds?: string[];
+  /**
+   * Signal Bot deals instead of hedge DCA deals (spec 347). The server keeps
+   * the two apart: without it the list never holds a Signal Bot deal.
+   */
+  signal?: boolean;
   paperContext?: boolean;
   enabled?: boolean;
 }
@@ -117,6 +127,7 @@ function useHedgeDealsInternal(
     ];
     return {
       ...(filter?.botId ? { botId: filter.botId } : {}),
+      ...(filter?.signal && !isCombo ? { signal: true } : {}),
       dataGridInput: {
         page: 0,
         pageSize: HEDGE_DEAL_PAGE_SIZE,
@@ -124,7 +135,7 @@ function useHedgeDealsInternal(
         filterModel: { items },
       },
     };
-  }, [filter?.status, filter?.botId, botIdsKey]);
+  }, [filter?.status, filter?.botId, filter?.signal, isCombo, botIdsKey]);
 
   const paperContextOverride =
     typeof filter?.paperContext === 'boolean' ? filter.paperContext : undefined;
@@ -222,18 +233,27 @@ function useHedgeDealsInternal(
     },
   });
 
+  const isSignal = !!filter?.signal && !isCombo;
   const deals = useMemo(() => {
     // Prefer the completed react-query result (warm cache resolves instantly);
     // fall back to the page-by-page stream while a cold fetch is still in
     // flight so the table fills incrementally instead of blocking on the full
     // multi-page fetch. `isFetching` gates the "still loading" indicator.
     const result = queryResult.data?.data?.result;
-    if (Array.isArray(result) && result.length > 0) return result;
-    if (queryResult.isFetching && streamedDeals.length > 0) {
-      return streamedDeals;
-    }
-    return Array.isArray(result) ? result : streamedDeals;
-  }, [queryResult.data, queryResult.isFetching, streamedDeals]);
+    const rows =
+      Array.isArray(result) && result.length > 0
+        ? result
+        : queryResult.isFetching && streamedDeals.length > 0
+          ? streamedDeals
+          : Array.isArray(result)
+            ? result
+            : streamedDeals;
+    // The deal type is not in the deal selection: a Signal Bot list's rows
+    // are Signal Bot deals (`type: signal`), which is what labels them.
+    return isSignal
+      ? rows.map((d) => ({ ...d, type: DCATypeEnum.signal }))
+      : rows;
+  }, [queryResult.data, queryResult.isFetching, streamedDeals, isSignal]);
 
   return {
     deals,

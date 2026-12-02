@@ -20,6 +20,7 @@ import type {
 /** Structural view of the bot fields the adapters read. */
 interface BotLikeShape {
   _id?: string;
+  kind?: string;
   id?: string;
   name?: string;
   status?: string;
@@ -137,7 +138,12 @@ export function toBotRef(
     ...(kind === 'dca' || kind === 'combo'
       ? { reverse: reverseContext(shape) }
       : {}),
-    ...(isHedge ? { hedge: { spot: isSpotHedge(shape) } } : {}),
+    // A Signal Bot starts like any bot: its sides follow the signals, there
+    // is no per-leg start action to choose.
+    ...(isHedge
+      ? { hedge: { spot: shape.kind !== 'signal' && isSpotHedge(shape) } }
+      : {}),
+    ...(isHedge && shape.kind === 'signal' ? { signal: true } : {}),
     raw: bot,
   };
 }
@@ -177,8 +183,14 @@ export function toHedgeDrawerBotRef(params: {
   wrapper?: unknown;
   paper?: boolean;
 }): BotRef {
+  const kind = (params.wrapper as { kind?: string } | undefined)?.kind;
   const ref = toBotRef(
-    { _id: params.wrapperId, status: params.wrapperStatus, bots: params.legs },
+    {
+      _id: params.wrapperId,
+      status: params.wrapperStatus,
+      bots: params.legs,
+      ...(kind ? { kind } : {}),
+    },
     params.kind,
     {
       name: params.name,

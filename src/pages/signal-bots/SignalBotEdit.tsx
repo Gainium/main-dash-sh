@@ -1,12 +1,13 @@
 /**
- * Signal Bot — edit page. Route: `/signal/edit/:id`.
+ * Signal Bot — edit page. Route: `/signal/edit/:id`. The standard bot page
+ * layout (chart, form, insights with the bot's signals and alert message).
  */
 import React from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 
 import MainLayout from '@/components/layout/MainLayout';
 import EmptyState from '@/components/ui/empty-state';
-import { SignalBotForm } from '@/features/bots/bot-types/signal/form/SignalBotForm';
+import { SignalBotFormLayout } from '@/features/bots/bot-types/signal/form/SignalBotFormLayout';
 import {
   formFromSignalBot,
   toChangeSignalBotInput,
@@ -14,6 +15,7 @@ import {
 } from '@/features/bots/bot-types/signal/form/signalFormModel';
 import { useChangeSignalBot, useSignalBot } from '@/hooks/useSignalBots';
 import { toast } from '@/lib/toast';
+import { signalBotViewRoute } from '@/utils/bots/navigation';
 import { SignalAccessGuard } from './SignalAccessGuard';
 
 const SignalBotEditBody: React.FC<{ id: string }> = ({ id }) => {
@@ -41,24 +43,22 @@ const SignalBotEditBody: React.FC<{ id: string }> = ({ id }) => {
     change.mutate(toChangeSignalBotInput(id, form, futures), {
       onSuccess: () => {
         toast.success('Signal Bot saved');
-        navigate(`/signal/${id}`);
+        navigate(signalBotViewRoute(id));
       },
     });
   };
 
   return (
-    <div className="mx-auto w-full max-w-4xl p-sm sm:p-md">
-      <SignalBotForm
-        // Remount when the stored bot arrives so the form starts from it.
-        key={bot?._id}
-        mode="edit"
-        initial={initial}
-        saving={change.isPending}
-        submitError={change.error?.message ?? null}
-        onSubmit={handleSubmit}
-        onCancel={() => navigate(`/signal/${id}`)}
-      />
-    </div>
+    <SignalBotFormLayout
+      // Remount when the stored bot arrives so the form starts from it.
+      key={bot?._id}
+      botId={id}
+      mode="edit"
+      initial={initial}
+      saving={change.isPending}
+      submitError={change.error?.message ?? null}
+      onSubmit={handleSubmit}
+    />
   );
 };
 
@@ -67,7 +67,7 @@ const SignalBotEdit: React.FC = () => {
   return (
     <SignalAccessGuard>
       <MainLayout
-        pageTitle="Signal Bot — Edit"
+        pageTitle="Signal Bot - Edit"
         activePage="/signal"
         fullyScrollable
         navigationBack

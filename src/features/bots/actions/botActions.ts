@@ -114,6 +114,12 @@ export interface BotRef {
   reverse?: ReverseContext;
   /** Present for hedge bots only. */
   hedge?: HedgeStartContext;
+  /**
+   * A Signal Bot (spec 347): a hedge DCA container of kind `signal`. Its
+   * actions run as hedge DCA, but it lives under `/signal` and has no clone /
+   * share-configuration flow.
+   */
+  signal?: boolean;
   /** Raw bot payload — what Share Configuration / Duplicate copy. */
   raw?: unknown;
 }
@@ -333,7 +339,7 @@ export const botActions: readonly BotActionDef[] = [
     kinds: ALL_BOT_KINDS,
     mutating: true,
     handler: 'runner',
-    visible: saved,
+    visible: (bot) => saved(bot) && !bot.signal,
   },
   {
     id: 'shareConfig',
@@ -343,7 +349,7 @@ export const botActions: readonly BotActionDef[] = [
     kinds: ALL_BOT_KINDS,
     mutating: true,
     handler: 'runner',
-    visible: saved,
+    visible: (bot) => saved(bot) && !bot.signal,
   },
   {
     // Hedge bots have no paper↔live mapping, so the action is not offered

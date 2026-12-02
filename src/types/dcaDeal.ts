@@ -344,11 +344,12 @@ export const transformDealToTrade = (
     | 'Grid'
     | 'Terminal'
     | 'Signal' = 'DCA';
-  if (bot?.type === BotTypesEnum.hedgeDca) dealType = 'Hedge DCA';
+  // A Signal Bot deal is a Signal deal even inside its (hedge DCA) container.
+  if (deal.type === DCATypeEnum.signal) dealType = 'Signal';
+  else if (bot?.type === BotTypesEnum.hedgeDca) dealType = 'Hedge DCA';
   else if (bot?.type === BotTypesEnum.hedgeCombo) dealType = 'Hedge Combo';
   else if (combo) dealType = 'Combo';
   else if (deal.type === DCATypeEnum.terminal) dealType = 'Terminal';
-  else if (deal.type === DCATypeEnum.signal) dealType = 'Signal';
 
   // Determine botId from deal or component prop
   const resolvedBotId = deal.botId;

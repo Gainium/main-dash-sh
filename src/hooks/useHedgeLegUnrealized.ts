@@ -31,11 +31,14 @@ export type HedgeLegUnrealized = {
 
 export function useHedgeLegUnrealized(
   isCombo: boolean,
-  enabled = true
+  enabled = true,
+  /** Signal Bot legs (spec 347) instead of hedge DCA legs. */
+  signal = false
 ): HedgeLegUnrealized {
   const { deals: storedDeals } = useHedgeDeals(isCombo, {
     status: DCADealStatusEnum.open,
     enabled,
+    ...(signal ? { signal: true } : {}),
   });
   // Live where the price feed carries the pair; the server's stored value,
   // marked pending, where it does not.

@@ -13,10 +13,11 @@ import { useUIStore } from '@/stores/uiStore';
 import type { ReturnResult } from '../lib/api/types';
 import { logger } from '../lib/loggerInstance';
 import { serverDealUnrealizedPnl } from '../lib/utils/dealUnrealizedPnl';
-import type {
-  DataGridFilterInput,
-  DCADeals,
-  DCADealStatusEnum,
+import {
+  DCATypeEnum,
+  type DataGridFilterInput,
+  type DCADeals,
+  type DCADealStatusEnum,
 } from '../types';
 import {
   ACTIVE_ONLY_DEFAULT_STATUSES,
@@ -220,7 +221,11 @@ export function useDcaDeals(
           // Exclude the 'terminal' bucket when fetching non-terminal deals
           // to prevent terminal deals from appearing as DCA deals
           .filter(([key]) => key !== 'terminal')
-          .flatMap(([, d]) => Object.values(d));
+          .flatMap(([, d]) => Object.values(d))
+          // A hedge or Signal Bot leg's deal can reach the store through a
+          // per-bot fetch of that leg; it is not a DCA bot deal (the server's
+          // DCA list leaves it out too).
+          .filter((d) => !isLegDeal(d));
 
     return filterByType(allDeals);
   }, [
@@ -525,6 +530,12 @@ export function useDcaDeals(
     dealMetrics,
   };
 }
+
+/** A hedge or Signal Bot leg's deal (spec 347: Signal deals are `type: signal`). */
+export const isLegDeal = (deal: {
+  parentBotId?: string | null;
+  type?: string | null;
+}): boolean => !!deal.parentBotId || deal.type === DCATypeEnum.signal;
 
 type DcaDealListInput = {
   terminal?: boolean;

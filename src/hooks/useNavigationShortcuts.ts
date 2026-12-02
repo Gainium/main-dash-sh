@@ -123,6 +123,7 @@ export function useNavigationShortcuts() {
       [SHORTCUT_IDS.NavOverview]: () => navOrReload('/overview'),
       [SHORTCUT_IDS.NavHedgeDcaBots]: () => navOrReload('/hedge/bot'),
       [SHORTCUT_IDS.NavHedgeComboBots]: () => navOrReload('/hedge/combo'),
+      [SHORTCUT_IDS.NavSignalBots]: () => navOrReload('/signal'),
       [SHORTCUT_IDS.NavTradingBots]: () => navOrReload('/bot'),
       [SHORTCUT_IDS.NavComboBots]: () => navOrReload('/combo'),
       [SHORTCUT_IDS.NavGridBots]: () => navOrReload('/grid'),
@@ -139,6 +140,7 @@ export function useNavigationShortcuts() {
       [SHORTCUT_IDS.NewComboBot]: () => navOrReload('/combo/new'),
       [SHORTCUT_IDS.NewGridBot]: () => navOrReload('/grid/new'),
       [SHORTCUT_IDS.NewHedgeDcaBot]: () => navOrReload('/hedge/bot/new'),
+      [SHORTCUT_IDS.NewSignalBot]: () => navOrReload('/signal/new'),
       [SHORTCUT_IDS.NewHedgeComboBot]: () =>
         navOrReload('/hedge/combo/new'),
       [SHORTCUT_IDS.ActionToggleTradingMode]: () =>

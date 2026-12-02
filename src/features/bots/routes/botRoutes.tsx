@@ -44,9 +44,9 @@ const HedgeComboBotNew = lazyPage(
 const HedgeComboBotEdit = lazyPage(
   () => import('../../../pages/hedge-bots/HedgeComboBotEdit')
 );
-// Signal Bot (spec 347): its own page family — `/signal/:id` is the bot page,
-// not a redirect to a list drawer, so it is not part of BOT_ROUTE_SPECS. Each
-// page carries its own access guard (`!IS_CLOUD || signalBotsAccess`).
+// Signal Bot (spec 347): the same route family as every bot type (list,
+// new, edit, drawer view, legacy `:id` redirect). Each page carries its own
+// access guard (`!IS_CLOUD || signalBotsAccess`).
 const SignalBots = lazyPage(
   () => import('../../../pages/signal-bots/SignalBots')
 );
@@ -55,9 +55,6 @@ const SignalBotNew = lazyPage(
 );
 const SignalBotEdit = lazyPage(
   () => import('../../../pages/signal-bots/SignalBotEdit')
-);
-const SignalBotView = lazyPage(
-  () => import('../../../pages/signal-bots/SignalBotView')
 );
 const loadBotBacktests = () => import('../../../pages/bots/BotBacktests');
 const TradingBotBacktests = lazyNamed(loadBotBacktests, 'TradingBotBacktests');
@@ -78,11 +75,11 @@ const HedgeComboBotBacktests = lazyNamed(
 /**
  * Descriptor for one bot type's route family. The common per-type route
  * shape (list / new / edit / drawer-view / optional shared-backtest landing /
- * legacy `:id` redirect) is identical across all five bot types and is
+ * legacy `:id` redirect) is identical across all six bot types and is
  * generated from this descriptor by {@link botRoutes}.
  */
 export interface BotRouteSpec {
-  /** URL prefix, no trailing slash: '/bot', '/combo', '/grid', '/hedge/bot', '/hedge/combo'. */
+  /** URL prefix, no trailing slash: '/bot', '/combo', '/grid', '/hedge/bot', '/hedge/combo', '/signal'. */
   basePath: string;
   /** Rendered by `{base}` and `{base}/view/:id` (the drawer route). */
   listPage: ComponentType;
@@ -140,6 +137,12 @@ export const BOT_ROUTE_SPECS: readonly BotRouteSpec[] = [
     newPage: HedgeComboBotNew,
     editPage: HedgeComboBotEdit,
     backtestsPage: HedgeComboBotBacktests,
+  },
+  {
+    basePath: '/signal',
+    listPage: SignalBots,
+    newPage: SignalBotNew,
+    editPage: SignalBotEdit,
   },
 ] as const;
 
@@ -248,38 +251,13 @@ function botTypeRoutes(spec: BotRouteSpec): ReactElement[] {
 }
 
 /**
- * All common per-type bot routes for all five bot types, in table order.
+ * All common per-type bot routes for all six bot types, in table order.
  * Consume inside `<Routes>` as a bare expression: `{botRoutes()}`. It returns
  * a flat array of `<Route>` elements (each with a stable key) — the only form
  * `<Routes>` walks; a Fragment or wrapper component would be silently ignored.
  */
 export function botRoutes(): ReactElement[] {
-  return [...BOT_ROUTE_SPECS.flatMap(botTypeRoutes), ...signalBotRoutes()];
-}
-
-/** Signal Bot routes: list, new, edit and the bot page. */
-export const SIGNAL_BOT_ROUTES: readonly { path: string; page: ComponentType }[] =
-  [
-    { path: '/signal', page: SignalBots },
-    { path: '/signal/new', page: SignalBotNew },
-    { path: '/signal/edit/:id', page: SignalBotEdit },
-    { path: '/signal/:id', page: SignalBotView },
-  ];
-
-function signalBotRoutes(): ReactElement[] {
-  return SIGNAL_BOT_ROUTES.map(({ path, page: Page }) => (
-    <Route
-      key={path}
-      path={path}
-      element={
-        <ProtectedRoute>
-          <PageSuspense>
-            <Page />
-          </PageSuspense>
-        </ProtectedRoute>
-      }
-    />
-  ));
+  return BOT_ROUTE_SPECS.flatMap(botTypeRoutes);
 }
 
 /**

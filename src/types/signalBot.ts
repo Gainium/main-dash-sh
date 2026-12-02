@@ -10,6 +10,7 @@
 import type {
   BotMarginTypeEnum,
   BotStatus,
+  HedgeBot,
   DCATypeEnum,
   OrderSizeTypeEnum,
   OrderTypeEnum,
@@ -86,6 +87,18 @@ export interface SignalBot {
   legProblem?: SignalLegProblem | null;
 }
 
+/** Signal-only fields the Signal Bot list and drawer read on top of a hedge bot. */
+export type SignalReviewFields = Pick<
+  SignalBot,
+  'kind' | 'signalSettings' | 'lastSignal' | 'unreadProblems' | 'legProblem'
+>;
+
+/**
+ * A Signal Bot as the standard bot list holds it: the full hedge DCA container
+ * (same fields as a hedge bot row) plus the Signal-only fields.
+ */
+export type SignalListBot = HedgeBot & SignalReviewFields;
+
 /**
  * One side of a running Signal Bot is not running: it failed its start checks
  * (e.g. an existing position with other leverage) or stopped on an error.
@@ -152,6 +165,11 @@ export interface SignalLogFilter {
   outcome?: string[];
   symbol?: string;
   problemsOnly?: boolean;
+  /** Received from / to (epoch ms). */
+  from?: number;
+  to?: number;
+  /** Text in the pair, action, reason or signal id. */
+  search?: string;
 }
 
 /**

@@ -163,6 +163,7 @@ const Navbar: React.FC<NavbarProps> = ({
       ids.push(SHORTCUT_IDS.NavHedgeDcaBots);
     else if (path === '/hedge/combo' || path === '/hedge-bots/combo')
       ids.push(SHORTCUT_IDS.NavHedgeComboBots);
+    else if (path === '/signal') ids.push(SHORTCUT_IDS.NavSignalBots);
     else if (path === '/grid' || path === '/grid-bots')
       ids.push(SHORTCUT_IDS.NavGridBots);
     else if (path === '/combo' || path === '/combo-bots')

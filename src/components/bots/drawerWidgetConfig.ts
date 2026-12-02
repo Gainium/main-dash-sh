@@ -247,6 +247,17 @@ const HEDGE_COMBO_LAYOUT: LayoutDefinition[] = [
   ADDITIONAL_DETAILS_DEFINITION,
 ];
 
+// Signal Bot (spec 347): a hedge DCA container — the hedge DCA layout, with
+// the alert message panel in the place of the per-leg webhook info and the
+// signal history beside the events.
+const SIGNAL_LAYOUT: LayoutDefinition[] = HEDGE_DCA_LAYOUT.flatMap((def) =>
+  def.type === 'drawer-webhook-info'
+    ? [{ type: 'drawer-signal-alert' as const }]
+    : def === BOT_EVENTS_DEFINITION
+      ? [def, { type: 'drawer-signal-log' as const }]
+      : [def]
+);
+
 const UNSUPPORTED_LAYOUT: LayoutDefinition[] = [
   createPlaceholderDefinition(
     'Drawer widgets for this bot type are not available yet.'
@@ -295,7 +306,7 @@ const builders: Partial<Record<DrawerBotType, DrawerWidgetBuilder>> = {
   combo: (bot) => buildWidgets(COMBO_LAYOUT, bot),
   hedgeDca: (bot) => buildWidgets(HEDGE_DCA_LAYOUT, bot),
   hedgeCombo: (bot) => buildWidgets(HEDGE_COMBO_LAYOUT, bot),
-  signal: (bot) => buildWidgets(UNSUPPORTED_LAYOUT, bot),
+  signal: (bot) => buildWidgets(SIGNAL_LAYOUT, bot),
 };
 
 export const getDrawerWidgetsForBot = (bot: DrawerBot): DrawerWidget[] => {

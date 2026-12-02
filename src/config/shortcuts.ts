@@ -36,6 +36,7 @@ export const SHORTCUT_IDS = {
   NavOverview: 'nav-overview',
   NavHedgeDcaBots: 'nav-hedge-dca-bots',
   NavHedgeComboBots: 'nav-hedge-combo-bots',
+  NavSignalBots: 'nav-signal-bots',
   NavExchanges: 'nav-exchanges',
 
   // New-bot creation shortcuts (Shift + bot-type letter)
@@ -44,6 +45,7 @@ export const SHORTCUT_IDS = {
   NewGridBot: 'new-grid-bot',
   NewHedgeDcaBot: 'new-hedge-dca-bot',
   NewHedgeComboBot: 'new-hedge-combo-bot',
+  NewSignalBot: 'new-signal-bot',
 } as const;
 
 export type ShortcutId = (typeof SHORTCUT_IDS)[keyof typeof SHORTCUT_IDS];
@@ -252,6 +254,17 @@ export const SHORTCUT_DEFAULTS: Omit<ShortcutConfig, 'action'>[] = [
     category: 'navigation',
   },
   {
+    id: SHORTCUT_IDS.NavSignalBots,
+    label: 'Signal Bots',
+    description: 'Navigate to Signal Bots',
+    path: '/signal',
+    defaultKey: { key: 'l', modifiers: {} },
+    currentKey: { key: 'l', modifiers: {} },
+    enabled: true,
+    deleted: false,
+    category: 'navigation',
+  },
+  {
     id: SHORTCUT_IDS.NavRulebooks,
     label: 'Rulebooks',
     description: 'Navigate to Rulebooks',
@@ -383,6 +396,17 @@ export const SHORTCUT_DEFAULTS: Omit<ShortcutConfig, 'action'>[] = [
     path: '/hedge/bot/new',
     defaultKey: { key: 'h', modifiers: { shift: true } },
     currentKey: { key: 'h', modifiers: { shift: true } },
+    enabled: true,
+    deleted: false,
+    category: 'navigation',
+  },
+  {
+    id: SHORTCUT_IDS.NewSignalBot,
+    label: 'New Signal Bot',
+    description: 'Create a new Signal Bot',
+    path: '/signal/new',
+    defaultKey: { key: 'l', modifiers: { shift: true } },
+    currentKey: { key: 'l', modifiers: { shift: true } },
     enabled: true,
     deleted: false,
     category: 'navigation',

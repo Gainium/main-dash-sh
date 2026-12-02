@@ -12,7 +12,9 @@ import { useHedgeDcaDeals } from '@/hooks/useHedgeDeals';
 import { DCADealStatusEnum, type DCADeals } from '@/types';
 import type { SignalBot } from '@/types/signalBot';
 
-export function useSignalBotDeals(bot: Pick<SignalBot, 'bots'>) {
+export function useSignalBotDeals(bot: {
+  bots?: Pick<NonNullable<SignalBot['bots']>[number], '_id'>[] | null;
+}) {
   const legIds = React.useMemo(
     () => (bot.bots ?? []).map((leg) => leg._id).filter(Boolean),
     [bot.bots]
@@ -22,11 +24,13 @@ export function useSignalBotDeals(bot: Pick<SignalBot, 'bots'>) {
     botIds: legIds,
     status: DCADealStatusEnum.open,
     enabled,
+    signal: true,
   });
   const closed = useHedgeDcaDeals({
     botIds: legIds,
     status: DCADealStatusEnum.closed,
     enabled,
+    signal: true,
   });
   const isLoading = enabled && (open.isLoading || closed.isLoading);
   const deals = React.useMemo(() => {

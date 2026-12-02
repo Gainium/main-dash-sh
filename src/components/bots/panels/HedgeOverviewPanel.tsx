@@ -56,6 +56,8 @@ const StatTile: React.FC<{
 
 interface HedgeLegSectionProps {
   leg: 'long' | 'short';
+  /** "leg" (hedge bot) or "side" (Signal Bot). */
+  sideNoun?: string;
   bot: DrawerBot | null;
   privacyMode?: boolean;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -64,6 +66,7 @@ interface HedgeLegSectionProps {
 
 const HedgeLegSection: React.FC<HedgeLegSectionProps> = ({
   leg,
+  sideNoun = 'leg',
   bot,
   privacyMode,
   onTradeSelect,
@@ -94,7 +97,7 @@ const HedgeLegSection: React.FC<HedgeLegSectionProps> = ({
           ) : (
             <ArrowDownRight className="h-3.5 w-3.5" />
           )}
-          {isLong ? 'Long leg' : 'Short leg'}
+          {isLong ? `Long ${sideNoun}` : `Short ${sideNoun}`}
         </span>
         {bot?.settings?.name && (
           <span className="truncate text-sm text-muted-foreground">
@@ -134,6 +137,8 @@ export interface HedgeOverviewPanelProps {
   /** Some open deal's unrealized is not live yet (see PendingLiveValue). */
   unrealizedPending?: boolean | undefined;
   privacyMode?: boolean;
+  /** A Signal Bot names its legs "sides". */
+  sideNoun?: string;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   onTradeSelect?: (trade: any) => void;
 }
@@ -145,6 +150,7 @@ const HedgeOverviewPanel: React.FC<HedgeOverviewPanelProps> = ({
   unrealizedUsd,
   unrealizedPending,
   privacyMode = false,
+  sideNoun = 'leg',
   onTradeSelect,
 }) => {
   // Cost / max cost / avg-daily are usage- and history-based, so the per-leg
@@ -230,12 +236,14 @@ const HedgeOverviewPanel: React.FC<HedgeOverviewPanelProps> = ({
 
       <HedgeLegSection
         leg="long"
+        sideNoun={sideNoun}
         bot={longBot}
         privacyMode={privacyMode}
         onTradeSelect={onTradeSelect}
       />
       <HedgeLegSection
         leg="short"
+        sideNoun={sideNoun}
         bot={shortBot}
         privacyMode={privacyMode}
         onTradeSelect={onTradeSelect}

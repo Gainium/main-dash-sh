@@ -92,13 +92,18 @@ import type { BotStatus, DCADeals, Prices } from '../types';
 import {
   BotTypesEnum,
   DCADealStatusEnum,
+  DCATypeEnum,
   StrategyEnum,
 } from '@/types';
+import { useHedgeDcaDeals as useSignalBotDealList } from '@/hooks/useHedgeDeals';
+import { useCanUseSignalBots } from '@/hooks/useSignalBots';
 
 // Types for trade data
 interface TradeItem {
   id: string;
   type: 'DCA' | 'Combo' | 'Hedge DCA' | 'Hedge Combo' | 'Grid' | 'Terminal' | 'Signal';
+  /** A Signal Bot deal: its actions run as hedge DCA deal actions. */
+  hedge?: boolean;
   symbol: string;
   baseAsset: string;
   quoteAsset: string;
@@ -369,13 +374,42 @@ const Trading: React.FC = () => {
     paperContext: currentPaperContext,
     tableId: CLOSED_TRADES_TABLE_ID,
   });
+  // Signal Bot deals (spec 347): kept out of the DCA lists by the server, so
+  // read on their own and listed as Signal trades.
+  const canUseSignalBots = useCanUseSignalBots();
+  const { deals: openSignalDeals } = useSignalBotDealList({
+    signal: true,
+    status: DCADealStatusEnum.open,
+    enabled: !showClosedTrades && canUseSignalBots,
+  });
+  const closedSignalDeals = useMemo(
+    () => closedTrades.signal ?? [],
+    [closedTrades.signal]
+  );
   const closedRawDeals = useMemo(
-    () => [...closedTrades.dca, ...closedTrades.terminal],
-    [closedTrades.dca, closedTrades.terminal]
+    () => [
+      ...closedTrades.dca,
+      ...closedTrades.terminal,
+      ...closedSignalDeals,
+    ],
+    [closedTrades.dca, closedTrades.terminal, closedSignalDeals]
   );
 
   // The rows the Trades list is built from: the open hooks, or the closed page.
-  const tradeDcaDeals = showClosedTrades ? closedTrades.dca : dcaDealsOnly;
+  // Signal Bot deals go through the DCA transform (same engine), typed Signal.
+  const tradeDcaDeals = useMemo(
+    () =>
+      showClosedTrades
+        ? [...closedTrades.dca, ...closedSignalDeals]
+        : [...dcaDealsOnly, ...openSignalDeals],
+    [
+      showClosedTrades,
+      closedTrades.dca,
+      closedSignalDeals,
+      dcaDealsOnly,
+      openSignalDeals,
+    ]
+  );
   const tradeComboDeals = showClosedTrades ? closedTrades.combo : comboDeals;
   const tradeTerminalDeals = showClosedTrades
     ? closedTrades.terminal
@@ -591,7 +625,8 @@ const Trading: React.FC = () => {
 
           trades.push({
             id: actualDealId || `dca-${index}`,
-            type: 'DCA',
+            type: deal.type === DCATypeEnum.signal ? 'Signal' : 'DCA',
+            ...(deal.type === DCATypeEnum.signal ? { hedge: true } : {}),
             symbol: deal.symbol?.symbol || 'Unknown',
             ...(() => {
               const basis = percentBasisFromDeal(deal as never);
@@ -1296,6 +1331,7 @@ const Trading: React.FC = () => {
       active: !isClosedTrade,
       id: trade.id,
       type: trade.type,
+      ...(trade.hedge ? { hedge: true } : {}),
       symbol: trade.symbol,
       strategy: trade.strategy,
       status: trade.status,

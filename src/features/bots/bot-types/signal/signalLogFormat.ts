@@ -79,20 +79,6 @@ export const isLagOverLimit = (
   lagMs !== undefined &&
   lagMs > maxSignalAgeSec * 1000;
 
-/** "just now", "2m ago", "3h ago", "4d ago". */
-export const formatAgo = (
-  at: string | number | null | undefined,
-  now: number = Date.now()
-): string => {
-  const ms = toMs(at);
-  if (ms === null) return '';
-  const diff = Math.max(0, now - ms);
-  if (diff < 45_000) return 'just now';
-  if (diff < 3_600_000) return `${Math.round(diff / 60_000)}m ago`;
-  if (diff < 86_400_000) return `${Math.round(diff / 3_600_000)}h ago`;
-  return `${Math.round(diff / 86_400_000)}d ago`;
-};
-
 /** The received payload, pretty-printed when it is JSON (it may be cut at 4 KB). */
 export const prettyPayload = (raw: string | null | undefined): string => {
   if (!raw) return '';

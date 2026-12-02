@@ -31,7 +31,9 @@ export const BOT_LIST_QUERY_KEYS_BY_TYPE: Record<
   dca: ['dcaBotList', 'dcaBotListTerminal'],
   combo: ['comboBotList'],
   grid: ['botList'],
-  hedgeDca: ['hedgeDCABotList'],
+  // A Signal Bot is a hedge DCA container: its status/delete/archive run the
+  // hedge DCA operations, so they refresh its list too.
+  hedgeDca: ['hedgeDCABotList', 'signalBotList'],
   hedgeCombo: ['hedgeComboBotList'],
 };
 

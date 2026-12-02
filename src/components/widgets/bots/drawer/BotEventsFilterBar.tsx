@@ -25,11 +25,9 @@ import { cn } from '@/lib/utils';
 import {
   ALL_BOT_EVENT_TYPES_LABEL,
   BOT_EVENT_TYPE_OPTIONS,
-  botEventTypesLabel,
   countActiveBotEventFilters,
-  type BotEventFilters,
   type BotEventPairOption,
-  type BotEventType,
+  type EventFeedFilters,
 } from '@/lib/botEventFilters';
 import { Button } from '@/components/ui/button';
 import { DateTimeInput } from '@/components/ui/date-time-input';
@@ -64,18 +62,34 @@ const formatShortTime = (local: string) => {
       });
 };
 
-type TypeOption = (typeof BOT_EVENT_TYPE_OPTIONS)[number];
+type TypeOption = { value: string; label: string };
+
+/** "All types", the one label, or "N types". */
+const typesLabel = (
+  types: string[],
+  typeOptions: TypeOption[],
+  allLabel: string,
+  noun: string
+): string =>
+  types.length === 0
+    ? allLabel
+    : types.length === 1
+      ? (typeOptions.find((o) => o.value === types[0])?.label ?? types[0] ?? '')
+      : `${types.length} ${noun}`;
 
 /**
  * Multi-select Type control: checkboxes, nothing checked = all types. The menu
  * stays open while toggling so several types can be picked in one go.
  */
 const TypeMultiSelect: React.FC<{
-  types: BotEventType[];
+  types: string[];
   typeOptions: TypeOption[];
-  onChange: (types: BotEventType[]) => void;
-}> = ({ types, typeOptions, onChange }) => {
-  const toggle = (value: BotEventType, checked: boolean) =>
+  onChange: (types: string[]) => void;
+  label: string;
+  allLabel: string;
+  noun: string;
+}> = ({ types, typeOptions, onChange, label, allLabel, noun }) => {
+  const toggle = (value: string, checked: boolean) =>
     onChange(
       typeOptions
         .map((o) => o.value)
@@ -84,10 +98,12 @@ const TypeMultiSelect: React.FC<{
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        aria-label="Type"
+        aria-label={label}
         className="h-9 w-full justify-between whitespace-nowrap border border-border/50 bg-foreground/[0.04] px-3 py-2 text-sm shadow-xs transition-colors hover:bg-foreground/[0.06]"
       >
-        <span className="truncate">{botEventTypesLabel(types)}</span>
+        <span className="truncate">
+          {typesLabel(types, typeOptions, allLabel, noun)}
+        </span>
         <ChevronDown className="size-4 shrink-0 opacity-50" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-44">
@@ -96,7 +112,7 @@ const TypeMultiSelect: React.FC<{
           onCheckedChange={() => onChange([])}
           onSelect={(e) => e.preventDefault()}
         >
-          {ALL_BOT_EVENT_TYPES_LABEL}
+          {allLabel}
         </DropdownMenuCheckboxItem>
         <DropdownMenuSeparator />
         {typeOptions.map((o) => (
@@ -114,11 +130,27 @@ const TypeMultiSelect: React.FC<{
   );
 };
 
+interface TypeLabels {
+  /** The Type control's name ("Type", "Outcome"). */
+  label: string;
+  /** Nothing selected ("All types", "All outcomes"). */
+  allLabel: string;
+  /** Several selected: "N {noun}". */
+  noun: string;
+}
+
+const EVENT_TYPE_LABELS: TypeLabels = {
+  label: 'Type',
+  allLabel: ALL_BOT_EVENT_TYPES_LABEL,
+  noun: 'types',
+};
+
 interface FieldsProps {
-  filters: BotEventFilters;
+  filters: EventFeedFilters<string>;
   pairOptions: BotEventPairOption[];
   typeOptions: TypeOption[];
-  onChange: (patch: Partial<BotEventFilters>) => void;
+  typeLabels: TypeLabels;
+  onChange: (patch: Partial<EventFeedFilters<string>>) => void;
   /** Inline: compact, unlabeled. Panel: labeled, full width. */
   variant: 'inline' | 'panel';
 }
@@ -127,6 +159,7 @@ const FilterFields: React.FC<FieldsProps> = ({
   filters,
   pairOptions,
   typeOptions,
+  typeLabels,
   onChange,
   variant,
 }) => {
@@ -173,11 +206,12 @@ const FilterFields: React.FC<FieldsProps> = ({
         panel ? 'col-span-2' : 'w-[17rem] shrink-0'
       )}
       {wrap(
-        'Type',
+        typeLabels.label,
         <TypeMultiSelect
           types={filters.types}
           typeOptions={typeOptions}
           onChange={(types) => onChange({ types })}
+          {...typeLabels}
         />,
         panel ? undefined : 'w-32 shrink-0'
       )}
@@ -208,11 +242,17 @@ const FilterFields: React.FC<FieldsProps> = ({
   );
 };
 
-export interface BotEventsFilterBarProps {
-  filters: BotEventFilters;
+export interface BotEventsFilterBarProps<T extends string = string> {
+  filters: EventFeedFilters<T>;
   pairOptions: BotEventPairOption[];
-  typeOptions?: TypeOption[];
-  onChange: (patch: Partial<BotEventFilters>) => void;
+  typeOptions?: { value: T; label: string }[];
+  /** Names of the Type control; defaults to the bot event types'. */
+  typeLabels?: TypeLabels;
+  /** Search box placeholder. */
+  searchPlaceholder?: string;
+  /** Extra controls beside the search box (e.g. a feed-specific toggle). */
+  extraControls?: React.ReactNode;
+  onChange: (patch: Partial<EventFeedFilters<T>>) => void;
   onRefresh: () => void;
   isRefreshing: boolean;
   /** Omitted when export isn't available (e.g. a shared bot view). */
@@ -220,23 +260,33 @@ export interface BotEventsFilterBarProps {
   isExporting?: boolean;
 }
 
-export const BotEventsFilterBar: React.FC<BotEventsFilterBarProps> = ({
+/**
+ * The filter bar of an events-style feed: the bot Events widget, and the
+ * Signal Bot's signal history (outcomes as the types).
+ */
+export function BotEventsFilterBar<T extends string = string>({
   filters,
   pairOptions,
-  typeOptions = BOT_EVENT_TYPE_OPTIONS,
-  onChange,
+  typeOptions = BOT_EVENT_TYPE_OPTIONS as unknown as { value: T; label: string }[],
+  typeLabels = EVENT_TYPE_LABELS,
+  searchPlaceholder = 'Search events or order ID',
+  extraControls,
+  onChange: onChangeTyped,
   onRefresh,
   isRefreshing,
   onExport,
   isExporting,
-}) => {
+}: BotEventsFilterBarProps<T>) {
+  const onChange = onChangeTyped as (
+    patch: Partial<EventFeedFilters<string>>
+  ) => void;
   const [panelOpen, setPanelOpen] = useState(false);
   const activeCount = countActiveBotEventFilters(filters);
 
   const chips: {
     key: string;
     label: string;
-    clear: Partial<BotEventFilters>;
+    clear: Partial<EventFeedFilters<string>>;
   }[] = [];
   if (filters.from || filters.to) {
     chips.push({
@@ -250,7 +300,7 @@ export const BotEventsFilterBar: React.FC<BotEventsFilterBarProps> = ({
   for (const t of filters.types) {
     chips.push({
       key: `type-${t}`,
-      label: BOT_EVENT_TYPE_OPTIONS.find((o) => o.value === t)?.label ?? t,
+      label: typeOptions.find((o) => o.value === t)?.label ?? t,
       clear: { types: filters.types.filter((x) => x !== t) },
     });
   }
@@ -270,7 +320,7 @@ export const BotEventsFilterBar: React.FC<BotEventsFilterBarProps> = ({
         <div className="relative min-w-0 flex-1">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
-            placeholder="Search events or order ID"
+            placeholder={searchPlaceholder}
             value={filters.search}
             onChange={(e) => onChange({ search: e.target.value })}
             className="h-9 pl-10 pr-9 text-sm"
@@ -287,11 +337,13 @@ export const BotEventsFilterBar: React.FC<BotEventsFilterBarProps> = ({
             </Button>
           )}
         </div>
+        {extraControls}
         <div className="hidden items-center gap-xs @[1200px]:flex">
           <FilterFields
             filters={filters}
             pairOptions={pairOptions}
             typeOptions={typeOptions}
+            typeLabels={typeLabels}
             onChange={onChange}
             variant="inline"
           />
@@ -347,6 +399,7 @@ export const BotEventsFilterBar: React.FC<BotEventsFilterBarProps> = ({
             filters={filters}
             pairOptions={pairOptions}
             typeOptions={typeOptions}
+            typeLabels={typeLabels}
             onChange={onChange}
             variant="panel"
           />
@@ -382,6 +435,6 @@ export const BotEventsFilterBar: React.FC<BotEventsFilterBarProps> = ({
       )}
     </div>
   );
-};
+}
 
 export default BotEventsFilterBar;

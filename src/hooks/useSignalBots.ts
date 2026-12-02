@@ -9,6 +9,7 @@
  * `useHedgeDcaDeals`).
  */
 import { useMutation, useQuery } from '@tanstack/react-query';
+import React from 'react';
 
 import { IS_CLOUD } from '@/config/mode';
 import { GraphQLClient, getGraphQLConfig, type ReturnResult } from '@/lib/api';
@@ -19,6 +20,7 @@ import { useUIStore } from '@/stores/uiStore';
 import type {
   ChangeSignalBotInput,
   SignalBot,
+  SignalListBot,
   SignalBotInput,
   SignalLogEntry,
   SignalLogFilter,
@@ -29,6 +31,7 @@ export const SIGNAL_QUERY_KEYS = [
   'signalBotList',
   'getSignalBot',
   'signalBotLog',
+  'hedgeDcaDealList:all-pages',
 ];
 
 export const invalidateSignalBotCaches = () =>
@@ -84,26 +87,52 @@ export function useCanUseSignalBots(): boolean {
   return useSignalBotsAccess().allowed;
 }
 
-export function useSignalBots(options?: { archived?: boolean }) {
+/**
+ * The user's Signal Bots as standard bot-list rows (spec 347): the full hedge
+ * DCA container per bot, so the shared list page, cards and drawer read them
+ * exactly like hedge DCA bots. `archived` swaps the active statuses for
+ * `['archive']`. The list is not in the live hedge store (that store feeds the
+ * Hedge DCA list), so it refreshes on an interval.
+ */
+export function useSignalBots(options?: {
+  archived?: boolean;
+  enabled?: boolean;
+}) {
+  const isLiveTrading = useUIStore((s) => s.isLiveTrading);
   const input = options?.archived ? { status: ['archive'] } : {};
-  const result = useGraphQL<SignalBot[]>(
+  const result = useGraphQL<SignalListBot[]>(
     'signalBotList',
     signalQueries.signalBotList(input),
     {
+      enabled: options?.enabled !== false,
       fallbackQuery: signalQueries.signalBotList(input, false),
-      staleTime: 15_000,
-      refetchInterval: 30_000,
+      staleTime: 10_000,
+      refetchInterval: 15_000,
     }
   );
-  const bots =
-    result.data?.status === 'OK' && Array.isArray(result.data.data)
-      ? result.data.data
-      : [];
+  const response = result.data as
+    | (ReturnResult<SignalListBot[]> & { total?: number | null })
+    | undefined;
+  const bots = React.useMemo(
+    () =>
+      response?.status === 'OK' && Array.isArray(response.data)
+        ? response.data.map((bot) => ({
+            ...bot,
+            paperContext:
+              typeof bot.paperContext === 'boolean'
+                ? bot.paperContext
+                : !isLiveTrading,
+          }))
+        : [],
+    [response, isLiveTrading]
+  );
   const error =
-    result.data?.status === 'NOTOK' ? result.data.reason : result.error?.message;
+    response?.status === 'NOTOK' ? response.reason : result.error?.message;
   return {
     bots,
-    isLoading: result.isLoading,
+    total: response?.total ?? bots.length,
+    data: response ?? null,
+    isLoading: result.isLoading && !bots.length,
     error: error ?? null,
     refetch: result.refetch,
   };
