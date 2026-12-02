@@ -7,7 +7,8 @@
  * the container id; only list/get/create/change/log/access are new.
  *
  * The selections are deliberately lean (no stats/balances): the signal pages
- * only show settings, status, pairs and profit.
+ * only show settings, status, pairs and profit. create/change return the
+ * saved container (`fullHedgeComboBot`); only its `_id` and `uuid` are read.
  */
 import type {
   ChangeSignalBotInput,
@@ -40,14 +41,21 @@ const signalLegSelection = `
     profitCurrency
   }`;
 
-/** Container fields every backend that has the signal operations knows. */
-const signalBotBaseSelection = `
+export const signalBotSelection = `
   _id
   uuid
+  kind
   status
   statusReason
   created
   paperContext
+  signalSettings {
+    allowShort
+    openOnReconcile
+    reverseOnOpposite
+    maxSignalAgeSec
+    sizeFromSignal
+  }
   symbol {
     key
     value {
@@ -65,20 +73,6 @@ const signalBotBaseSelection = `
     all
   }
   bots {${signalLegSelection}}`;
-
-/** The signal-specific container fields (spec 347: `kind`, `signalSettings`). */
-const signalSettingsSelection = `
-  kind
-  signalSettings {
-    allowShort
-    openOnReconcile
-    reverseOnOpposite
-    maxSignalAgeSec
-    sizeFromSignal
-  }`;
-
-export const signalBotSelection = `${signalBotBaseSelection}
-${signalSettingsSelection}`;
 
 const signalLogEntrySelection = `
   _id
@@ -99,27 +93,24 @@ export const signalQueries = {
     variables: {},
   }),
 
-  signalBotList: (
-    input: { all?: boolean; status?: string[] } = {},
-    withSignalFields = true
-  ) => ({
+  signalBotList: (input: { all?: boolean; status?: string[] } = {}) => ({
     query: `query signalBotList($input: getDcaBotListInput) {
       signalBotList(input: $input) {
         status
         reason
         total
-        data {${withSignalFields ? signalBotSelection : signalBotBaseSelection}}
+        data {${signalBotSelection}}
       }
     }`,
     variables: { input },
   }),
 
-  getSignalBot: (input: { id: string }, withSignalFields = true) => ({
+  getSignalBot: (input: { id: string }) => ({
     query: `query getSignalBot($input: getBotInput!) {
       getSignalBot(input: $input) {
         status
         reason
-        data {${withSignalFields ? signalBotSelection : signalBotBaseSelection}}
+        data {${signalBotSelection}}
       }
     }`,
     variables: { input },
@@ -131,7 +122,8 @@ export const signalQueries = {
         status
         reason
         data {
-          botId
+          _id
+          uuid
         }
       }
     }`,
@@ -144,7 +136,8 @@ export const signalQueries = {
         status
         reason
         data {
-          botId
+          _id
+          uuid
         }
       }
     }`,
@@ -156,8 +149,10 @@ export const signalQueries = {
       signalBotLog(input: $input) {
         status
         reason
-        total
-        data {${signalLogEntrySelection}}
+        data {
+          total
+          result {${signalLogEntrySelection}}
+        }
       }
     }`,
     variables: { input },

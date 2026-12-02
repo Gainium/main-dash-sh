@@ -103,17 +103,17 @@ describe('Signal Bot form model', () => {
       maxSignalAgeSec: '0',
     };
     expect(validateSignalForm(form, false)).toEqual({});
-    const input = toCreateSignalBotInput(form, false, true);
+    const input = toCreateSignalBotInput(form, false);
     expect(input).toEqual({
       name: 'Signal BTCUSDT +1',
       exchange: 'binance',
       exchangeUUID: 'ex-1',
       pair: ['BTCUSDT', 'ETHUSDT'],
-      paperContext: true,
       settings: {
         baseOrderSize: '50',
         orderSizeType: OrderSizeTypeEnum.quote,
         startOrderType: OrderTypeEnum.market,
+        futures: false,
         useTp: true,
         tpPerc: '2',
         useSl: false,
@@ -163,7 +163,8 @@ describe('Signal Bot form model', () => {
             leverage: 5,
             marginType: BotMarginTypeEnum.isolated,
             useSl: true,
-            slPerc: '3',
+            // The server stores the SL below the entry, as a negative %.
+            slPerc: '-3',
             maxNumberOfOpenDeals: '2',
             futures: true,
           },
@@ -175,9 +176,14 @@ describe('Signal Bot form model', () => {
     expect(form.exchangeUUID).toBe('ex-2');
     expect(form.leverage).toBe('5');
     expect(form.maxSignalAgeSec).toBe('30');
+    expect(form.slPerc).toBe('3');
+    expect(validateSignalForm(form, true)).toEqual({});
     const input = toChangeSignalBotInput('c1', form, true);
     expect(input.id).toBe('c1');
+    expect(input).not.toHaveProperty('exchange');
     expect(input.settings).toMatchObject({
+      futures: true,
+      coinm: false,
       leverage: 5,
       marginType: BotMarginTypeEnum.isolated,
       useSl: true,
@@ -190,6 +196,24 @@ describe('Signal Bot form model', () => {
       reverseOnOpposite: false,
       maxSignalAgeSec: 30,
       sizeFromSignal: true,
+    });
+  });
+
+  it('marks a COIN-M futures bot as futures + coinm', () => {
+    const form = {
+      ...createDefaultSignalForm(true),
+      exchangeUUID: 'ex-3',
+      exchange: 'binanceCoinm',
+      pairs: ['BTCUSD_PERP'],
+      baseOrderSize: '1',
+      leverage: '3',
+    };
+    const input = toCreateSignalBotInput(form, true);
+    expect(input).not.toHaveProperty('paperContext');
+    expect(input.settings).toMatchObject({
+      futures: true,
+      coinm: true,
+      leverage: 3,
     });
   });
 });

@@ -1,7 +1,10 @@
 /**
- * Deals of a Signal Bot: both legs merged (long + short), newest first, with
- * the direction of each deal. Reads the hedge DCA deal list scoped to the
- * container id (spec 347: deals reuse the hedge DCA operations).
+ * Deals of a Signal Bot: both legs merged (long + short), open and closed,
+ * newest first, with the direction of each deal. Reads the hedge DCA deal list
+ * (spec 347: deals reuse the hedge DCA operations). That list matches
+ * `deal.botId`, which is the LEG's id, so it is scoped to the two leg ids —
+ * the container id matches no deal. Without a status filter the server
+ * returns active deals only, so open and closed are read separately.
  */
 import React from 'react';
 
@@ -10,6 +13,7 @@ import { AccountDateTimeCell } from '@/components/ui/data-table/AccountDateTimeC
 import EmptyState from '@/components/ui/empty-state';
 import { useHedgeDcaDeals } from '@/hooks/useHedgeDeals';
 import { DCADealStatusEnum, StrategyEnum, type DCADeals } from '@/types';
+import type { SignalBot } from '@/types/signalBot';
 
 const STATUS_LABEL: Record<string, string> = {
   [DCADealStatusEnum.open]: 'Open',
@@ -34,15 +38,32 @@ export const SignalDirectionBadge: React.FC<{ strategy?: string }> = ({
     <Badge variant="success">Long</Badge>
   );
 
-export const SignalDealsTable: React.FC<{ botId: string }> = ({ botId }) => {
-  const { deals, isLoading } = useHedgeDcaDeals({ botId });
-  const rows = React.useMemo(
-    () =>
-      [...(deals ?? [])].sort(
-        (a: DCADeals, b: DCADeals) => (b.createTime ?? 0) - (a.createTime ?? 0)
-      ),
-    [deals]
+export const SignalDealsTable: React.FC<{ bot: SignalBot }> = ({ bot }) => {
+  const legIds = React.useMemo(
+    () => (bot.bots ?? []).map((leg) => leg._id).filter(Boolean),
+    [bot.bots]
   );
+  const enabled = legIds.length > 0;
+  const open = useHedgeDcaDeals({
+    botIds: legIds,
+    status: DCADealStatusEnum.open,
+    enabled,
+  });
+  const closed = useHedgeDcaDeals({
+    botIds: legIds,
+    status: DCADealStatusEnum.closed,
+    enabled,
+  });
+  const isLoading = enabled && (open.isLoading || closed.isLoading);
+  const rows = React.useMemo(() => {
+    const byId = new Map<string, DCADeals>();
+    for (const deal of [...(open.deals ?? []), ...(closed.deals ?? [])]) {
+      byId.set(deal._id, deal);
+    }
+    return [...byId.values()].sort(
+      (a, b) => (b.createTime ?? 0) - (a.createTime ?? 0)
+    );
+  }, [open.deals, closed.deals]);
 
   if (!isLoading && rows.length === 0) {
     return <EmptyState size="widget" title="No deals yet" />;

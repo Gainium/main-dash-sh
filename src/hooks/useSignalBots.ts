@@ -1,10 +1,7 @@
 /**
  * Signal Bot data hooks (main-app spec 347).
  *
- * List/get/log are read through `useGraphQL` (react-query cache). Each read
- * that selects the signal-specific fields (`kind`, `signalSettings`) offers a
- * fallback without them, so a backend that has the operations but not yet
- * those fields still renders the page.
+ * List/get/log are read through `useGraphQL` (react-query cache).
  *
  * Create/change go through their own mutations; start/stop/delete and deals
  * reuse the hedge DCA operations with the container id (see
@@ -92,7 +89,6 @@ export function useSignalBots(options?: { archived?: boolean }) {
     'signalBotList',
     signalQueries.signalBotList(input),
     {
-      fallbackQuery: signalQueries.signalBotList(input, false),
       staleTime: 15_000,
       refetchInterval: 30_000,
     }
@@ -118,7 +114,6 @@ export function useSignalBot(id: string | undefined) {
     signalQueries.getSignalBot(input),
     {
       enabled: !!id,
-      fallbackQuery: signalQueries.getSignalBot(input, false),
       staleTime: 10_000,
       refetchInterval: 20_000,
     }
@@ -140,7 +135,7 @@ export function useSignalBotLog(
   pageSize: number
 ) {
   const input = { botId: botId ?? '', page, pageSize };
-  const result = useGraphQL<SignalLogEntry[]>(
+  const result = useGraphQL<{ result?: SignalLogEntry[] | null; total?: number | null }>(
     'signalBotLog',
     signalQueries.signalBotLog(input),
     {
@@ -150,9 +145,10 @@ export function useSignalBotLog(
     }
   );
   const ok = result.data?.status === 'OK';
+  const logPage = ok ? result.data?.data : null;
   return {
-    entries: ok && Array.isArray(result.data?.data) ? result.data.data : [],
-    total: ok ? (result.data?.total ?? 0) : 0,
+    entries: Array.isArray(logPage?.result) ? logPage.result : [],
+    total: logPage?.total ?? 0,
     isLoading: result.isLoading,
     error:
       (result.data?.status === 'NOTOK'
@@ -161,7 +157,8 @@ export function useSignalBotLog(
   };
 }
 
-type SaveResult = { botId?: string | null } | null;
+/** create/change return the saved Signal Bot container. */
+type SaveResult = { _id?: string | null; uuid?: string | null } | null;
 
 async function runSignalMutation(
   field: 'createSignalBot' | 'changeSignalBot',

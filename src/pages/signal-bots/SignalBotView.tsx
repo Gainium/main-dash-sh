@@ -105,7 +105,7 @@ const SignalBotViewBody: React.FC<{ id: string }> = ({ id }) => {
             <TabsTrigger value="log">Signal log</TabsTrigger>
           </TabsList>
           <TabsContent value="deals" className="mt-0">
-            <SignalDealsTable botId={bot._id} />
+            <SignalDealsTable bot={bot} />
           </TabsContent>
           <TabsContent value="log" className="mt-0">
             {tab === 'log' ? <SignalLogTable botId={bot._id} /> : null}

@@ -45,7 +45,7 @@ import logger from '../lib/loggerInstance';
 import { useAuthStore } from '../stores/authStore';
 import { useUIStore } from '../stores/uiStore';
 import type { ComboDeal } from './useComboDeals';
-import type { DCADeals, DCADealStatusEnum } from '../types';
+import type { DCADeals, DCADealStatusEnum, GridFilterItem } from '../types';
 import { useCacheKey } from './useCacheKey';
 import { type DcaDealsResponse } from './useDcaDeals';
 import { useShareContext } from './useShareContext';
@@ -70,8 +70,13 @@ const HEDGE_COMBO_DEAL_FIELDS = `${comboDealFragment}
 
 export interface UseHedgeDealsFilter {
   status?: DCADealStatusEnum;
-  /** Hedge wrapper id to scope to one bot; omit for all the user's hedge bots. */
+  /**
+   * A leg bot id: the server matches it against `deal.botId`, which is the
+   * LEG's id (a wrapper id matches nothing). Omit for all the user's hedge bots.
+   */
   botId?: string;
+  /** Several leg ids (e.g. both legs of one wrapper), sent as a `botId isAnyOf` filter. */
+  botIds?: string[];
   paperContext?: boolean;
   enabled?: boolean;
 }
@@ -100,18 +105,26 @@ function useHedgeDealsInternal(
   const operation = isCombo ? 'hedgeComboDealList' : 'hedgeDcaDealList';
   const fields = isCombo ? HEDGE_COMBO_DEAL_FIELDS : HEDGE_DCA_DEAL_FIELDS;
 
+  const botIdsKey = (filter?.botIds ?? []).filter(Boolean).join(',');
   const baseInput = useMemo(() => {
     const statusItem = statusFilterItem(filter?.status);
+    const legIds = botIdsKey ? botIdsKey.split(',') : [];
+    const items: GridFilterItem[] = [
+      ...(statusItem ? [statusItem] : []),
+      ...(legIds.length
+        ? [{ field: 'botId', id: 'botId', operator: 'isAnyOf', value: legIds }]
+        : []),
+    ];
     return {
       ...(filter?.botId ? { botId: filter.botId } : {}),
       dataGridInput: {
         page: 0,
         pageSize: HEDGE_DEAL_PAGE_SIZE,
         sortModel: [{ field: 'createTime', sort: 'desc' as const }],
-        filterModel: { items: statusItem ? [statusItem] : [] },
+        filterModel: { items },
       },
     };
-  }, [filter?.status, filter?.botId]);
+  }, [filter?.status, filter?.botId, botIdsKey]);
 
   const paperContextOverride =
     typeof filter?.paperContext === 'boolean' ? filter.paperContext : undefined;

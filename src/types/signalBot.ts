@@ -88,30 +88,43 @@ export type SignalLogOutcome =
 
 export interface SignalLogEntry {
   _id: string;
+  botId?: string;
   symbol?: string;
   mode?: string;
   action?: string;
   signalId?: string;
-  plan?: string[] | null;
+  payloadSummary?: string | null;
+  plan?: (string | null)[] | null;
   outcome?: SignalLogOutcome | string;
   reason?: string | null;
   receivedAt?: string | number;
   finishedAt?: string | number | null;
 }
 
-/** Payload of `createSignalBot` (spec 347 §API contract). */
+/**
+ * Payload of `createSignalBot` (GraphQL `signalBotInput`, spec 347 §API
+ * contract). Paper vs live is not a field: the server reads it from the
+ * `paper-context` request header.
+ */
 export interface SignalBotInput {
   name: string;
   exchange: ExchangeEnum | string;
   exchangeUUID: string;
   pair: string[];
-  paperContext?: boolean;
+  baseAsset?: string[];
+  quoteAsset?: string[];
+  vars?: { list?: string[]; paths?: { path?: string; variable?: string }[] } | null;
+  /** GraphQL `signalBotSettingsInput`, mirrored into both legs. */
   settings: {
     baseOrderSize: string;
     orderSizeType: OrderSizeTypeEnum;
     startOrderType: OrderTypeEnum;
+    /** Must be true on a futures exchange: the server takes the market from it. */
+    futures: boolean;
+    coinm?: boolean;
     leverage?: number;
     marginType?: BotMarginTypeEnum;
+    profitCurrency?: 'base' | 'quote';
     useTp: boolean;
     tpPerc?: string;
     useSl: boolean;
@@ -121,8 +134,8 @@ export interface SignalBotInput {
   signalSettings: SignalSettings;
 }
 
-/** Payload of `changeSignalBot`: the container id plus the create fields. */
+/** Payload of `changeSignalBot` (`changeSignalBotInput`): exchange and account never change. */
 export type ChangeSignalBotInput = { id: string } & Omit<
   SignalBotInput,
-  'exchange' | 'exchangeUUID' | 'paperContext'
+  'exchange' | 'exchangeUUID'
 >;

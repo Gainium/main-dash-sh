@@ -136,7 +136,7 @@ const AllSignalDeals: React.FC<{ bots: SignalBot[] }> = ({ bots }) => {
       {bots.map((bot) => (
         <div key={bot._id} className="flex flex-col gap-xs">
           <div className="text-sm font-medium">{signalBotName(bot)}</div>
-          <SignalDealsTable botId={bot._id} />
+          <SignalDealsTable bot={bot} />
         </div>
       ))}
     </div>

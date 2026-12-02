@@ -1,6 +1,7 @@
 /**
  * Signal Bot — new (create) page. Route: `/signal/new`.
- * After saving, opens the bot page so the alert message can be copied.
+ * After saving, opens the bot page so the alert message can be copied. Paper
+ * vs live comes from the `paper-context` header the GraphQL client sends.
  */
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -14,20 +15,18 @@ import {
 } from '@/features/bots/bot-types/signal/form/signalFormModel';
 import { useCreateSignalBot } from '@/hooks/useSignalBots';
 import { toast } from '@/lib/toast';
-import { useUIStore } from '@/stores/uiStore';
 import { SignalAccessGuard } from './SignalAccessGuard';
 
 const SignalBotNewBody: React.FC = () => {
   const navigate = useNavigate();
-  const isLiveTrading = useUIStore((s) => s.isLiveTrading);
   const create = useCreateSignalBot();
   const initial = React.useMemo(() => createDefaultSignalForm(), []);
 
   const handleSubmit = (form: SignalFormState, futures: boolean) => {
-    create.mutate(toCreateSignalBotInput(form, futures, !isLiveTrading), {
+    create.mutate(toCreateSignalBotInput(form, futures), {
       onSuccess: (data) => {
         toast.success('Signal Bot created');
-        navigate(data?.botId ? `/signal/${data.botId}` : '/signal');
+        navigate(data?._id ? `/signal/${data._id}` : '/signal');
       },
     });
   };

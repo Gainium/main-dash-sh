@@ -16,6 +16,7 @@ import type {
   SignalBotInput,
   SignalSettings,
 } from '@/types/signalBot';
+import { isCoinmExchange } from '@/utils/exchangeUtils';
 
 export interface SignalFormState {
   name: string;
@@ -107,7 +108,8 @@ export const formFromSignalBot = (bot: SignalBot): SignalFormState => {
     useTp: !!s.useTp,
     tpPerc: s.useTp ? str(s.tpPerc) : '',
     useSl: !!s.useSl,
-    slPerc: s.useSl ? str(s.slPerc) : '',
+    // Stored negative (below entry for a long); the form edits the distance.
+    slPerc: s.useSl ? str(s.slPerc).replace(/^-/, '') : '',
     maxNumberOfOpenDeals: str(s.maxNumberOfOpenDeals),
     allowShort: signal.allowShort ?? defaults.allowShort,
     openOnReconcile: signal.openOnReconcile ?? defaults.openOnReconcile,
@@ -187,8 +189,12 @@ const settingsOf = (
   baseOrderSize: form.baseOrderSize.trim(),
   orderSizeType: form.orderSizeType,
   startOrderType: form.startOrderType,
+  // The server takes the market from `futures` (it is not derived from the
+  // exchange), so a futures bot must say so.
+  futures,
   ...(futures
     ? {
+        coinm: isCoinmExchange(form.exchange),
         leverage: Math.max(1, Number(form.leverage) || 1),
         marginType: form.marginType,
       }
@@ -208,16 +214,15 @@ export const defaultSignalBotName = (form: SignalFormState): string => {
     : `Signal ${first}`;
 };
 
+/** Paper vs live is not part of the input: it rides the `paper-context` header. */
 export const toCreateSignalBotInput = (
   form: SignalFormState,
-  futures: boolean,
-  paperContext: boolean
+  futures: boolean
 ): SignalBotInput => ({
   name: form.name.trim() || defaultSignalBotName(form),
   exchange: form.exchange,
   exchangeUUID: form.exchangeUUID,
   pair: form.pairs,
-  paperContext,
   settings: settingsOf(form, futures),
   signalSettings: signalSettingsOf(form),
 });
