@@ -503,9 +503,14 @@ export function BotPanelLayout({
 
           {/* Tab content - allow form to manage its own scroll and footer */}
           <div className="flex-1 overflow-hidden flex flex-col">
+            {/* Kept mounted while hidden: the form is what reports the
+                bot's pair and exchange to the chart, so a page that opens
+                on the remembered Chart tab would otherwise chart the
+                default BTCUSDT on Binance without the bot's order lines. */}
             <TabsContent
               value="settings"
-              className="flex-1 m-0 overflow-hidden data-[state=active]:flex data-[state=active]:flex-col"
+              forceMount
+              className="flex-1 m-0 overflow-hidden data-[state=active]:flex data-[state=active]:flex-col data-[state=inactive]:hidden"
             >
               {/* Render form content directly without PanelContainer wrapper */}
               {form.content}
