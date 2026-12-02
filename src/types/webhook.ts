@@ -15,7 +15,26 @@ export enum WebhookActionEnum {
   reduceFunds = 'reduceFunds',
   /** Change pairs */
   changePairs = 'changePairs',
+  /** Signal Bot: TradingView strategy alert (target position) */
+  strategy = 'strategy',
+  /** Signal Bot: open or add to a long deal */
+  enterLong = 'enterLong',
+  /** Signal Bot: reduce or close the long deal */
+  exitLong = 'exitLong',
+  /** Signal Bot: open or add to a short deal */
+  enterShort = 'enterShort',
+  /** Signal Bot: reduce or close the short deal */
+  exitShort = 'exitShort',
 }
+
+/** Webhook actions only a Signal Bot accepts (spec 347). */
+export const SIGNAL_BOT_ACTIONS: readonly WebhookActionEnum[] = [
+  WebhookActionEnum.strategy,
+  WebhookActionEnum.enterLong,
+  WebhookActionEnum.exitLong,
+  WebhookActionEnum.enterShort,
+  WebhookActionEnum.exitShort,
+];
 
 export enum PairsToSetMode {
   add = 'add',

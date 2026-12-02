@@ -4070,6 +4070,8 @@ export type GridBreakpoint = {
 export enum DCATypeEnum {
   regular = 'regular',
   terminal = 'terminal',
+  /** A leg of a Signal Bot (spec 347); created only through the container. */
+  signal = 'signal',
 }
 export type withDecimals = {
   wholeNumber: string;

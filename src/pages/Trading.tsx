@@ -98,7 +98,7 @@ import {
 // Types for trade data
 interface TradeItem {
   id: string;
-  type: 'DCA' | 'Combo' | 'Hedge DCA' | 'Hedge Combo' | 'Grid' | 'Terminal';
+  type: 'DCA' | 'Combo' | 'Hedge DCA' | 'Hedge Combo' | 'Grid' | 'Terminal' | 'Signal';
   symbol: string;
   baseAsset: string;
   quoteAsset: string;

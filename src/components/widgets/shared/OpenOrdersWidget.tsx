@@ -222,7 +222,7 @@ export interface OpenTrade extends DealPositionValue {
   id: string;
   dealId?: string;
   active: boolean;
-  type: 'DCA' | 'Combo' | 'Hedge DCA' | 'Hedge Combo' | 'Grid' | 'Terminal';
+  type: 'DCA' | 'Combo' | 'Hedge DCA' | 'Hedge Combo' | 'Grid' | 'Terminal' | 'Signal';
   /** True for terminal deals — they have no bot page, so bot links are hidden */
   terminal?: boolean;
   /** A hedge leg's deal rendered under its leg's plain type ('DCA' / 'Combo'). */

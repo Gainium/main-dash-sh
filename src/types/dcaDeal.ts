@@ -60,7 +60,14 @@ export type TransformedTrade = DealPositionValue & {
   /** Currency `profit.native` is in, when the deal says (see `tradeProfitFace`). */
   profitAsset?: string;
   id: string;
-  type: 'DCA' | 'Combo' | 'Hedge DCA' | 'Hedge Combo' | 'Grid' | 'Terminal';
+  type:
+    | 'DCA'
+    | 'Combo'
+    | 'Hedge DCA'
+    | 'Hedge Combo'
+    | 'Grid'
+    | 'Terminal'
+    | 'Signal';
   /** True for terminal deals — they have no bot page, so bot links are hidden */
   terminal?: boolean;
   /**
@@ -335,11 +342,13 @@ export const transformDealToTrade = (
     | 'Hedge DCA'
     | 'Hedge Combo'
     | 'Grid'
-    | 'Terminal' = 'DCA';
+    | 'Terminal'
+    | 'Signal' = 'DCA';
   if (bot?.type === BotTypesEnum.hedgeDca) dealType = 'Hedge DCA';
   else if (bot?.type === BotTypesEnum.hedgeCombo) dealType = 'Hedge Combo';
   else if (combo) dealType = 'Combo';
   else if (deal.type === DCATypeEnum.terminal) dealType = 'Terminal';
+  else if (deal.type === DCATypeEnum.signal) dealType = 'Signal';
 
   // Determine botId from deal or component prop
   const resolvedBotId = deal.botId;

@@ -10,8 +10,9 @@ import {
 import { Slot } from '@/lib/extensions';
 import { logger } from '@/lib/loggerInstance';
 import type { BotTypesEnum } from '@/types';
+import { useCanUseSignalBots } from '@/hooks/useSignalBots';
 import { BOT_TYPE_CONFIG, getBotTypeRoute } from '@/utils/botUtils';
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BOT_TYPE_ANIMATIONS } from './BotAnimations';
 
@@ -21,8 +22,7 @@ interface NewBotWizardProps {
 }
 
 // Hide bot types that should NOT appear in the new-bot wizard option list.
-// Signal bot infrastructure (types, registry entries, icons, etc.) is kept
-// intact elsewhere; this just hides the option from the create-bot picker.
+// `signal` is shown only to users who may use Signal Bots (see below).
 const HIDDEN_BOT_TYPES = new Set<string>([
   'signal',
   'terminal',
@@ -30,9 +30,9 @@ const HIDDEN_BOT_TYPES = new Set<string>([
   'hedgeCombo',
 ]);
 
-const botTypes = (
-  Object.keys(BOT_TYPE_CONFIG) as Array<BotTypesEnum | string>
-).filter((t) => !HIDDEN_BOT_TYPES.has(t));
+const ALL_WIZARD_TYPES = Object.keys(BOT_TYPE_CONFIG) as Array<
+  BotTypesEnum | string
+>;
 
 const botDescriptions: Record<string, string> = {
   dca: 'Supercharged dollar-cost averaging strategy with a wide range of advanced settings.',
@@ -41,7 +41,8 @@ const botDescriptions: Record<string, string> = {
     'Blend DCA and grid strategies under one configuration for the best of both.',
   hedgeDca: 'DCA strategy with hedge protection against market downturns.',
   hedgeCombo: 'Combo strategy with hedge protection against market downturns.',
-  signal: 'Execute your strategy using webhook signals from any source.',
+  signal:
+    'Runs any TradingView strategy or script from one alert: opens, adds, reduces, reverses and closes deals for you.',
   terminal: 'Advanced terminal for manual trading and strategy execution.',
 };
 
@@ -50,6 +51,14 @@ export const NewBotWizard: React.FC<NewBotWizardProps> = ({
   onOpenChange,
 }) => {
   const navigate = useNavigate();
+  const canUseSignalBots = useCanUseSignalBots();
+  const botTypes = useMemo(
+    () =>
+      ALL_WIZARD_TYPES.filter(
+        (t) => !HIDDEN_BOT_TYPES.has(t) || (t === 'signal' && canUseSignalBots)
+      ),
+    [canUseSignalBots]
+  );
   const [step, setStep] = useState(0);
   const [selectedType, setSelectedType] = useState<string | null>(null);
 
@@ -154,13 +163,17 @@ export const NewBotWizard: React.FC<NewBotWizardProps> = ({
           <div className="ml-auto flex items-center gap-xs">
             {step === 0 && (
               <>
-                <Button
-                  variant="outline"
-                  onClick={() => setStep(1)}
-                  disabled={!selectedType}
-                >
-                  From Template
-                </Button>
+                {/* Signal Bots have no templates: their settings come from
+                    the strategy that sends the alerts. */}
+                {selectedType !== 'signal' && (
+                  <Button
+                    variant="outline"
+                    onClick={() => setStep(1)}
+                    disabled={!selectedType}
+                  >
+                    From Template
+                  </Button>
+                )}
                 <Button
                   variant="default"
                   onClick={() => handleCreateScratch()}

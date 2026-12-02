@@ -75,6 +75,8 @@ const TRADE_TYPE_KIND: Record<TransformedTrade['type'], DealKind> = {
   'Hedge Combo': 'hedgeCombo',
   Grid: 'grid',
   Terminal: 'terminal',
+  // A Signal Bot leg deal runs on the DCA engine (spec 347).
+  Signal: 'dca',
 };
 
 const BOT_TYPE_KIND: Record<BotTypesEnum, DealKind> = {

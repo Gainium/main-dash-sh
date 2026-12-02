@@ -44,6 +44,21 @@ const HedgeComboBotNew = lazyPage(
 const HedgeComboBotEdit = lazyPage(
   () => import('../../../pages/hedge-bots/HedgeComboBotEdit')
 );
+// Signal Bot (spec 347): its own page family — `/signal/:id` is the bot page,
+// not a redirect to a list drawer, so it is not part of BOT_ROUTE_SPECS. Each
+// page carries its own access guard (`!IS_CLOUD || signalBotsAccess`).
+const SignalBots = lazyPage(
+  () => import('../../../pages/signal-bots/SignalBots')
+);
+const SignalBotNew = lazyPage(
+  () => import('../../../pages/signal-bots/SignalBotNew')
+);
+const SignalBotEdit = lazyPage(
+  () => import('../../../pages/signal-bots/SignalBotEdit')
+);
+const SignalBotView = lazyPage(
+  () => import('../../../pages/signal-bots/SignalBotView')
+);
 const loadBotBacktests = () => import('../../../pages/bots/BotBacktests');
 const TradingBotBacktests = lazyNamed(loadBotBacktests, 'TradingBotBacktests');
 const ComboBotBacktests = lazyNamed(loadBotBacktests, 'ComboBotBacktests');
@@ -239,7 +254,32 @@ function botTypeRoutes(spec: BotRouteSpec): ReactElement[] {
  * `<Routes>` walks; a Fragment or wrapper component would be silently ignored.
  */
 export function botRoutes(): ReactElement[] {
-  return BOT_ROUTE_SPECS.flatMap(botTypeRoutes);
+  return [...BOT_ROUTE_SPECS.flatMap(botTypeRoutes), ...signalBotRoutes()];
+}
+
+/** Signal Bot routes: list, new, edit and the bot page. */
+export const SIGNAL_BOT_ROUTES: readonly { path: string; page: ComponentType }[] =
+  [
+    { path: '/signal', page: SignalBots },
+    { path: '/signal/new', page: SignalBotNew },
+    { path: '/signal/edit/:id', page: SignalBotEdit },
+    { path: '/signal/:id', page: SignalBotView },
+  ];
+
+function signalBotRoutes(): ReactElement[] {
+  return SIGNAL_BOT_ROUTES.map(({ path, page: Page }) => (
+    <Route
+      key={path}
+      path={path}
+      element={
+        <ProtectedRoute>
+          <PageSuspense>
+            <Page />
+          </PageSuspense>
+        </ProtectedRoute>
+      }
+    />
+  ));
 }
 
 /**

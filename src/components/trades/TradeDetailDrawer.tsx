@@ -70,7 +70,7 @@ const mapTradeTypeToBotType = (
 interface TradeDetailDrawerProps {
   trade: {
     id: string;
-    type: 'DCA' | 'Combo' | 'Hedge DCA' | 'Hedge Combo' | 'Grid' | 'Terminal';
+    type: 'DCA' | 'Combo' | 'Hedge DCA' | 'Hedge Combo' | 'Grid' | 'Terminal' | 'Signal';
     symbol:
       | string
       | {

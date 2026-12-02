@@ -47,7 +47,7 @@ import { usePositionEntriesLabel } from '@/hooks/useSinglePosition';
 interface TradeDetailContentProps {
   trade: {
     id: string;
-    type: 'DCA' | 'Combo' | 'Hedge DCA' | 'Hedge Combo' | 'Grid' | 'Terminal';
+    type: 'DCA' | 'Combo' | 'Hedge DCA' | 'Hedge Combo' | 'Grid' | 'Terminal' | 'Signal';
     symbol:
       | string
       | {

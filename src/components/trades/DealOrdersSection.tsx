@@ -60,7 +60,7 @@ type OrderRowModel = ViewOrder & { __smart?: boolean };
 interface DealOrdersSectionProps {
   dealId: string;
   botId: string;
-  botType: 'DCA' | 'Combo' | 'Hedge DCA' | 'Hedge Combo' | 'Grid' | 'Terminal';
+  botType: 'DCA' | 'Combo' | 'Hedge DCA' | 'Hedge Combo' | 'Grid' | 'Terminal' | 'Signal';
   exchange?: string;
   pendingOrders: ViewOrder[];
   completedOrders: ViewOrder[];

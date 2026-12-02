@@ -326,6 +326,11 @@ export function formatActionName(action: WebhookActionEnum): string {
     [WebhookActionEnum.addFunds]: 'Add Funds',
     [WebhookActionEnum.reduceFunds]: 'Reduce Funds',
     [WebhookActionEnum.changePairs]: 'Change Pairs',
+    [WebhookActionEnum.strategy]: 'Strategy alert',
+    [WebhookActionEnum.enterLong]: 'Enter long',
+    [WebhookActionEnum.exitLong]: 'Exit long',
+    [WebhookActionEnum.enterShort]: 'Enter short',
+    [WebhookActionEnum.exitShort]: 'Exit short',
   };
 
   return actionNames[action] || action;
@@ -345,6 +350,13 @@ export function getActionDescription(action: WebhookActionEnum): string {
     [WebhookActionEnum.reduceFunds]: 'Reduce funds from bot or deal',
     [WebhookActionEnum.changePairs]:
       'Change trading pairs for multi-symbol bot',
+    [WebhookActionEnum.strategy]:
+      'Follow a TradingView strategy position (Signal Bot)',
+    [WebhookActionEnum.enterLong]: 'Open or add to a long deal (Signal Bot)',
+    [WebhookActionEnum.exitLong]: 'Reduce or close the long deal (Signal Bot)',
+    [WebhookActionEnum.enterShort]: 'Open or add to a short deal (Signal Bot)',
+    [WebhookActionEnum.exitShort]:
+      'Reduce or close the short deal (Signal Bot)',
   };
 
   return descriptions[action] || 'Webhook action';

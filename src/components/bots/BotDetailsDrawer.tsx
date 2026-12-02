@@ -173,7 +173,7 @@ export interface HedgeDrawerContext {
 
 export interface TradeDetails {
   id: string;
-  type: 'DCA' | 'Combo' | 'Hedge DCA' | 'Hedge Combo' | 'Grid' | 'Terminal';
+  type: 'DCA' | 'Combo' | 'Hedge DCA' | 'Hedge Combo' | 'Grid' | 'Terminal' | 'Signal';
   symbol:
     | string
     | {

@@ -301,7 +301,7 @@ export function getBotTypeRoute(botType: string) {
     case 'terminal':
       return '/terminal';
     case 'signal':
-      return '/bot';
+      return '/signal';
     default:
       return '/bot';
   }
