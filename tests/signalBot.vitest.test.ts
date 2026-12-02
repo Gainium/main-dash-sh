@@ -22,6 +22,7 @@ import {
   toChangeSignalBotInput,
   toCreateSignalBotInput,
   validateSignalForm,
+  entryStartOrderType,
 } from '@/features/bots/bot-types/signal/form/signalFormModel';
 import {
   BotMarginTypeEnum,
@@ -112,7 +113,12 @@ describe('Signal Bot form model', () => {
     expect(spot.openOnReconcile).toBe(false);
     expect(spot.reverseOnOpposite).toBe(true);
     expect(spot.maxSignalAgeSec).toBe('120');
-    expect(spot.startOrderType).toBe(OrderTypeEnum.market);
+    // What a Signal Bot did before its executions were settable.
+    expect(spot.entryExecution).toEqual({ mode: 'market' });
+    expect(spot.tpExecution).toEqual({ mode: 'limit', timeoutSec: 0 });
+    expect(spot.slExecution).toEqual({ mode: 'market' });
+    expect(spot.closeExecution).toEqual({ mode: 'market' });
+    expect(spot.marginType).toBe(BotMarginTypeEnum.isolated);
   });
 
   it('flags missing exchange and size (pairs are optional filters)', () => {
@@ -203,6 +209,9 @@ describe('Signal Bot form model', () => {
         baseOrderSize: '50',
         orderSizeType: OrderSizeTypeEnum.quote,
         startOrderType: OrderTypeEnum.market,
+        entryExecution: { mode: 'market' },
+        tpExecution: { mode: 'limit', timeoutSec: 0 },
+        slExecution: { mode: 'market' },
         futures: false,
         useTp: true,
         tpPerc: '2',
@@ -219,6 +228,7 @@ describe('Signal Bot form model', () => {
         quoteFilter: ['USDT'],
         allowPairs: [],
         blockPairs: [],
+        closeExecution: { mode: 'market' },
       },
     });
   });
@@ -298,8 +308,70 @@ describe('Signal Bot form model', () => {
       quoteFilter: [],
       allowPairs: ['BTCUSDT'],
       blockPairs: [],
+      closeExecution: { mode: 'market' },
     });
     expect(input).not.toHaveProperty('pair');
+    // Saved before the execution blocks: a LIMIT entry re-priced every 10 s
+    // (a chasing limit with no cap), the take profit resting as a limit.
+    expect(form.entryExecution).toMatchObject({
+      mode: 'chase',
+      repriceSec: 10,
+      maxChasePerc: 0,
+      timeoutSec: 0,
+    });
+    expect(input.settings.startOrderType).toBe(OrderTypeEnum.limit);
+    expect(form.tpExecution).toMatchObject({ mode: 'limit', timeoutSec: 0 });
+  });
+
+  it('reads and writes the execution blocks (spec 242)', () => {
+    const chase = { mode: 'chase' as const, repriceSec: 15, maxChasePerc: 1, timeoutSec: 60 };
+    const bot: SignalBot = {
+      _id: 'c2',
+      status: 'open',
+      kind: 'signal',
+      signalSettings: {
+        allowShort: true,
+        openOnReconcile: false,
+        reverseOnOpposite: true,
+        maxSignalAgeSec: 120,
+        sizeFromSignal: false,
+        closeExecution: { ...chase, __typename: 'OrderExecution', slices: null } as never,
+      },
+      bots: [
+        {
+          _id: 'l',
+          exchange: 'binanceUsdm',
+          exchangeUUID: 'ex',
+          settings: {
+            strategy: StrategyEnum.long,
+            baseOrderSize: '10',
+            futures: true,
+            marginType: BotMarginTypeEnum.inherit,
+            entryExecution: { mode: 'limit', timeoutSec: 30 },
+            tpExecution: { mode: 'market' },
+            slExecution: chase,
+          },
+        },
+      ],
+    };
+    const form = formFromSignalBot(bot);
+    expect(form.entryExecution).toEqual({ mode: 'limit', timeoutSec: 30 });
+    expect(form.tpExecution).toEqual({ mode: 'market' });
+    expect(form.slExecution).toEqual(chase);
+    expect(form.closeExecution).toEqual(chase);
+    // The bot form's margin types: "keep the exchange's" opens as isolated.
+    expect(form.marginType).toBe(BotMarginTypeEnum.isolated);
+    const input = toChangeSignalBotInput('c2', form, true);
+    expect(input.settings).toMatchObject({
+      startOrderType: OrderTypeEnum.limit,
+      entryExecution: { mode: 'limit', timeoutSec: 30 },
+      tpExecution: { mode: 'market' },
+      slExecution: chase,
+    });
+    expect(input.signalSettings.closeExecution).toEqual(chase);
+    expect(
+      entryStartOrderType({ mode: 'split', sliceMode: 'market' })
+    ).toBe(OrderTypeEnum.market);
   });
 
   it('marks a COIN-M futures bot as futures + coinm', () => {
@@ -435,15 +507,10 @@ describe('Signal Bot list sums', () => {
     expect(signalBotProfitUsd(bot)).toBeCloseTo(-1.25);
   });
 
-  it('leverage is only checked when the bot sets the margin type', () => {
+  it('leverage is checked on futures only', () => {
     const form = { ...createDefaultSignalForm(true), leverage: '' };
-    expect(validateSignalForm(form, true).leverage).toBeUndefined();
-    expect(
-      validateSignalForm(
-        { ...form, marginType: BotMarginTypeEnum.cross },
-        true
-      ).leverage
-    ).toBeDefined();
+    expect(validateSignalForm(form, true).leverage).toBeDefined();
+    expect(validateSignalForm(form, false).leverage).toBeUndefined();
   });
 });
 

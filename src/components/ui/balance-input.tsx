@@ -100,6 +100,12 @@ export interface BalanceInputProps {
    * that reads as a real, empty balance.
    */
   isBalanceLoading?: boolean;
+  /**
+   * Show the balance next to the amount (default). Off when the form cannot
+   * know which balance the order is paid from yet (e.g. a Signal Bot whose
+   * quote currency comes from its first signal).
+   */
+  showBalance?: boolean;
 }
 
 export const BalanceInput: React.FC<BalanceInputProps> = ({
@@ -121,6 +127,7 @@ export const BalanceInput: React.FC<BalanceInputProps> = ({
   precision = 8,
   onRefreshBalance,
   showRefreshButton = true,
+  showBalance = true,
   coinIcon,
   unitLabel,
   endAdornment,
@@ -481,7 +488,7 @@ export const BalanceInput: React.FC<BalanceInputProps> = ({
   };
 
   const renderBalanceDisplay = (variant: 'inline' | 'stacked') => {
-    if (readOnly) {
+    if (readOnly || !showBalance) {
       return null;
     }
     // Prefer explicitly provided balanceCurrency/amount when present.

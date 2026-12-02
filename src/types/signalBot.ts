@@ -17,6 +17,7 @@ import type {
   StrategyEnum,
 } from './index';
 import type { ExchangeEnum } from './exchange.types';
+import type { OrderExecution } from './orderExecution';
 
 export interface SignalSettings {
   /** Open short deals. Futures default on, spot default off. */
@@ -40,6 +41,11 @@ export interface SignalSettings {
    * False: a bot saved before that, whose pairs are its allow list.
    */
   pairsFromSignal?: boolean | null;
+  /**
+   * How a close the signal asks for (strategy flat, the close half of a
+   * reversal, a full exit) is executed. Null = market.
+   */
+  closeExecution?: OrderExecution | null;
 }
 
 /** The DCA settings subset a Signal Bot uses (no safety orders, no indicators). */
@@ -61,6 +67,14 @@ export interface SignalLegSettings {
   futures?: boolean;
   coinm?: boolean;
   profitCurrency?: string;
+  /** Spec 242 execution blocks (null = derived from the legacy fields). */
+  entryExecution?: OrderExecution | null;
+  tpExecution?: OrderExecution | null;
+  slExecution?: OrderExecution | null;
+  closeOrderType?: OrderTypeEnum | string | null;
+  notUseLimitReposition?: boolean | null;
+  useLimitTimeout?: boolean | null;
+  limitTimeout?: string | null;
 }
 
 export interface SignalBotLeg {
@@ -218,6 +232,10 @@ export interface SignalBotInput {
     useSl: boolean;
     slPerc?: string;
     maxNumberOfOpenDeals: string;
+    /** Spec 242: entry / take profit / stop loss execution, mirrored into both legs. */
+    entryExecution?: OrderExecution;
+    tpExecution?: OrderExecution;
+    slExecution?: OrderExecution;
   };
   signalSettings: Omit<SignalSettings, 'pairsFromSignal'>;
 }

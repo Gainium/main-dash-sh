@@ -184,6 +184,8 @@ export interface OrderExecutionSettingsProps {
   onChange: (value: OrderExecution) => void;
   /** Overrides the row title (e.g. inside a dialog). */
   name?: string;
+  /** Overrides the row tooltip (a stage used for another trigger). */
+  tooltip?: string;
   disabled?: boolean;
   className?: string;
   colSpan?: 1 | 2 | 3 | 'full';
@@ -208,6 +210,7 @@ export const OrderExecutionSettings: React.FC<OrderExecutionSettingsProps> = ({
   value,
   onChange,
   name,
+  tooltip,
   disabled,
   className,
   colSpan,
@@ -442,7 +445,7 @@ export const OrderExecutionSettings: React.FC<OrderExecutionSettingsProps> = ({
   return (
     <SettingsRow
       name={name ?? STAGE_NAMES[stage]}
-      tooltip={STAGE_TOOLTIPS[stage]}
+      tooltip={tooltip ?? STAGE_TOOLTIPS[stage]}
       tooltipURL={ORDER_EXECUTION_HELP_URL}
       {...(colSpan ? { colSpan } : {})}
       className={className}

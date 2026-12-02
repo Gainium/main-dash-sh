@@ -350,7 +350,7 @@ const STAGE_WORDS: Record<ExecutionStage, StageWords> = {
       t === 'indicator'
         ? 'When the deal start indicator condition is met'
         : t === 'webhook'
-          ? 'When the start webhook signal arrives'
+          ? 'When a signal opens a deal'
           : 'When a deal starts',
     fills: 'the base order is executed',
     splitWhat: 'the base order is placed',
@@ -406,7 +406,10 @@ const STAGE_WORDS: Record<ExecutionStage, StageWords> = {
   },
   close: {
     levelName: 'the close price',
-    when: () => 'When you confirm the close',
+    when: (t) =>
+      t === 'webhook'
+        ? 'When a signal closes the deal'
+        : 'When you confirm the close',
     fills: 'the position is closed',
     splitWhat: 'the position is closed',
     restAtMarket: 'the rest is executed at market',

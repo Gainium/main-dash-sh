@@ -573,7 +573,7 @@ export interface FundsInfo {
  * displayed currency follows the deposit side: base coin for spot short /
  * COIN-M futures, quote otherwise.
  */
-const FundsChip: React.FC<{ isCompact: boolean; info: FundsInfo }> = ({
+export const FundsChip: React.FC<{ isCompact: boolean; info: FundsInfo }> = ({
   isCompact,
   info,
 }) => {

@@ -15,16 +15,23 @@ import {
 import BotChartPanel from '@/components/bots/panels/contents/chart/BotChartPanel';
 import type { PanelContentConfig } from '@/components/bots/panels/PanelContainer';
 import WidgetContainer from '@/components/layout/WidgetContainer';
+import { BotActionsModals } from '@/components/bots/BotActionsModals';
 import EmptyState from '@/components/ui/empty-state';
 import { useTradingPairsFromContext } from '@/contexts/ExchangeDataContext';
+import { toBotRef } from '@/features/bots/actions/botRef';
+import { useBotActions } from '@/hooks/useBotActions';
 import { useSignalBots } from '@/hooks/useSignalBots';
 import type { Symbols } from '@/types';
 
 import { DrawerSignalAlert } from '../drawer/DrawerSignalAlert';
 import { DrawerSignalLog } from '../drawer/DrawerSignalLog';
-import { SignalBotForm, type SignalBotFormProps } from './SignalBotForm';
+import {
+  SignalBotForm,
+  type SignalBotFormProps,
+  type SignalStatusControl,
+} from './SignalBotForm';
 
-type Props = Omit<SignalBotFormProps, 'onChartChange'> & {
+type Props = Omit<SignalBotFormProps, 'onChartChange' | 'statusControl'> & {
   /** Edit mode: the saved bot's id (its signals and alert message show). */
   botId?: string;
 };
@@ -74,8 +81,43 @@ export const SignalBotFormLayout: React.FC<Props> = ({ botId, ...formProps }) =>
   const signalBot = botId ? bots.find((b) => b._id === botId) : undefined;
   const [logRefresh, setLogRefresh] = React.useState(0);
 
+  // Edit: the footer's start / stop, run by the shared bot actions (the same
+  // runner the list, cards and drawer use for a Signal Bot).
+  const botRef = React.useMemo(
+    () => toBotRef(signalBot ?? { _id: botId ?? '', status: '' }, 'hedgeDca'),
+    [signalBot, botId]
+  );
+  const botActions = useBotActions(botRef);
+  const { run } = botActions;
+  const statusControl = React.useMemo<SignalStatusControl | undefined>(
+    () =>
+      signalBot
+        ? {
+            active: !!botActions.bot.active,
+            pending: botActions.statusPending,
+            ...(botActions.statusPendingLabel
+              ? { pendingLabel: botActions.statusPendingLabel }
+              : {}),
+            onToggle: () => run(botActions.bot.active ? 'stop' : 'start'),
+          }
+        : undefined,
+    [
+      signalBot,
+      botActions.bot.active,
+      botActions.statusPending,
+      botActions.statusPendingLabel,
+      run,
+    ]
+  );
+
   const formPanel: PanelContentConfig = {
-    content: <SignalBotForm {...formProps} onChartChange={handleChartChange} />,
+    content: (
+      <SignalBotForm
+        {...formProps}
+        onChartChange={handleChartChange}
+        {...(statusControl ? { statusControl } : {})}
+      />
+    ),
     contentClassName: 'flex h-full flex-col',
     containerClassName: 'min-h-[360px]',
   };
@@ -142,6 +184,7 @@ export const SignalBotFormLayout: React.FC<Props> = ({ botId, ...formProps }) =>
       mobileTabLabels={{ insights: signalBot ? 'Signals' : 'Alert message' }}
       scrollable
     />
+    {signalBot ? <BotActionsModals {...botActions.modalProps} /> : null}
     </WidgetContainer>
   );
 };

@@ -4,6 +4,11 @@
  */
 export const SIGNAL_TOOLTIPS = {
   // ── Form: Main ──────────────────────────────────────────────────────────
+  sectionBasic: 'Basic bot configuration and exchange settings',
+  sectionStrategy:
+    'How big each deal is, the margin and leverage on futures, and how the entry order is placed.',
+  sectionSignal:
+    'How the bot reacts to signals, and how it closes a deal when a signal asks it to.',
   name: 'Shown in the bot list. Leave it empty to name the bot after its only allowed pair or quote currency.',
   exchange:
     'The exchange account the bot trades on. It cannot be changed after the bot is created.',
@@ -25,8 +30,8 @@ export const SIGNAL_TOOLTIPS = {
     "Size of each new deal, in the unit picked next to it. A strategy alert's position sizes are only used as ratios to add to or reduce an open deal; how big a new deal is always comes from here.",
   orderSizeType:
     'Unit of the order size: quote or base currency, USD, or a percent of your free or total balance.',
-  entryOrderType:
-    'Market buys or sells right away. Limit places a limit order at the current price, which may not fill if the price moves away.',
+  marginLeverage:
+    'Margin type and leverage set on the pair before a deal opens.',
   leverage: 'Leverage set on the pair before a deal opens.',
   marginType:
     'Cross or isolated margin, with the leverage you set next to it, applied to the pair before a deal opens. Default keeps the margin type and leverage already set on the exchange.',
@@ -48,6 +53,8 @@ export const SIGNAL_TOOLTIPS = {
     "Strategy alerts: when an alert shows the strategy already in a position the bot does not hold (for example after the bot's own take profit or stop loss), open a deal to catch up. Off: do nothing and wait for the strategy's next entry.",
   sizeFromSignal:
     'Manual actions: a new deal uses the "size" in the message, in the order size unit, instead of the order size above. Without this, "size" on an enter only sets how much to add to an open deal.',
+  closeExecution:
+    'How the bot closes a deal when a signal asks for it: the strategy goes flat, the close half of a reversal, or an exit action. Market fills immediately. Limit waits at the price when the signal arrived. Chasing limit follows the price until it fills. Split order closes a large position in several smaller orders. A reversal opens the new side only once this close has filled; if it has not filled within 60 seconds, the new side is not opened and the next signal brings the bot back in line.',
   maxSignalAge:
     "Signals whose timestamp is older than this are refused, so a delayed alert can't trade at an old price. 0 = no limit.",
 

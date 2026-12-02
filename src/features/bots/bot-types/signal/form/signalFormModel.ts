@@ -10,6 +10,13 @@ import {
   OrderTypeEnum,
   StrategyEnum,
 } from '@/types';
+import {
+  EXECUTION_MODE_DEFAULTS,
+  normalizeExecution,
+  resolveLegacyExecution,
+  sanitizeExecution,
+  type OrderExecution,
+} from '@/types/orderExecution';
 import type {
   ChangeSignalBotInput,
   SignalBot,
@@ -32,7 +39,14 @@ export interface SignalFormState {
   blockPairs: string[];
   baseOrderSize: string;
   orderSizeType: OrderSizeTypeEnum;
-  startOrderType: OrderTypeEnum;
+  /**
+   * Spec 242 execution blocks, as the DCA form has them: the entry, the bot's
+   * own take profit and stop loss, and the close a signal asks for.
+   */
+  entryExecution: OrderExecution;
+  tpExecution: OrderExecution;
+  slExecution: OrderExecution;
+  closeExecution: OrderExecution;
   leverage: string;
   marginType: BotMarginTypeEnum;
   useTp: boolean;
@@ -72,6 +86,30 @@ export const parseMaxOpenDeals = (value: string): number | null => {
 /** `allowShort` default: on for futures, off for spot (spec 347). */
 export const defaultAllowShort = (futures: boolean): boolean => futures;
 
+/**
+ * What a Signal Bot did before its executions were settable: entry at
+ * market, the take profit resting as a limit at its price, stop loss and
+ * signal closes at market.
+ */
+export const DEFAULT_SIGNAL_EXECUTIONS: Pick<
+  SignalFormState,
+  'entryExecution' | 'tpExecution' | 'slExecution' | 'closeExecution'
+> = {
+  entryExecution: EXECUTION_MODE_DEFAULTS.market,
+  tpExecution: normalizeExecution({ mode: 'limit', timeoutSec: 0 }),
+  slExecution: EXECUTION_MODE_DEFAULTS.market,
+  closeExecution: EXECUTION_MODE_DEFAULTS.market,
+};
+
+/**
+ * The bot form's margin types are isolated and cross; a bot saved with
+ * "keep the exchange's" opens as isolated, as in the DCA form.
+ */
+const formMarginType = (m: BotMarginTypeEnum | undefined) =>
+  m === BotMarginTypeEnum.cross
+    ? BotMarginTypeEnum.cross
+    : BotMarginTypeEnum.isolated;
+
 export const createDefaultSignalForm = (
   futures = false
 ): SignalFormState => ({
@@ -83,9 +121,9 @@ export const createDefaultSignalForm = (
   blockPairs: [],
   baseOrderSize: '',
   orderSizeType: OrderSizeTypeEnum.quote,
-  startOrderType: OrderTypeEnum.market,
+  ...DEFAULT_SIGNAL_EXECUTIONS,
   leverage: '1',
-  marginType: BotMarginTypeEnum.inherit,
+  marginType: BotMarginTypeEnum.isolated,
   useTp: false,
   tpPerc: '',
   useSl: false,
@@ -142,9 +180,33 @@ export const formFromSignalBot = (bot: SignalBot): SignalFormState => {
     blockPairs: list(signal.blockPairs),
     baseOrderSize: str(s.baseOrderSize),
     orderSizeType: s.orderSizeType ?? defaults.orderSizeType,
-    startOrderType: s.startOrderType ?? defaults.startOrderType,
+    // A bot saved before the execution blocks shows what its legacy fields
+    // do (a Signal Bot entry defaults to market, its take profit rests).
+    entryExecution:
+      sanitizeExecution(s.entryExecution) ??
+      resolveLegacyExecution(
+        'entry',
+        {
+          startOrderType: s.startOrderType ?? OrderTypeEnum.market,
+          notUseLimitReposition: s.notUseLimitReposition ?? null,
+          useLimitTimeout: s.useLimitTimeout ?? null,
+          limitTimeout: s.limitTimeout ?? null,
+        },
+        false
+      ),
+    tpExecution:
+      sanitizeExecution(s.tpExecution) ??
+      resolveLegacyExecution(
+        'tp',
+        { closeOrderType: s.closeOrderType ?? OrderTypeEnum.limit },
+        false
+      ),
+    slExecution:
+      sanitizeExecution(s.slExecution) ?? defaults.slExecution,
+    closeExecution:
+      sanitizeExecution(signal.closeExecution) ?? defaults.closeExecution,
     leverage: s.leverage ? String(s.leverage) : defaults.leverage,
-    marginType: s.marginType ?? defaults.marginType,
+    marginType: formMarginType(s.marginType),
     useTp: !!s.useTp,
     tpPerc: s.useTp ? str(s.tpPerc) : '',
     useSl: !!s.useSl,
@@ -203,11 +265,7 @@ export const validateSignalForm = (
   if (parseMaxOpenDeals(form.maxNumberOfOpenDeals) === null) {
     errors.maxNumberOfOpenDeals = 'Use a whole number of 1 or more';
   }
-  if (
-    futures &&
-    form.marginType !== BotMarginTypeEnum.inherit &&
-    !positive(form.leverage)
-  ) {
+  if (futures && !positive(form.leverage)) {
     errors.leverage = 'Enter a leverage of 1 or more';
   }
   const age = Number(form.maxSignalAgeSec);
@@ -233,7 +291,14 @@ const signalSettingsOf = (
   quoteFilter: [...form.quoteFilter],
   allowPairs: [...form.allowPairs],
   blockPairs: [...form.blockPairs],
+  closeExecution: normalizeExecution(form.closeExecution),
 });
+
+/** The legacy order type that stands for an entry execution. */
+export const entryStartOrderType = (e: OrderExecution): OrderTypeEnum =>
+  e.mode === 'market' || (e.mode === 'split' && e.sliceMode === 'market')
+    ? OrderTypeEnum.market
+    : OrderTypeEnum.limit;
 
 const settingsOf = (
   form: SignalFormState,
@@ -241,7 +306,10 @@ const settingsOf = (
 ): SignalBotInput['settings'] => ({
   baseOrderSize: form.baseOrderSize.trim(),
   orderSizeType: form.orderSizeType,
-  startOrderType: form.startOrderType,
+  startOrderType: entryStartOrderType(form.entryExecution),
+  entryExecution: normalizeExecution(form.entryExecution),
+  tpExecution: normalizeExecution(form.tpExecution),
+  slExecution: normalizeExecution(form.slExecution),
   // The server takes the market from `futures` (it is not derived from the
   // exchange), so a futures bot must say so.
   futures,

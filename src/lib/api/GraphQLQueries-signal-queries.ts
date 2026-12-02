@@ -118,9 +118,45 @@ const signalFilterSelection = `
     blockPairs
   }`;
 
+const executionFields = `{
+    mode
+    repriceSec
+    maxChasePerc
+    timeoutSec
+    slices
+    pace
+    sliceIntervalSec
+    sliceMode
+    floorPerc
+    onFloor
+  }`;
+
+/**
+ * The execution blocks (spec 242) the form edits: the legs' entry / take
+ * profit / stop loss, with the legacy fields an older bot is read from, and
+ * the container's signal close. Kept apart like the filters (fallback query).
+ */
+const signalExecutionSelection = `
+  bots {
+    _id
+    settings {
+      entryExecution ${executionFields}
+      tpExecution ${executionFields}
+      slExecution ${executionFields}
+      closeOrderType
+      notUseLimitReposition
+      useLimitTimeout
+      limitTimeout
+    }
+  }
+  signalSettings {
+    closeExecution ${executionFields}
+  }`;
+
 export const signalBotFullSelection = `${signalBotSelection}
 ${signalReviewSelection}
 ${signalFilterSelection}
+${signalExecutionSelection}
   signalSecret`;
 
 const signalSettingsSelection = `
