@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.142.2] - 2026-12-02
+
+### Fixed
+
+- Signal Bot form: the section tabs scroll to their section again, and creating a bot no longer shows an empty side panel
+
 ## [2.142.1] - 2026-12-02
 
 ### Fixed
