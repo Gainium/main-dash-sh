@@ -2555,9 +2555,11 @@ const BotDetailsDrawerInner: React.FC<BotDetailsDrawerProps> = React.memo(
                       className="h-[calc(4.5rem+env(safe-area-inset-bottom,0px))]"
                     />
                   </TabsContent>
+                  {/* The drawer (z-[55]) covers the floating bottom nav, so
+                      only the home-indicator inset needs clearing here. */}
                   <TabsContent
                     value="chart"
-                    className="flex-1 min-h-0 mt-0 pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))]"
+                    className="flex-1 min-h-0 mt-0 pb-[env(safe-area-inset-bottom,0px)]"
                   >
                     <UnfoldingChartPanel
                       botId={bot._id}
