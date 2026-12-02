@@ -1021,8 +1021,10 @@ const NavigationSidebar: React.FC<NavigationSidebarProps> = ({
                           )
                         )
                         .map((item, itemIndex) => {
-                        const hasSubmenu =
-                          item.children && item.children.length > 0;
+                        const hasSubmenu = Boolean(
+                          (item.children && item.children.length > 0) ||
+                          item.submenu
+                        );
                         const hasActiveChild = hasSubmenu
                           ? (item.children?.some((child) =>
                               isItemActive(child)
@@ -1562,6 +1564,10 @@ const NavigationSidebar: React.FC<NavigationSidebarProps> = ({
                                       </div>
                                     );
                                   })}
+                                  {item.submenu &&
+                                    isSubmenuVisible(itemKey, item) && (
+                                      <item.submenu onNavigate={onNavigate} />
+                                    )}
                                 </div>
                               </div>
                             )}

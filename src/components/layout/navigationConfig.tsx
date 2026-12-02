@@ -48,6 +48,13 @@ export interface NavigationItem {
    * Omitted = always visible.
    */
   useIsVisible?: () => boolean;
+  /**
+   * Optional live submenu body (e.g. the user's bots of this type), rendered
+   * under the item's children while its submenu is open. Gives the item the
+   * same expand chevron as items with children. Mounted only while open, so
+   * its data hooks do not run for a closed submenu.
+   */
+  submenu?: React.ComponentType<{ onNavigate?: () => void }>;
 }
 
 export interface NavigationSection {

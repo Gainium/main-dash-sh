@@ -14,6 +14,8 @@ import { registerNavigationGroup } from '@/components/layout/NavigationSidebarV2
 import { useCanUseSignalBots } from '@/hooks/useSignalBots';
 import { getBotTypeIcon } from '@/utils/botUtils';
 
+import { SignalBotsNavList } from './SignalBotsNavList';
+
 let registered = false;
 
 export function registerSignalBots(): void {
@@ -30,6 +32,9 @@ export function registerSignalBots(): void {
       label: 'Signal Bots',
       href: '/signal',
       useIsVisible: useCanUseSignalBots,
+      // The › submenu lists the user's Signal Bots (no Backtests: signal
+      // bots have none).
+      submenu: SignalBotsNavList,
       ...(!readOnly
         ? {
             action: {
