@@ -1,42 +1,42 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { CheckCircle2, Info, Loader2, Wallet } from 'lucide-react';
+import React, { useCallback, useMemo, useRef, useState } from "react";
+import { CheckCircle2, Info, Loader2, Wallet } from "lucide-react";
 import {
   Dialog,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog';
-import { Button } from '@/components/ui/button';
-import { InlineError } from '@/components/ui/inline-error';
-import { Tooltip } from '@/components/ui/tooltip';
-import { WalletSelectorDialog } from '@/components/wallets/WalletSelectorDialog';
-import { useWeb3Wallet, type WalletProvider } from '@/hooks/useWeb3Wallet';
-import type { ExchangeInUser } from '@/types/exchange.types';
-import { useHyperliquidAgentPropagation } from '@/hooks/useHyperliquidAgentPropagation';
-import { useExchangesStore } from '@/stores/exchangesStore';
-import { useHyperliquidRenewStore } from '@/stores/hyperliquidRenewStore';
-import { toast } from '@/lib/toast';
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { InlineError } from "@/components/ui/inline-error";
+import { Tooltip } from "@/components/ui/tooltip";
+import { WalletSelectorDialog } from "@/components/wallets/WalletSelectorDialog";
+import { useWeb3Wallet, type WalletProvider } from "@/hooks/useWeb3Wallet";
+import type { ExchangeInUser } from "@/types/exchange.types";
+import { useHyperliquidAgentPropagation } from "@/hooks/useHyperliquidAgentPropagation";
+import { useExchangesStore } from "@/stores/exchangesStore";
+import { useHyperliquidRenewStore } from "@/stores/hyperliquidRenewStore";
+import { toast } from "@/lib/toast";
 import {
   AGENT_VALIDITY_DAYS,
   approveHyperliquidAgent,
   generateAgentWallet,
   signerOnArbitrum,
-} from '@/utils/hyperliquid';
+} from "@/utils/hyperliquid";
 import {
   agentRenewal,
   hlWalletHash,
   shortAddress,
-} from '@/utils/hyperliquidRenewal';
+} from "@/utils/hyperliquidRenewal";
 
 type Stage =
-  'idle' | 'connecting' | 'signing' | 'saving' | 'partial' | 'done' | 'error';
+  "idle" | "connecting" | "signing" | "saving" | "partial" | "done" | "error";
 
 const formatDate = (ms: number) =>
   new Date(ms).toLocaleDateString(undefined, {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
+    day: "numeric",
+    month: "short",
+    year: "numeric",
   });
 
 const APPROVING_TOOLTIP =
@@ -57,12 +57,12 @@ export const HyperliquidRenewDialog: React.FC = () => {
   const targetUuid = useHyperliquidRenewStore((s) => s.targetUuid);
   const close = useHyperliquidRenewStore((s) => s.close);
   const target = useExchangesStore((s) =>
-    targetUuid ? (s.exchanges[targetUuid] ?? null) : null
+    targetUuid ? (s.exchanges[targetUuid] ?? null) : null,
   );
   const web3Wallet = useWeb3Wallet();
   const { updateLegs, siblingsOf } = useHyperliquidAgentPropagation();
 
-  const [stage, setStage] = useState<Stage>('idle');
+  const [stage, setStage] = useState<Stage>("idle");
   const [error, setError] = useState<string | null>(null);
   const [failed, setFailed] = useState<{ uuid: string; name: string }[]>([]);
   const [wallets, setWallets] = useState<WalletProvider[]>([]);
@@ -86,7 +86,7 @@ export const HyperliquidRenewDialog: React.FC = () => {
   const legs = runLegs ?? liveLegs;
 
   const reset = () => {
-    setStage('idle');
+    setStage("idle");
     setError(null);
     setFailed([]);
     setRenewedUntil(null);
@@ -96,7 +96,7 @@ export const HyperliquidRenewDialog: React.FC = () => {
   };
 
   const handleClose = () => {
-    if (stage === 'connecting' || stage === 'signing' || stage === 'saving') {
+    if (stage === "connecting" || stage === "signing" || stage === "saving") {
       return;
     }
     reset();
@@ -107,22 +107,22 @@ export const HyperliquidRenewDialog: React.FC = () => {
     async (uuids: string[]) => {
       const p = pending.current;
       if (!p) return;
-      setStage('saving');
+      setStage("saving");
       setError(null);
       const res = await updateLegs(uuids, p.secret);
       if (res.failed.length) {
         setFailed(res.failed);
-        setError(res.failed[0]?.error ?? 'Could not save');
-        setStage('partial');
+        setError(res.failed[0]?.error ?? "Could not save");
+        setStage("partial");
         return;
       }
       setFailed([]);
       pending.current = null;
       setRenewedUntil(Date.now() + AGENT_VALIDITY_DAYS * 24 * 60 * 60 * 1000);
-      setStage('done');
-      toast.success('Hyperliquid wallet renewed');
+      setStage("done");
+      toast.success("Hyperliquid wallet renewed");
     },
-    [updateLegs]
+    [updateLegs],
   );
 
   const run = useCallback(
@@ -130,11 +130,11 @@ export const HyperliquidRenewDialog: React.FC = () => {
       if (!target) return;
       setError(null);
       setRunLegs(legs);
-      setStage('connecting');
+      setStage("connecting");
       try {
         const w = await web3Wallet.connectWallet(provider);
         if (!w?.signer || !w.account) {
-          throw new Error('Could not connect to your wallet.');
+          throw new Error("Could not connect to your wallet.");
         }
         const ownWallet =
           w.account.toLowerCase() === target.key.trim().toLowerCase();
@@ -146,18 +146,18 @@ export const HyperliquidRenewDialog: React.FC = () => {
           throw new Error(
             target.subaccount
               ? `Connected wallet ${shortAddress(w.account)} is not the main wallet of sub-account ${shortAddress(target.key)}.`
-              : `Connected wallet ${shortAddress(w.account)} is not this connection's wallet ${shortAddress(target.key)}.`
+              : `Connected wallet ${shortAddress(w.account)} is not this connection's wallet ${shortAddress(target.key)}.`,
           );
         }
         if (!w.selectedWalletProvider) {
-          throw new Error('Could not connect to your wallet.');
+          throw new Error("Could not connect to your wallet.");
         }
         const signer = await signerOnArbitrum(w.selectedWalletProvider);
         // Shown while the wallet asks to sign, so the address in the wallet's
         // request can be checked against it.
         const agent = generateAgentWallet();
         setAgentAddress(agent.address);
-        setStage('signing');
+        setStage("signing");
         const approved = await approveHyperliquidAgent(signer, agent);
         if (!approved.success) {
           throw new Error(approved.details || approved.error);
@@ -166,10 +166,10 @@ export const HyperliquidRenewDialog: React.FC = () => {
         await save(legs.map((l) => l.uuid));
       } catch (e) {
         setError(e instanceof Error ? e.message : String(e));
-        setStage('error');
+        setStage("error");
       }
     },
-    [target, web3Wallet, save, legs]
+    [target, web3Wallet, save, legs],
   );
 
   const start = () => {
@@ -180,8 +180,8 @@ export const HyperliquidRenewDialog: React.FC = () => {
     } else if (detected.length > 1) {
       setSelectorOpen(true);
     } else {
-      setError('No Web3 wallet detected.');
-      setStage('error');
+      setError("No Web3 wallet detected.");
+      setStage("error");
     }
   };
 
@@ -189,13 +189,13 @@ export const HyperliquidRenewDialog: React.FC = () => {
 
   const renewal = agentRenewal(target.hlAgent, Date.now());
   const busy =
-    stage === 'connecting' || stage === 'signing' || stage === 'saving';
+    stage === "connecting" || stage === "signing" || stage === "saving";
   const stageLabel =
-    stage === 'connecting'
-      ? 'Connecting wallet…'
-      : stage === 'signing'
-        ? 'Confirm in your wallet…'
-        : 'Saving…';
+    stage === "connecting"
+      ? "Connecting wallet…"
+      : stage === "signing"
+        ? "Confirm in your wallet…"
+        : "Saving…";
 
   return (
     <>
@@ -213,23 +213,25 @@ export const HyperliquidRenewDialog: React.FC = () => {
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
             <dt className="text-muted-foreground">Wallet</dt>
             <dd className="font-mono">{shortAddress(target.key)}</dd>
-            {renewal.status !== 'ok' && stage !== 'done' && (
+            {renewal.status !== "ok" && stage !== "done" && (
               <>
                 <dt className="text-muted-foreground">Status</dt>
                 <dd
                   className={
-                    renewal.status === 'expired'
-                      ? 'text-destructive'
-                      : 'text-warning'
+                    renewal.status === "expiring"
+                      ? "text-warning"
+                      : "text-destructive"
                   }
                 >
-                  {renewal.status === 'expired'
-                    ? `Expired ${formatDate(renewal.expiresAt)}`
-                    : `Expires in ${renewal.daysLeft} day${renewal.daysLeft === 1 ? '' : 's'}`}
+                  {renewal.status === "gone"
+                    ? "Not recognised by Hyperliquid"
+                    : renewal.status === "expired"
+                      ? `Expired ${formatDate(renewal.expiresAt)}`
+                      : `Expires in ${renewal.daysLeft} day${renewal.daysLeft === 1 ? "" : "s"}`}
                 </dd>
               </>
             )}
-            {stage === 'signing' && agentAddress && (
+            {stage === "signing" && agentAddress && (
               <>
                 <dt className="text-muted-foreground flex items-center gap-1">
                   Approving
@@ -240,14 +242,14 @@ export const HyperliquidRenewDialog: React.FC = () => {
                 <dd className="font-mono break-all">{agentAddress}</dd>
               </>
             )}
-            {stage === 'done' && renewedUntil && (
+            {stage === "done" && renewedUntil && (
               <>
                 <dt className="text-muted-foreground">Valid until</dt>
                 <dd className="text-success">{formatDate(renewedUntil)}</dd>
               </>
             )}
             <dt className="text-muted-foreground">
-              {legs.length > 1 ? 'Connections' : 'Connection'}
+              {legs.length > 1 ? "Connections" : "Connection"}
             </dt>
             <dd>
               <ul className="space-y-1">
@@ -255,10 +257,10 @@ export const HyperliquidRenewDialog: React.FC = () => {
                   const legFailed = failed.some((f) => f.uuid === l.uuid);
                   return (
                     <li key={l.uuid} className="flex items-center gap-1.5">
-                      {stage === 'done' && (
+                      {stage === "done" && (
                         <CheckCircle2 className="w-3.5 h-3.5 text-success" />
                       )}
-                      <span className={legFailed ? 'text-destructive' : ''}>
+                      <span className={legFailed ? "text-destructive" : ""}>
                         {l.name}
                       </span>
                     </li>
@@ -268,18 +270,18 @@ export const HyperliquidRenewDialog: React.FC = () => {
             </dd>
           </dl>
 
-          {error && (stage === 'error' || stage === 'partial') && (
+          {error && (stage === "error" || stage === "partial") && (
             // The hook's own reason (no response, request already pending)
             // beats the generic "Could not connect" when the connect failed.
             <InlineError
-              message={(stage === 'error' && web3Wallet.error) || error}
+              message={(stage === "error" && web3Wallet.error) || error}
             />
           )}
 
           <DialogFooter>
-            {stage === 'done' ? (
+            {stage === "done" ? (
               <Button onClick={handleClose}>Close</Button>
-            ) : stage === 'partial' ? (
+            ) : stage === "partial" ? (
               <Button onClick={() => void save(failed.map((f) => f.uuid))}>
                 Retry
               </Button>
@@ -297,7 +299,7 @@ export const HyperliquidRenewDialog: React.FC = () => {
                   ) : (
                     <>
                       <Wallet className="w-4 h-4 mr-2" />
-                      {stage === 'error' ? 'Try again' : 'Renew wallet'}
+                      {stage === "error" ? "Try again" : "Renew wallet"}
                     </>
                   )}
                 </Button>
