@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.142.4] - 2026-12-03
+
+### Fixed
+
+- Dashboard Coin Chart keeps the pair and timeframe you pick after a reload (the first change was dropped)
+
 ## [2.142.3] - 2026-12-03
 
 ### Fixed
