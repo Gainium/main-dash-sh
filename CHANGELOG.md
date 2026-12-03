@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.142.3] - 2026-12-03
+
+### Fixed
+
+- Renewing a Hyperliquid API wallet from a main wallet now moves every sub-account connection to the new key, instead of leaving them on the replaced one
+
 ## [2.142.2] - 2026-12-02
 
 ### Fixed
