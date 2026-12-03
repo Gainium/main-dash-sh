@@ -14,6 +14,7 @@ import {
   signerOnArbitrum,
 } from '@/utils/hyperliquid';
 import { useHyperliquidAgentPropagation } from '@/hooks/useHyperliquidAgentPropagation';
+import { hlWalletHash } from '@/utils/hyperliquidRenewal';
 import { isFuturesExchange, showZeroFee } from '@/utils/exchangeUtils';
 import { AlertCircle, Eye, EyeOff, Loader2 } from 'lucide-react';
 import React, {
@@ -334,14 +335,18 @@ const ExchangeForm: React.FC<ExchangeFormProps> = ({
           'Hyperliquid wallet connected and approved successfully!'
         );
 
-        // The approval replaced the Gainium agent every other connection on
-        // this wallet holds, so give them the new key BEFORE submitting this
-        // one: the edit dialog unmounts as soon as its own save resolves.
-        const siblings = siblingsOf(w.account, exchangeUuid);
+        // The approval replaced the Gainium agent every other connection
+        // approved by this wallet holds — its own legs and its sub-accounts —
+        // so give them the new key BEFORE submitting this one: the edit
+        // dialog unmounts as soon as its own save resolves.
+        const siblings = siblingsOf(
+          w.account,
+          exchangeUuid,
+          await hlWalletHash(w.account)
+        );
         if (siblings.length && result.agentPrivateKey) {
           const moved = await updateLegs(
             siblings.map((s) => s.uuid),
-            w.account,
             result.agentPrivateKey
           );
           if (moved.failed.length) {
@@ -355,10 +360,17 @@ const ExchangeForm: React.FC<ExchangeFormProps> = ({
           }
         }
 
-        // Submit the exchange with wallet account as key and agent private key as secret
+        // Submit with the wallet as key and the agent private key as secret.
+        // A sub-account keeps the address entered for it: the connected
+        // wallet is its master, which approves the agent but is not the
+        // account the connection trades.
+        const subaccountKey = formData.key?.trim();
         await onSubmit({
           ...formData,
-          key: w.account,
+          key:
+            formData.subaccount && /^0x[0-9a-fA-F]{40}$/.test(subaccountKey ?? '')
+              ? subaccountKey
+              : w.account,
           secret: result.agentPrivateKey || '',
         });
       } catch (error) {

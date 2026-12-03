@@ -28,6 +28,12 @@ export type ExchangeInUser = {
 
 export type HyperliquidAgentInfo = {
   address?: string | null;
+  /**
+   * Hash of the account that approves this connection's API wallets: the
+   * wallet itself, or its master when it is a sub-account. Connections that
+   * share it share one Gainium API wallet. See `hlWalletHash`.
+   */
+  ownerHash?: string | null;
   state?: 'active' | 'expired' | 'missing' | 'master' | 'unknown' | null;
   /** ms epoch; null when the agent has no expiry or is not listed. */
   expiresAt?: number | null;

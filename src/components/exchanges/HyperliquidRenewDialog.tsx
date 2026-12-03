@@ -23,7 +23,11 @@ import {
   generateAgentWallet,
   signerOnArbitrum,
 } from '@/utils/hyperliquid';
-import { agentRenewal, shortAddress } from '@/utils/hyperliquidRenewal';
+import {
+  agentRenewal,
+  hlWalletHash,
+  shortAddress,
+} from '@/utils/hyperliquidRenewal';
 
 type Stage =
   'idle' | 'connecting' | 'signing' | 'saving' | 'partial' | 'done' | 'error';
@@ -44,7 +48,8 @@ const RENEW_TOOLTIP = `Your wallet signs one approval for a new Gainium API wall
  * One-click renewal of a Hyperliquid API (agent) wallet. Mounted once in the
  * layout and opened through `useHyperliquidRenewStore`.
  *
- * The connected wallet must be the connection's own wallet — checked BEFORE
+ * The connected wallet must be the account that approves this connection's
+ * agents — its own wallet, or its master for a sub-account — checked BEFORE
  * asking for a signature. The new key is kept in memory until every leg has
  * taken it, so a leg that fails to save can be retried without signing again.
  */
@@ -63,7 +68,7 @@ export const HyperliquidRenewDialog: React.FC = () => {
   const [wallets, setWallets] = useState<WalletProvider[]>([]);
   const [selectorOpen, setSelectorOpen] = useState(false);
   const [renewedUntil, setRenewedUntil] = useState<number | null>(null);
-  const pending = useRef<{ wallet: string; secret: string } | null>(null);
+  const pending = useRef<{ secret: string } | null>(null);
   // Frozen when a renewal starts: saving rewrites the store under us, and
   // the list on screen must stay the set of legs this renewal covers.
   const [runLegs, setRunLegs] = useState<ExchangeInUser[] | null>(null);
@@ -71,10 +76,13 @@ export const HyperliquidRenewDialog: React.FC = () => {
 
   const liveLegs = useMemo(() => {
     if (!target) return [];
-    return [target, ...siblingsOf(target.key, target.uuid)];
+    return [
+      target,
+      ...siblingsOf(target.key, target.uuid, target.hlAgent?.ownerHash),
+    ];
     // Recompute when the dialog opens for a different connection only.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [target?.uuid, target?.key, siblingsOf]);
+  }, [target?.uuid, target?.key, target?.hlAgent?.ownerHash, siblingsOf]);
   const legs = runLegs ?? liveLegs;
 
   const reset = () => {
@@ -101,7 +109,7 @@ export const HyperliquidRenewDialog: React.FC = () => {
       if (!p) return;
       setStage('saving');
       setError(null);
-      const res = await updateLegs(uuids, p.wallet, p.secret);
+      const res = await updateLegs(uuids, p.secret);
       if (res.failed.length) {
         setFailed(res.failed);
         setError(res.failed[0]?.error ?? 'Could not save');
@@ -128,9 +136,17 @@ export const HyperliquidRenewDialog: React.FC = () => {
         if (!w?.signer || !w.account) {
           throw new Error('Could not connect to your wallet.');
         }
-        if (w.account.toLowerCase() !== target.key.trim().toLowerCase()) {
+        const ownWallet =
+          w.account.toLowerCase() === target.key.trim().toLowerCase();
+        const ownerHash = target.hlAgent?.ownerHash;
+        const isOwner =
+          ownWallet ||
+          (!!ownerHash && (await hlWalletHash(w.account)) === ownerHash);
+        if (!isOwner) {
           throw new Error(
-            `Connected wallet ${shortAddress(w.account)} is not this connection's wallet ${shortAddress(target.key)}.`
+            target.subaccount
+              ? `Connected wallet ${shortAddress(w.account)} is not the main wallet of sub-account ${shortAddress(target.key)}.`
+              : `Connected wallet ${shortAddress(w.account)} is not this connection's wallet ${shortAddress(target.key)}.`
           );
         }
         if (!w.selectedWalletProvider) {
@@ -146,10 +162,7 @@ export const HyperliquidRenewDialog: React.FC = () => {
         if (!approved.success) {
           throw new Error(approved.details || approved.error);
         }
-        pending.current = {
-          wallet: w.account,
-          secret: approved.agentPrivateKey,
-        };
+        pending.current = { secret: approved.agentPrivateKey };
         await save(legs.map((l) => l.uuid));
       } catch (e) {
         setError(e instanceof Error ? e.message : String(e));

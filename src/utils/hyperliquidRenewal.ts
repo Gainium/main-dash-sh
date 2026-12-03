@@ -64,11 +64,29 @@ export const hyperliquidAgentExpired = (
   agentRenewal(connection?.hlAgent, now).status === 'expired';
 
 /**
+ * The backend's `walletHash`: sha-256 of the lower-cased address, first 32 hex
+ * characters. Matches `hlAgent.ownerHash`, so a connected wallet can be
+ * recognised as the master of a sub-account connection without the backend
+ * ever storing the master's address in clear.
+ */
+export const hlWalletHash = async (address: string): Promise<string> => {
+  const bytes = new TextEncoder().encode(norm(address));
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('')
+    .slice(0, 32);
+};
+
+/**
  * Every Gainium approval uses the same agent name, and Hyperliquid keeps one
- * agent per name — so approving a new agent for a wallet deregisters the one
- * that wallet's OTHER connections hold (the two legs of a "Spot & Futures"
- * connection share it). They all have to get the new key.
+ * agent per name per approving account — so approving a new agent deregisters
+ * the one every OTHER connection approved by the same account holds: the two
+ * legs of a "Spot & Futures" connection, and every sub-account of a master
+ * (a master approves the agents that trade its sub-accounts). They all have
+ * to get the new key.
  *
+ * Matched by wallet, or by `ownerHash` (the approving account) when known.
  * A leg on the wallet's own key (`master`) never expires and is left alone.
  * Any other leg is included: if it held a differently named agent that is
  * still valid, it moves to a fresh valid one — which the backend verifies
@@ -77,14 +95,15 @@ export const hyperliquidAgentExpired = (
 export const hyperliquidSiblings = (
   wallet: string,
   all: ExchangeInUser[],
-  excludeUuid?: string | null
+  excludeUuid?: string | null,
+  ownerHash?: string | null
 ): ExchangeInUser[] =>
   all.filter(
     (e) =>
       e.uuid !== excludeUuid &&
       isLiveHyperliquid(e.provider) &&
-      !!wallet &&
-      norm(e.key) === norm(wallet) &&
+      ((!!wallet && norm(e.key) === norm(wallet)) ||
+        (!!ownerHash && e.hlAgent?.ownerHash === ownerHash)) &&
       e.hlAgent?.state !== 'master'
   );
 

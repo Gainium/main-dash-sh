@@ -1,5 +1,6 @@
 import { describe, test, expect } from 'vitest';
 import {
+  hlWalletHash,
   agentRenewal,
   findRenewTarget,
   hyperliquidSiblings,
@@ -75,6 +76,42 @@ describe('hyperliquidSiblings', () => {
   });
   test('no wallet → nothing', () => {
     expect(hyperliquidSiblings('', all)).toEqual([]);
+  });
+});
+
+describe('hyperliquidSiblings — sub-accounts of one master', () => {
+  // A master approves the agents of all its sub-accounts, under one name, so
+  // a renewal on any of them replaces the agent every other one holds.
+  const SUB_A = '0x00000000000000000000000000000000000000a1';
+  const SUB_B = '0x00000000000000000000000000000000000000b2';
+  const OWNER = 'owner-hash';
+  const all = [
+    conn('a-spot', ExchangeEnum.hyperliquid, SUB_A, { ownerHash: OWNER }),
+    conn('a-perp', ExchangeEnum.hyperliquidLinear, SUB_A, { ownerHash: OWNER }),
+    conn('b-perp', ExchangeEnum.hyperliquidLinear, SUB_B, { ownerHash: OWNER }),
+    conn('elsewhere', ExchangeEnum.hyperliquid, '0xdef', {
+      ownerHash: 'other',
+    }),
+    conn('unread', ExchangeEnum.hyperliquid, '0xfed'),
+  ];
+  test('every connection under the same owner, across sub-accounts', () => {
+    expect(
+      hyperliquidSiblings(SUB_A, all, 'a-spot', OWNER).map((e) => e.uuid)
+    ).toEqual(['a-perp', 'b-perp']);
+  });
+  test('owner not read yet → falls back to the same wallet only', () => {
+    expect(
+      hyperliquidSiblings(SUB_A, all, 'a-spot', null).map((e) => e.uuid)
+    ).toEqual(['a-perp']);
+  });
+});
+
+describe('hlWalletHash', () => {
+  test("matches the backend's walletHash (sha-256 of the lower-cased address, 32 hex)", async () => {
+    // Value computed by main-app's walletHash for this address.
+    expect(
+      await hlWalletHash('0x1234567890ABCDEF1234567890ABCDEF12345678')
+    ).toBe('cca8973519e4de5d7e52c00731e4be30');
   });
 });
 

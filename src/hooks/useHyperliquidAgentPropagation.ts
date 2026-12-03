@@ -10,25 +10,33 @@ export type PropagationResult = {
 };
 
 /**
- * Give a freshly approved agent key to connections on the same wallet. The
- * approval just deregistered the agent they held, so without this their bots
- * fail every order. Sequential on purpose: each save verifies against the
- * venue, and the user is waiting on the first one already.
+ * Give a freshly approved agent key to connections approved by the same
+ * account. The approval just deregistered the agent they held, so without
+ * this their bots fail every order. Each leg keeps its OWN wallet: a
+ * sub-account connection stays on the sub-account (it trades as the vault),
+ * only the agent key moves. Sequential on purpose: each save verifies against
+ * the venue, and the user is waiting on the first one already.
  */
 export function useHyperliquidAgentPropagation() {
   const { updateExchange } = useExchangeMutations();
 
   const updateLegs = useCallback(
-    async (
-      uuids: string[],
-      wallet: string,
-      secret: string
-    ): Promise<PropagationResult> => {
+    async (uuids: string[], secret: string): Promise<PropagationResult> => {
       const result: PropagationResult = { updated: [], failed: [] };
       for (const uuid of uuids) {
-        const name = useExchangesStore.getState().exchanges[uuid]?.name ?? uuid;
+        const leg = useExchangesStore.getState().exchanges[uuid];
+        const name = leg?.name ?? uuid;
         try {
-          await updateExchange.mutateAsync({ uuid, key: wallet, secret });
+          // The leg's own wallet, as an address. Anything else (a sealed
+          // value that leaked into the store) must not be sent as the key.
+          if (!/^0x[0-9a-fA-F]{40}$/.test(`${leg?.key ?? ''}`.trim())) {
+            throw new Error('Wallet address of this connection is unknown');
+          }
+          await updateExchange.mutateAsync({
+            uuid,
+            key: `${leg?.key}`.trim(),
+            secret,
+          });
           result.updated.push(uuid);
         } catch (e) {
           logger.error('Hyperliquid agent propagation failed', { uuid, e });
@@ -44,13 +52,17 @@ export function useHyperliquidAgentPropagation() {
     [updateExchange]
   );
 
-  /** Siblings of `wallet` other than `excludeUuid`, from the current store. */
+  /**
+   * Connections sharing `wallet`'s agent — same wallet, or same approving
+   * account (`ownerHash`) — other than `excludeUuid`, from the current store.
+   */
   const siblingsOf = useCallback(
-    (wallet: string, excludeUuid?: string | null) =>
+    (wallet: string, excludeUuid?: string | null, ownerHash?: string | null) =>
       hyperliquidSiblings(
         wallet,
         Object.values(useExchangesStore.getState().exchanges),
-        excludeUuid
+        excludeUuid,
+        ownerHash
       ),
     []
   );

@@ -2158,6 +2158,7 @@ const dcaMultiBotFragment = `
 const HL_AGENT_SELECTION = IS_CLOUD
   ? `hlAgent {
   address
+  ownerHash
   state
   expiresAt
   checkedAt
