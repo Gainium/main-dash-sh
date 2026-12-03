@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.142.5] - 2026-12-03
+
+### Fixed
+
+- Hyperliquid connections whose API wallet was removed or replaced show the Renew wallet chip
+
 ## [2.142.4] - 2026-12-03
 
 ### Fixed
