@@ -69,10 +69,6 @@ const CoinChart: React.FC<CoinChartProps> = ({
   symbol: propSymbol = 'BTCUSDT@BINANCE',
   interval: propInterval = '1D',
 }) => {
-  // Track if this is the initial load to prevent auto-save from overwriting saved settings
-  const isInitialLoadRef = React.useRef(true);
-  const hasUserChangedSymbolRef = React.useRef(false);
-
   // Debug: Log the widgetId to verify each instance has a unique ID
   logger.info('[CoinChart] Rendering with widgetId:', widgetId);
 
@@ -229,30 +225,15 @@ const CoinChart: React.FC<CoinChartProps> = ({
       // Store the full symbol with exchange format for proper TradingView integration
       const fullSymbolName = `${newSymbol.pair}@${newSymbol.exchange.toUpperCase()}`;
 
-      // During initial load, TradingView may trigger symbol changes from load_last_chart
-      // We only want to save symbols that the user explicitly changed
-      if (isInitialLoadRef.current) {
-        logger.info(
-          `[CoinChart ${widgetId}] Symbol change during initial load ignored`,
-          { fullSymbolName }
-        );
-        // Mark that we've seen at least one symbol change callback
-        // After a short delay, consider the chart "ready" for user interactions
-        setTimeout(() => {
-          isInitialLoadRef.current = false;
-          logger.info(
-            `[CoinChart ${widgetId}] Initial load complete, ready for user changes`
-          );
-        }, 1000); // Give the chart 1 second to settle after load_last_chart
-        return;
-      }
-
+      // No load-time guard: the chart subscribes to symbol changes only after
+      // it is ready (saved layout already restored), and echoes of the symbol
+      // we set are filtered upstream. A guard that dropped the first callback
+      // dropped the user's first pick instead, so it never persisted.
       if (fullSymbolName !== symbol) {
         logger.info(`[CoinChart ${widgetId}] User changed symbol`, {
           from: symbol,
           to: fullSymbolName,
         });
-        hasUserChangedSymbolRef.current = true;
         setSetting('symbol', fullSymbolName);
       }
     },
@@ -270,16 +251,6 @@ const CoinChart: React.FC<CoinChartProps> = ({
   // Handle interval changes from the TradingView chart
   const handleIntervalChange = useCallback(
     (newInterval: string) => {
-      // During initial load, TradingView may trigger interval changes from load_last_chart
-      // We only want to save intervals that the user explicitly changed
-      if (isInitialLoadRef.current) {
-        logger.info(
-          `[CoinChart ${widgetId}] Interval change during initial load ignored`,
-          { newInterval }
-        );
-        return;
-      }
-
       if (newInterval !== interval) {
         logger.info(`[CoinChart ${widgetId}] User changed interval`, {
           from: interval,
