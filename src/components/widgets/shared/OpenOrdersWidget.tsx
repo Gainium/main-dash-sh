@@ -1077,6 +1077,10 @@ const OpenOrdersWidget: React.FC<OpenTradesWidgetProps> = ({
         notes: deal.note || '',
         pair,
         dealType: deal.settings.futures ? 'FUTURES' : 'SPOT',
+        // `dealRefFromTrade` reads the deal kind from this flag, not from
+        // `dealType`; without it the funds dialog sized a futures deal
+        // against the spot wallet.
+        futures: isFutures,
         side: deal.strategy === 'LONG' ? 'BUY' : 'SELL',
         orders: deal.levels.complete,
         entryPrice,

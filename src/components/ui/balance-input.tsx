@@ -6,6 +6,7 @@ import { useBalanceStore } from '@/stores/live/balanceStore';
 import type { OrderSizeTypeEnum } from '@/types';
 import { stripDexPrefix } from '@/utils/pairs';
 import { adornmentPaddingLeft } from './adornment-padding';
+import { normalizeDecimalDraft } from './decimal-draft';
 import {
   formatBalance as formatBalanceUtil,
   formatPercentage,
@@ -343,7 +344,7 @@ export const BalanceInput: React.FC<BalanceInputProps> = ({
   // Handle input change
   const handleInputChange = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
-      const newValue = e.target.value;
+      const newValue = normalizeDecimalDraft(e.target.value);
       setInputValue(newValue);
 
       if (commitOn === 'blur') {
@@ -579,7 +580,11 @@ export const BalanceInput: React.FC<BalanceInputProps> = ({
             <div className="relative min-w-0 flex-1">
               {/* {isEditing ? ( */}
               <Input
-                type="number"
+                // A text field, not type="number": a number input never hands
+                // a decimal comma to JS (Firefox reports "", Chromium drops the
+                // comma, so "50,5" became 505).
+                type="text"
+                inputMode="decimal"
                 value={inputValue}
                 onChange={handleInputChange}
                 onFocus={handleInputFocus}
