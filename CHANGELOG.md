@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.143.0] - 2026-12-04
+
+### Added
+
+- Open Deal on a bot at its deal limit now lets you raise Max active deals (and max deals per pair) in place, showing the credit impact and an ASAP warning, then opens the deal.
+
 ## [2.142.5] - 2026-12-03
 
 ### Fixed
