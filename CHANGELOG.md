@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.143.3] - 2026-12-05
+
+### Fixed
+
+- The deal action routing tests (close, cancel, restart, restore and add/reduce funds for every deal kind) run green again after the deal actions gained an order read and new shared dialog exports
+
 ## [2.143.2] - 2026-12-05
 
 ### Fixed
