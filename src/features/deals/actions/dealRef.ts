@@ -142,8 +142,8 @@ export function dealRefFromTrade(trade: DealTradeSource): DealRef {
     exchangeUUID: trade.exchangeUUID || undefined,
     strategy: trade.strategy || undefined,
     long: trade.side !== 'SELL',
-    // Two sources because the rows come from different mappers: some set a
-    // top-level `futures`, the trades page carries it under `settings`.
+    // Two sources because the rows come from different mappers: most set a
+    // top-level `futures`, some only carry the deal's `settings`.
     futures: !!(trade.futures ?? trade.settings?.futures),
     riskBased: !!trade.riskBased,
     ...(trade.type === 'Signal' && { signal: true }),
