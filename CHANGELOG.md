@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.143.6] - 2026-12-05
+
+### Fixed
+
+- Chart no longer stays on "Symbol Error · Aborted" after switching to another pair and straight back while candles load
+
 ## [2.143.5] - 2026-12-05
 
 ### Fixed
