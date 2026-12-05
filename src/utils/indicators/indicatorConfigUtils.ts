@@ -93,6 +93,30 @@ export const sanitizeIndicatorParams = (
   ) as IndicatorParamRecord;
 };
 
+/**
+ * Apply a param change to a stored indicator: the change's values are
+ * sanitized like a fresh config (`sanitizeIndicatorParams`), and a key the
+ * change holds as `undefined` is REMOVED from the result. A field's
+ * `derive.set` returns `undefined` to mean "unset this" (Price Change stores
+ * "Greater than" as no `pcCompare`); spreading the sanitized change alone
+ * would keep the previous value. `null` and empty strings are still ignored.
+ */
+export const mergeIndicatorParams = <T extends object>(
+  target: T,
+  params: IndicatorParamsState
+): T => {
+  const unset = new Set(
+    Object.entries(params)
+      .filter(([, value]) => value === undefined)
+      .map(([key]) => key)
+  );
+  const merged = Object.entries({
+    ...target,
+    ...sanitizeIndicatorParams(params),
+  }).filter(([key]) => !unset.has(key));
+  return Object.fromEntries(merged) as T;
+};
+
 // `uuid`, `maUUID` and `xoUUID` are minted in the SAME tick, so the
 // `indicator-${Date.now()}` scheme below cannot be reused for them — all three
 // would collide. Same guarded idiom as the section-local helpers in

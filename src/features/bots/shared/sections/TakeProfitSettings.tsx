@@ -111,7 +111,8 @@ import { useHedgeBotFormOptional } from '@/contexts/bots/form/HedgeBotFormProvid
 import {
     buildIndicatorConfig,
     isCloseIndicatorUsedByCondition,
-    sanitizeIndicatorParams,
+    mergeIndicatorParams,
+  sanitizeIndicatorParams,
 } from '@/utils/indicators/indicatorConfigUtils';
 import { Info } from 'lucide-react';
 import React, {
@@ -1910,7 +1911,6 @@ export const TakeProfitSettings: React.FC = () => {
 
   const handleChangeIndicatorParams = useCallback(
     (id: string, params: IndicatorParamsState) => {
-      const sanitized = sanitizeIndicatorParams(params);
       // Spread the sanitized params top-level: both the display
       // (DynamicArIndicatorConfig reads the indicator itself as its params
       // state) and the save serializer (normalizeIndicatorParamsRecord drops
@@ -1919,7 +1919,9 @@ export const TakeProfitSettings: React.FC = () => {
       updateFormData(
         'indicators',
         indicators.map((indicator) =>
-          indicator.uuid === id ? { ...indicator, ...sanitized } : indicator
+          indicator.uuid === id
+            ? mergeIndicatorParams(indicator, params)
+            : indicator
         )
       );
     },
@@ -2151,14 +2153,13 @@ export const TakeProfitSettings: React.FC = () => {
 
   const handleChangeIndicatorParamsInCloseGroup = useCallback(
     (groupId: string, indicatorId: string, params: IndicatorParamsState) => {
-      const sanitized = sanitizeIndicatorParams(params);
       updateFormData(
         'indicators',
         indicators.map((indicator) =>
           indicator.uuid === indicatorId &&
           (indicator.groupId === groupId ||
             (!indicator.groupId && groupId === undefined))
-            ? { ...indicator, ...sanitized }
+            ? mergeIndicatorParams(indicator, params)
             : indicator
         )
       );

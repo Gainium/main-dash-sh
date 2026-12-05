@@ -95,6 +95,7 @@ import {
 import {
   buildIndicatorConfig,
   isCloseIndicatorUsedByCondition,
+  mergeIndicatorParams,
   sanitizeIndicatorParams,
 } from '@/utils/indicators/indicatorConfigUtils';
 import { Info } from 'lucide-react';
@@ -1914,14 +1915,13 @@ const IndicatorsSL: React.FC<
 
   const handleChangeIndicatorParamsInStopLossGroup = useCallback(
     (groupId: string, indicatorId: string, params: IndicatorParamsState) => {
-      const sanitized = sanitizeIndicatorParams(params);
       updateFormData(
         'indicators',
         indicators.map((indicator) =>
           indicator.uuid === indicatorId &&
           (indicator.groupId === groupId ||
             (!indicator.groupId && groupId === undefined))
-            ? { ...indicator, ...sanitized }
+            ? mergeIndicatorParams(indicator, params)
             : indicator
         )
       );

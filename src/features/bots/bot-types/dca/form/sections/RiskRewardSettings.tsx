@@ -50,6 +50,7 @@ import type { IndicatorParamsState } from '@/types/indicators/indicatorParams';
 import { formatNumericString } from '@/utils/bots/dca/take-profit';
 import {
   buildIndicatorConfig,
+  mergeIndicatorParams,
   sanitizeIndicatorParams,
 } from '@/utils/indicators/indicatorConfigUtils';
 import { Crosshair } from 'lucide-react';
@@ -372,13 +373,14 @@ export const RiskRewardSettings: React.FC = () => {
 
   const handleChangeIndicatorParams = React.useCallback(
     (id: string, params: IndicatorParamsState) => {
-      const sanitized = sanitizeIndicatorParams(params);
       // Spread top-level (not nested under `params`): the inline config and
       // the save serializer only read top-level fields, so nested edits were
       // ignored and inputs snapped back to their previous values.
       updateRiskIndicators(
         riskIndicators.map((indicator) =>
-          indicator.uuid === id ? { ...indicator, ...sanitized } : indicator
+          indicator.uuid === id
+            ? mergeIndicatorParams(indicator, params)
+            : indicator
         )
       );
     },

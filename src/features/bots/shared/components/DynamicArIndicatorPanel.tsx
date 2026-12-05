@@ -36,6 +36,7 @@ import {
   buildIndicatorConfig,
   isCloseIndicatorOfSection,
   isCloseIndicatorUsedByCondition,
+  mergeIndicatorParams,
   sanitizeIndicatorParams,
 } from '@/utils/indicators/indicatorConfigUtils';
 import { getIndicatorDefaultParams } from '@/types/indicators/indicatorLogic';
@@ -244,13 +245,14 @@ export const DynamicArIndicatorPanel: React.FC<
 
   const handleChangeIndicatorParams = useCallback(
     (id: string, params: IndicatorParamsState) => {
-      const sanitized = sanitizeIndicatorParams(params);
       updateFormData(
         'indicators',
         // SettingsIndicators stores params flat on the indicator object
         // (not under `.params`). Match the same shape TP's handlers use.
         indicators.map((indicator) =>
-          indicator.uuid === id ? { ...indicator, ...sanitized } : indicator
+          indicator.uuid === id
+            ? mergeIndicatorParams(indicator, params)
+            : indicator
         )
       );
     },

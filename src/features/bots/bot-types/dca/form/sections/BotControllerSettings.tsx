@@ -43,7 +43,8 @@ import {
 import type { IndicatorParamsState } from '@/types/indicators/indicatorParams';
 import {
     buildIndicatorConfig,
-    sanitizeIndicatorParams,
+    mergeIndicatorParams,
+  sanitizeIndicatorParams,
 } from '@/utils/indicators/indicatorConfigUtils';
 import { HelpCircle } from 'lucide-react';
 import React from 'react';
@@ -368,12 +369,11 @@ export const BotControllerSettings: React.FC<BotControllerSettingsProps> = ({
       indicatorId: string,
       params: IndicatorParamsState
     ) => {
-      const sanitized = sanitizeIndicatorParams(params);
       handleUpdateIndicators(
         /* kind, groupId, */ (indicators) =>
           indicators.map((candidate) =>
             candidate.uuid === indicatorId
-              ? { ...candidate, ...sanitized }
+              ? mergeIndicatorParams(candidate, params)
               : candidate
           )
       );

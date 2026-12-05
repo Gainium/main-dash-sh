@@ -110,7 +110,7 @@ import {
     buildSmartOrdersHelperMessage,
     deriveSmartOrdersRange,
 } from '@/utils/bots/dca/smart-orders';
-import { sanitizeIndicatorParams } from '@/utils/indicators/indicatorConfigUtils';
+import { mergeIndicatorParams } from '@/utils/indicators/indicatorConfigUtils';
 import { withFieldDefaults } from '@/utils/indicators/indicatorFieldGating';
 import {
     ChevronDown,
@@ -748,11 +748,12 @@ const ScaledDCA: React.FC<DCASectionProps> = ({
   const updateDynamicArIndicatorParams = useCallback(
     (newParams: IndicatorParamsState) => {
       if (!dynamicArIndicator) return;
-      const sanitized = sanitizeIndicatorParams(newParams);
       updateFormData(
         'indicators',
         (indicators || []).map((ind) =>
-          ind.uuid === dynamicArIndicator.uuid ? { ...ind, ...sanitized } : ind
+          ind.uuid === dynamicArIndicator.uuid
+            ? mergeIndicatorParams(ind, newParams)
+            : ind
         )
       );
     },
@@ -2520,14 +2521,12 @@ const TechnicalIndicatorsDCA: React.FC<DCASectionProps> = ({
       indicatorId: string,
       params: IndicatorParamsState
     ) => {
-      const sanitized = sanitizeIndicatorParams(params);
       const m = materializeLevel(levelId);
       commitLevels(
         m.indicators.map((i) =>
           i.uuid === indicatorId
             ? ({
-                ...i,
-                ...sanitized,
+                ...mergeIndicatorParams(i, params),
                 // The editor works on the level view; keep the stored ids.
                 groupId: i.groupId,
                 dcaLevel: i.dcaLevel,

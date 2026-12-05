@@ -64,7 +64,7 @@ import {
 } from '@/utils/bots/dca/deal-start-behaviours';
 import {
   buildIndicatorConfig,
-  sanitizeIndicatorParams,
+  mergeIndicatorParams,
 } from '@/utils/indicators/indicatorConfigUtils';
 import type { BotFormData } from '@/types/bots/form';
 import { normalizePairKey, resolvePairAssets } from '@/utils/pairs';
@@ -912,7 +912,6 @@ export const DealStartSettings: React.FC = () => {
 
   const handleChangeIndicatorParamsInGroup = React.useCallback(
     (groupId: string, indicatorId: string, params: IndicatorParamsState) => {
-      const sanitizedParams = sanitizeIndicatorParams(params);
       updateFormData(
         'indicators',
         indicators.map((indicator) => {
@@ -921,10 +920,7 @@ export const DealStartSettings: React.FC = () => {
             (indicator.groupId === groupId ||
               (!indicator.groupId && groupId === undefined))
           ) {
-            return {
-              ...indicator,
-              ...sanitizedParams,
-            };
+            return mergeIndicatorParams(indicator, params);
           }
           return indicator;
         })
