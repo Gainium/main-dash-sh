@@ -13,6 +13,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, render, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 
+// jsdom has no IndexedDB. The persisted stores the host reaches open one on
+// import; a request that never settles leaves them on their in-memory
+// defaults instead of logging a ReferenceError per read and write.
+vi.hoisted(() => {
+  vi.stubGlobal('indexedDB', { open: () => ({}) });
+});
+
 const captured = vi.hoisted(() => ({
   calls: [] as Array<{ mutation: string; input: Record<string, unknown> }>,
   confirm: null as null | (() => void),
@@ -63,6 +70,12 @@ vi.mock('../src/hooks/useBaseFunding', () => ({
     isFetching: false,
   }),
 }));
+// The combo funds preview's order read (react-query + the router's search
+// params); none of the routing here depends on what it returns.
+vi.mock('../src/hooks/useDealOrders', async (importOriginal) => ({
+  ...((await importOriginal()) as Record<string, unknown>),
+  useDealOrders: () => ({ orders: [] }),
+}));
 vi.mock('../src/components/deals/actions/useBulkAdjustFunds', () => ({
   useBulkAdjustFunds: () => ({ open: vi.fn(), dialog: null }),
 }));
@@ -78,7 +91,8 @@ vi.mock('../src/components/ui/confirmation-dialog', () => ({
   },
 }));
 
-vi.mock('../src/features/bots/shared/runtime', () => ({
+vi.mock('../src/features/bots/shared/runtime', async (importOriginal) => ({
+  ...((await importOriginal()) as Record<string, unknown>),
   CloseOptionsDialog: ({ onConfirm }: { onConfirm: (t: string) => void }) => {
     captured.closeConfirm = onConfirm;
     return null;
