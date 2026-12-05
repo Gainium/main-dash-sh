@@ -55,6 +55,8 @@ export interface DealPnlInput {
   } | null;
   reduceFunds?: { qty: number; price: number }[] | null;
   tpFilledHistory?: { qty: number; price: number }[] | null;
+  /** Partial take-profit fills of an open DCA deal (not in the balances). */
+  tpHistory?: { qty?: number | null; price?: number | null }[] | null;
   flags?: string[] | null;
   settings?: {
     futures?: boolean | null;
@@ -100,6 +102,29 @@ const sumQty = (rows?: { qty: number }[] | null) =>
   (rows ?? []).reduce((acc, r) => acc + n(r.qty), 0);
 const sumQuote = (rows?: { qty: number; price: number }[] | null) =>
   (rows ?? []).reduce((acc, r) => acc + n(r.qty) * n(r.price), 0);
+
+/**
+ * An open DCA deal keeps its partial take-profit fills only in `tpHistory`:
+ * its balances still hold the base they sold until the deal closes, and its
+ * `profit` holds none of it. Take that base out of the mark to market, at its
+ * average cost, so the figure is the position still open. Same rule as
+ * main-app's `partialTpMarkToMarket` (core `dealUnrealizedPnl.ts`).
+ */
+export const partialTpMarkToMarket = (
+  tpHistory: DealPnlInput['tpHistory'],
+  avgPrice: number | null | undefined,
+  price: number,
+  long: boolean
+): number => {
+  const avg = n(avgPrice);
+  if (!(avg > 0) || !(price > 0)) return 0;
+  const sold = (tpHistory ?? []).reduce(
+    (acc, h) => (n(h?.qty) > 0 ? acc + n(h?.qty) : acc),
+    0
+  );
+  const v = sold * (long ? price - avg : avg - price);
+  return Number.isFinite(v) ? v : 0;
+};
 
 /**
  * `settings.futures/coinm` win when set; a null/absent flag falls back to the
@@ -159,9 +184,11 @@ export const computeDealUnrealizedPnl = (
     return computeComboPnl(deal, { price, usdRate, fee }, long, futures, coinm);
   }
 
-  const gross = long
-    ? n(cb.base) * price + n(cb.quote) - n(ib.quote)
-    : n(cb.quote) - (n(ib.base) - n(cb.base)) * price;
+  const gross =
+    (long
+      ? n(cb.base) * price + n(cb.quote) - n(ib.quote)
+      : n(cb.quote) - (n(ib.base) - n(cb.base)) * price) -
+    partialTpMarkToMarket(deal.tpHistory, deal.avgPrice, price, long);
 
   const newMultiTp = (deal.flags ?? []).includes('newMultiTp');
   const usageQuote =

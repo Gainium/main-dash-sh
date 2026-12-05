@@ -335,3 +335,62 @@ describe('price index (§3) — identical answers to the linear scan', () => {
     expect(findUSDRate('BBB', arr)).toBe(3);
   });
 });
+
+describe('a partial take profit is not marked to market', () => {
+  // Same vector as main-app core `dealUnrealizedPnl.spec.ts` (spec 374): 4459.62
+  // held at avg 56.27, the take profit sold 1915.78 and kept resting; the
+  // balances still hold it all, so only the unsold 2543.84 is open.
+  const held = 4459.62;
+  const sold = 1915.78;
+  const avg = 56.27;
+  const sol = (over: Partial<DealPnlInput> = {}): DealPnlInput =>
+    longDca({
+      avgPrice: avg,
+      symbol: { symbol: 'SOLEUR', quoteAsset: 'EUR' },
+      initialBalances: { base: 0, quote: held * avg },
+      currentBalances: { base: held, quote: 0 },
+      usage: {
+        current: { base: held, quote: held * avg },
+        max: { base: held, quote: held * avg },
+      },
+      ...over,
+    });
+  const market = { price: 53.4, usdRate: 1, fee: 0 };
+
+  it('values only the unsold base', () => {
+    const r = computeDealUnrealizedPnl(
+      sol({ tpHistory: [{ qty: sold, price: 56.84 }] }),
+      market
+    );
+    expect(r?.unrealizedUsd).toBeCloseTo((held - sold) * (53.4 - avg), 6);
+  });
+
+  it('without tpHistory the whole position is marked (unchanged)', () => {
+    const r = computeDealUnrealizedPnl(sol(), market);
+    expect(r?.unrealizedUsd).toBeCloseTo(held * (53.4 - avg), 6);
+  });
+
+  it('SHORT: the bought-back base is taken out too', () => {
+    const r = computeDealUnrealizedPnl(
+      shortDca({
+        avgPrice: 60000,
+        initialBalances: { base: 1, quote: 0 },
+        currentBalances: { base: 0, quote: 60000 },
+        usage: { current: { base: 1, quote: 60000 }, max: { base: 1, quote: 60000 } },
+        tpHistory: [{ qty: 0.4, price: 58000 }],
+      }),
+      { price: 55000, usdRate: 1, fee: 0 }
+    );
+    expect(r?.unrealizedUsd).toBeCloseTo(0.6 * 5000, 6);
+  });
+
+  it('a combo deal is untouched', () => {
+    const plain = computeDealUnrealizedPnl(sol(), market, { combo: true });
+    const withTp = computeDealUnrealizedPnl(
+      sol({ tpHistory: [{ qty: sold, price: 56.84 }] }),
+      market,
+      { combo: true }
+    );
+    expect(withTp?.unrealizedUsd).toBe(plain?.unrealizedUsd);
+  });
+});

@@ -1056,6 +1056,11 @@ tpFilledHistory {
   qty
   price
 }
+tpHistory {
+  id
+  qty
+  price
+}
 note
                 _id
                 botId

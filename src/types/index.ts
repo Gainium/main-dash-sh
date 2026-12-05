@@ -3807,6 +3807,7 @@ export type DCADeals = {
   stats: ProfitLossStats;
   tpSlTargetFilled?: string[];
   tpFilledHistory?: { id: string; qty: number; price: number }[];
+  tpHistory?: { id: string; qty: number; price: number }[];
   dynamicAr?: DynamicArPrices[];
   paperContext?: boolean;
   type?: DCATypeEnum;
