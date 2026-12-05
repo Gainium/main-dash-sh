@@ -212,8 +212,22 @@ let activeFetchController: AbortController | null = null;
 // Collapse TradingView's own symbol normalization (case, and `:` ↔ `_` for
 // HIP-3 builder-perp tickers) so re-resolving the SAME selection doesn't look
 // like a change and abort a legitimate in-flight load.
+const fetchKey = (pair: string, exchange: string): string =>
+  `${pair}@${mapStringToExchange(exchange) ?? exchange}`
+    .replace(/:/g, '_')
+    .toLowerCase();
 const fetchKeyForSymbol = (symbolInfo: LibrarySymbolInfo): string =>
-  `${symbolInfo.name}@${symbolInfo.exchange}`.replace(/:/g, '_').toLowerCase();
+  fetchKey(symbolInfo.name, symbolInfo.exchange);
+const fetchKeyForSymbolName = (symbolName: string): string => {
+  const { basePair, exchangePart } = parseSymbolName(symbolName);
+  return fetchKey(basePair, exchangePart);
+};
+
+// The symbol the chart last switched to (see `abortActiveCandleFetch`).
+let wantedFetchKey: string | null = null;
+// How often one getBars may restart a load the chart still wants after it
+// was cancelled by a switch away and back.
+const MAX_ABORT_RESTARTS = 3;
 
 // Proactively abort any in-flight shared-datafeed candle load. Called when the
 // chart symbol changes at the React level (exchange/pair switch) so a hung
@@ -222,11 +236,18 @@ const fetchKeyForSymbol = (symbolInfo: LibrarySymbolInfo): string =>
 // won't issue getBars for the newly-selected symbol until the pending one
 // settles, so the abort-on-next-getBars guard in getBars() can never fire on
 // its own; the React layer has to kick the abort here.
-export const abortActiveCandleFetch = (): void => {
+//
+// `nextSymbol` is the symbol the chart is switching to. It is remembered so
+// a load cancelled here can tell whether the chart still wants it: on a quick
+// A → B → A switch TradingView keeps waiting on the ORIGINAL request for A
+// and never asks again, so answering that request with an error left the
+// chart on "Symbol Error · Aborted" for the pair it was showing.
+export const abortActiveCandleFetch = (nextSymbol?: string): void => {
   if (activeFetchController && !activeFetchController.signal.aborted) {
     activeFetchController.abort();
   }
   activeFetchKey = null;
+  wantedFetchKey = nextSymbol ? fetchKeyForSymbolName(nextSymbol) : null;
 };
 
 // Upper bound on one getBars call. One candle request may take up to 30s
@@ -701,28 +722,52 @@ export const createDatafeed = (): IBasicDataFeed => ({
       // Cancel any in-flight load for a different symbol/exchange. Requests
       // for the SAME selection (initial load + scroll-back history) share the
       // controller and don't abort each other.
-      const fetchKey = fetchKeyForSymbol(symbolInfo);
-      if (activeFetchKey !== null && activeFetchKey !== fetchKey) {
-        activeFetchController?.abort();
-      }
-      if (
-        !activeFetchController ||
-        activeFetchController.signal.aborted ||
-        activeFetchKey !== fetchKey
-      ) {
-        activeFetchController = new AbortController();
-      }
-      activeFetchKey = fetchKey;
-      const signal = activeFetchController.signal;
+      const requestKey = fetchKeyForSymbol(symbolInfo);
+      const claimController = (): AbortSignal => {
+        if (activeFetchKey !== null && activeFetchKey !== requestKey) {
+          activeFetchController?.abort();
+        }
+        if (
+          !activeFetchController ||
+          activeFetchController.signal.aborted ||
+          activeFetchKey !== requestKey
+        ) {
+          activeFetchController = new AbortController();
+        }
+        activeFetchKey = requestKey;
+        return activeFetchController.signal;
+      };
 
       const handler = await getExchangeHandler(exchange);
-      const bars = await getCandles(
+      let signal = claimController();
+      let bars = await getCandles(
         symbolInfo,
         resolution,
         periodParams,
         handler,
         signal
       );
+
+      // Cancelled by a switch away and straight back to this symbol:
+      // TradingView is still waiting on THIS request for the pair it shows
+      // and will not ask again, so load it again instead of failing it.
+      for (
+        let restarts = 0;
+        signal.aborted &&
+        wantedFetchKey === requestKey &&
+        (activeFetchKey === null || activeFetchKey === requestKey) &&
+        restarts < MAX_ABORT_RESTARTS;
+        restarts++
+      ) {
+        signal = claimController();
+        bars = await getCandles(
+          symbolInfo,
+          resolution,
+          periodParams,
+          handler,
+          signal
+        );
+      }
 
       // Selection changed while we were loading — drop this stale result so
       // TradingView doesn't cache a no-data/partial response for the old

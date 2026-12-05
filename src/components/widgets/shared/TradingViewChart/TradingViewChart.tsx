@@ -629,7 +629,7 @@ const TradingViewChartComponent = forwardRef<
   useEffect(() => {
     if (datafeed) return;
     if (!symbol || typeof symbol !== 'string' || symbol.trim() === '') return;
-    abortActiveCandleFetch();
+    abortActiveCandleFetch(symbol);
   }, [symbol, datafeed]);
 
   // Effect to handle symbol changes
