@@ -302,16 +302,22 @@ export function useHedgeBacktestRunner({
         return false;
       }
       try {
-        const { query, variables } = GraphQlQuery.deleteBacktests({
-          ids: [id],
-        });
-        const res = await client.request<{
-          deleteBacktests: ReturnResult<unknown>;
-        }>(query, variables);
-        if (res.deleteBacktests.status !== 'OK') {
-          toast.error(
-            `Failed to delete: ${res.deleteBacktests.reason ?? 'Unknown error'}`
-          );
+        // Hedge results live in their own collections; the plain
+        // `deleteBacktests` targets DCA results, matches nothing here and
+        // still answers OK.
+        const isCombo = hedgeBotType === BotTypesEnum.hedgeCombo;
+        const { query, variables } = isCombo
+          ? GraphQlQuery.deleteHedgeComboBacktests({ ids: [id] })
+          : GraphQlQuery.deleteHedgeDCABacktests({ ids: [id] });
+        const responseKey = isCombo
+          ? 'deleteHedgeComboBacktests'
+          : 'deleteHedgeDCABacktests';
+        const res = await client.request<
+          Record<string, ReturnResult<unknown>>
+        >(query, variables);
+        const result = res[responseKey];
+        if (result?.status !== 'OK') {
+          toast.error(`Failed to delete: ${result?.reason ?? 'Unknown error'}`);
           return false;
         }
         // Local DB entry can stay; it's an orphan but harmless. Next
@@ -321,10 +327,13 @@ export function useHedgeBacktestRunner({
         return true;
       } catch (err) {
         logger.error('[useHedgeBacktestRunner] delete failed', err);
+        toast.error(
+          `Failed to delete: ${err instanceof Error ? err.message : 'network error'}`
+        );
         return false;
       }
     },
-    [buildGraphqlClient, refreshHistory]
+    [buildGraphqlClient, refreshHistory, hedgeBotType]
   );
 
   // ---------------------------------- run -----------------------------

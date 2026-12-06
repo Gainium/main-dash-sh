@@ -1225,6 +1225,30 @@ export const botQueries = {
     return { query, variables };
   },
 
+  deleteHedgeDCABacktests: (input: { ids: string[] }) => {
+    const query = `mutation deleteHedgeDCABacktests($input: deleteBacktestsInput!) {
+                    deleteHedgeDCABacktests(input: $input) {
+                        status
+                        reason
+                        data
+                    }
+                }`;
+    const variables = { input };
+    return { query, variables };
+  },
+
+  deleteHedgeComboBacktests: (input: { ids: string[] }) => {
+    const query = `mutation deleteHedgeComboBacktests($input: deleteBacktestsInput!) {
+                    deleteHedgeComboBacktests(input: $input) {
+                        status
+                        reason
+                        data
+                    }
+                }`;
+    const variables = { input };
+    return { query, variables };
+  },
+
   shareBacktest: (input: { _id: string }) => {
     const query = `mutation shareBacktest($input: shareBacktestInput!) { 
                     shareBacktest(input: $input) {
