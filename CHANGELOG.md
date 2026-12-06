@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.143.7] - 2026-12-06
+
+### Added
+
+- Notification preferences: a host can show a setting under one alert's row
+
 ## [2.143.6] - 2026-12-05
 
 ### Fixed
