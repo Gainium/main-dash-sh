@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.143.8] - 2026-12-06
+
+### Fixed
+
+- Deleting a saved hedge backtest from its history now removes it, and a failed delete shows an error
+
 ## [2.143.7] - 2026-12-06
 
 ### Added
