@@ -125,6 +125,18 @@ export interface SlotPropsMap {
   'settings.notificationChannels.rows': { columns: number };
 
   /**
+   * Notification preferences — an optional `<tr>` rendered right under one
+   * type's row, for a setting that only applies while that row's channel is
+   * on (e.g. a sub-option of one alert). `columns` is core's column count
+   * (Type, In-App, Sound); the host adds the columns its header slot renders.
+   * Return nothing to add no row. Sh renders nothing.
+   */
+  'settings.notificationChannels.subRow': {
+    type: NotificationType;
+    columns: number;
+  };
+
+  /**
    * Notification preferences — content rendered at the end of the card,
    * below the action row (e.g. extra delivery destinations or help for a
    * channel). Sh renders nothing.

@@ -32,7 +32,7 @@ import {
   Webhook,
   X,
 } from 'lucide-react';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { Fragment, useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import MainLayout from '../components/layout/MainLayout';
 import WidgetContainer from '../components/layout/WidgetContainer';
@@ -2382,101 +2382,108 @@ const Settings: React.FC = () => {
                       const soundSetting = soundSettings[type];
 
                       return (
-                        <tr key={type} className="border-b">
-                          <td className="py-md px-md text-sm">
-                            {NOTIFICATION_TYPE_LABELS[type]}
-                          </td>
-                          <Slot
-                            name="settings.notificationChannels.cell"
-                            type={type}
-                            settings={settings}
-                            setSetting={setNotificationSetting}
-                          />
-                          <td className="py-md px-md text-center">
-                            <Checkbox
-                              checked={settings.inApp}
-                              disabled={!inAppEnabled}
-                              onCheckedChange={(checked) => {
-                                setNotificationSetting(
-                                  type,
-                                  'inApp',
-                                  checked as boolean
-                                );
-                              }}
-                              className="data-[state=checked]:bg-primary data-[state=checked]:border-primary disabled:opacity-50 disabled:cursor-not-allowed"
+                        <Fragment key={type}>
+                          <tr className="border-b">
+                            <td className="py-md px-md text-sm">
+                              {NOTIFICATION_TYPE_LABELS[type]}
+                            </td>
+                            <Slot
+                              name="settings.notificationChannels.cell"
+                              type={type}
+                              settings={settings}
+                              setSetting={setNotificationSetting}
                             />
-                          </td>
-                          <td className="py-md px-md text-center">
-                            {hasSoundSupport ? (
-                              <div className="flex items-center justify-center gap-1.5">
-                                <Checkbox
-                                  checked={soundSetting?.enabled ?? false}
-                                  onCheckedChange={(checked) => {
-                                    setSoundSetting(type, {
-                                      enabled: checked as boolean,
-                                    });
-                                  }}
-                                  className="data-[state=checked]:bg-primary data-[state=checked]:border-primary"
-                                />
-                                <Select
-                                  value={
-                                    soundSetting
-                                      ? `${soundSetting.soundFile}.${soundSetting.extension}`
-                                      : undefined
-                                  }
-                                  onValueChange={(value) => {
-                                    const sound = AVAILABLE_SOUNDS.find(
-                                      (s) =>
-                                        `${s.file}.${s.extension}` === value
-                                    );
-                                    if (sound) {
+                            <td className="py-md px-md text-center">
+                              <Checkbox
+                                checked={settings.inApp}
+                                disabled={!inAppEnabled}
+                                onCheckedChange={(checked) => {
+                                  setNotificationSetting(
+                                    type,
+                                    'inApp',
+                                    checked as boolean
+                                  );
+                                }}
+                                className="data-[state=checked]:bg-primary data-[state=checked]:border-primary disabled:opacity-50 disabled:cursor-not-allowed"
+                              />
+                            </td>
+                            <td className="py-md px-md text-center">
+                              {hasSoundSupport ? (
+                                <div className="flex items-center justify-center gap-1.5">
+                                  <Checkbox
+                                    checked={soundSetting?.enabled ?? false}
+                                    onCheckedChange={(checked) => {
                                       setSoundSetting(type, {
-                                        soundFile: sound.file,
-                                        extension: sound.extension,
-                                        enabled: true,
+                                        enabled: checked as boolean,
                                       });
+                                    }}
+                                    className="data-[state=checked]:bg-primary data-[state=checked]:border-primary"
+                                  />
+                                  <Select
+                                    value={
+                                      soundSetting
+                                        ? `${soundSetting.soundFile}.${soundSetting.extension}`
+                                        : undefined
                                     }
-                                  }}
-                                  disabled={!soundSetting?.enabled}
-                                >
-                                  <SelectTrigger className="w-[130px] h-7 text-xs">
-                                    <SelectValue placeholder="Select..." />
-                                  </SelectTrigger>
-                                  <SelectContent>
-                                    {AVAILABLE_SOUNDS.map((sound) => (
-                                      <SelectItem
-                                        key={`${sound.file}.${sound.extension}`}
-                                        value={`${sound.file}.${sound.extension}`}
-                                      >
-                                        {sound.label}
-                                      </SelectItem>
-                                    ))}
-                                  </SelectContent>
-                                </Select>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-7 w-7"
-                                  disabled={!soundSetting?.enabled}
-                                  onClick={() => {
-                                    if (soundSetting) {
-                                      playNotificationSound(
-                                        soundSetting.soundFile,
-                                        soundSetting.extension
+                                    onValueChange={(value) => {
+                                      const sound = AVAILABLE_SOUNDS.find(
+                                        (s) =>
+                                          `${s.file}.${s.extension}` === value
                                       );
-                                    }
-                                  }}
-                                >
-                                  <Play className="w-3.5 h-3.5" />
-                                </Button>
-                              </div>
-                            ) : (
-                              <span className="text-muted-foreground text-xs">
-                                —
-                              </span>
-                            )}
-                          </td>
-                        </tr>
+                                      if (sound) {
+                                        setSoundSetting(type, {
+                                          soundFile: sound.file,
+                                          extension: sound.extension,
+                                          enabled: true,
+                                        });
+                                      }
+                                    }}
+                                    disabled={!soundSetting?.enabled}
+                                  >
+                                    <SelectTrigger className="w-[130px] h-7 text-xs">
+                                      <SelectValue placeholder="Select..." />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                      {AVAILABLE_SOUNDS.map((sound) => (
+                                        <SelectItem
+                                          key={`${sound.file}.${sound.extension}`}
+                                          value={`${sound.file}.${sound.extension}`}
+                                        >
+                                          {sound.label}
+                                        </SelectItem>
+                                      ))}
+                                    </SelectContent>
+                                  </Select>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-7 w-7"
+                                    disabled={!soundSetting?.enabled}
+                                    onClick={() => {
+                                      if (soundSetting) {
+                                        playNotificationSound(
+                                          soundSetting.soundFile,
+                                          soundSetting.extension
+                                        );
+                                      }
+                                    }}
+                                  >
+                                    <Play className="w-3.5 h-3.5" />
+                                  </Button>
+                                </div>
+                              ) : (
+                                <span className="text-muted-foreground text-xs">
+                                  —
+                                </span>
+                              )}
+                            </td>
+                          </tr>
+                          <Slot
+                            name="settings.notificationChannels.subRow"
+                            type={type}
+                            columns={3}
+                          />
+                        </Fragment>
                       );
                     })}
                     <Slot name="settings.notificationChannels.rows" columns={3} />
