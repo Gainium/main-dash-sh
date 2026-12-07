@@ -49,7 +49,7 @@ export function LiveMessageToaster(): null {
         continue;
       }
       // Only surface actionable severities as toasts. Routine info/success
-      // bot chatter (SO fills, TP hits, ...) would be noisy — it still lands
+      // bot chatter (DCA order fills, TP hits, ...) would be noisy — it still lands
       // in the message store for a notification panel to render. Errors and
       // warnings — e.g. an add-funds order rejected by the exchange after it
       // was scheduled — are what the user must not miss.

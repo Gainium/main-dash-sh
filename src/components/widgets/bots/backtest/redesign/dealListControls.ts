@@ -151,8 +151,8 @@ const csvColumns = (): [string, (d: DealVM) => unknown][] => [
   ['Avg price', (d) => num(d.avg)],
   ['Close price', (d) => num(d.closePrice)],
   ['TP price', (d) => num(d.tp)],
-  ['SOs filled', (d) => d.filled],
-  ['Max SOs', (d) => d.maxSo],
+  ['DCA orders filled', (d) => d.filled],
+  ['Max DCA orders', (d) => d.maxDca],
   ['Volume', (d) => num(d.volume)],
 ];
 

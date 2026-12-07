@@ -29,7 +29,7 @@ const VARS = [
     ...['main_vol', 'gain_vol', 'binance_vol', 'bitget_vol', 'bitget_order'],
     ...['trade_order', 'profit_order', 'invest_order', 'gbit_order'],
     ...['mbit_order', 'bin_order'],
-    ...Array.from({ length: 16 }, (_, i) => `SO-${16 - i}`),
+    ...Array.from({ length: 16 }, (_, i) => `dca-${16 - i}`),
     'min_tp',
   ].map((n) => ({ name: n, type: 'float' })),
 ].map((v, i) => ({ id: `id${i}`, value: '1', botAmount: 0, ...v }));
@@ -89,20 +89,20 @@ afterEach(() => cleanup());
 describe('bug #1508 — bot-form variable picker', () => {
   test('§1.1 a number picker lists every number variable', async () => {
     renderPicker('number');
-    await screen.findByText('SO-1');
-    for (const n of ['SO-7', 'SO-3', 'min_tp', 'under_v', 'cool_down']) {
+    await screen.findByText('dca-1');
+    for (const n of ['dca-7', 'dca-3', 'min_tp', 'under_v', 'cool_down']) {
       expect(screen.getByText(n)).toBeTruthy();
     }
   });
 
-  test('§1.2 search finds SO-3 and never sends search', async () => {
+  test('§1.2 search finds dca-3 and never sends search', async () => {
     renderPicker('number');
-    await screen.findByText('SO-16');
+    await screen.findByText('dca-16');
     fireEvent.change(screen.getByPlaceholderText('Search variables...'), {
-      target: { value: 'so-3' },
+      target: { value: 'dca-3' },
     });
-    await waitFor(() => expect(screen.queryByText('SO-16')).toBeNull());
-    expect(screen.getByText('SO-3')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByText('dca-16')).toBeNull());
+    expect(screen.getByText('dca-3')).toBeTruthy();
     expect(screen.queryByText('No variables found')).toBeNull();
     expect(requests.some((r) => 'search' in r)).toBe(false);
   });
@@ -111,6 +111,6 @@ describe('bug #1508 — bot-form variable picker', () => {
     renderPicker('float');
     await screen.findByText('min_tp');
     expect(screen.queryByText('cool_down')).toBeNull();
-    expect(screen.getByText('SO-1')).toBeTruthy();
+    expect(screen.getByText('dca-1')).toBeTruthy();
   });
 });

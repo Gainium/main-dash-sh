@@ -52,7 +52,7 @@ const USER_ADD = order({
   executedQty: "500",
   time: 3,
 });
-const SO = order({
+const DCA_ORDER = order({
   clientOrderId: "D-RO-1",
   origQty: "1441.96",
   executedQty: "0",
@@ -73,14 +73,14 @@ const labelOf = (orders: OrderData[], clientOrderId: string, deal?: object) => {
 
 describe("a filled base-order remainder is labelled as the base order rest", () => {
   test('the rest of a part-filled base order is not "Add funds"', () => {
-    expect(labelOf([BASE, REST, SO], "D-ROA-1")).toBe("Base order (remainder)");
+    expect(labelOf([BASE, REST, DCA_ORDER], "D-ROA-1")).toBe("Base order (remainder)");
   });
 
   test("a user's own add-funds order keeps its label", () => {
-    expect(labelOf([BASE, REST, USER_ADD, SO], "D-ROA-2")).toBe(
+    expect(labelOf([BASE, REST, USER_ADD, DCA_ORDER], "D-ROA-2")).toBe(
       "DCA order (Add funds order)",
     );
-    expect(labelOf([BASE, REST, USER_ADD, SO], "D-ROA-1")).toBe(
+    expect(labelOf([BASE, REST, USER_ADD, DCA_ORDER], "D-ROA-1")).toBe(
       "Base order (remainder)",
     );
   });

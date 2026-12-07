@@ -5,7 +5,7 @@
  * but FULLY INTERACTIVE (the prototype was static):
  *
  *  - Left: a scrollable RAIL listing every deal (no, pair, outcome dot,
- *    SO filled/max, duration, P&L % + USD). Clicking a row selects it; the
+ *    DCA order filled/max, duration, P&L % + USD). Clicking a row selects it; the
  *    active row reads via surface elevation (`bg-popover`) + a thin primary
  *    ring (no heavy border, per DESIGN_SYSTEM §3). Its header
  *    (`DealRailControls`) sorts, filters (outcome tabs + ranges) and exports
@@ -13,7 +13,7 @@
  *  - Right: deal header (status chip, time range, working prev/next + "N/total"),
  *    the per-deal price chart (a real `TradingViewChart` embed showing candles,
  *    buy/sell execution markers, and DCA/avg/TP lines via `dealToTradingView`),
- *    a deal-detail panel, and the DCA-order ladder (Entry row + each SO rung).
+ *    a deal-detail panel, and the DCA-order ladder (Entry row + each DCA order rung).
  *
  * The modal body is the card-level surface (`bg-card`), so these inner blocks
  * are `bg-muted` insets (`<Inset>`), NOT `<Card>` (which is also `bg-card` and
@@ -254,7 +254,7 @@ function RailRow({ deal, active, onSelect, badge }: RailRowProps) {
           </span>
         )}
         <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs tabular-nums text-muted-foreground/70">
-          {deal.filled}/{deal.maxSo} DCA · {fmtDur(deal.durationH)}
+          {deal.filled}/{deal.maxDca} DCA · {fmtDur(deal.durationH)}
           {badge}
         </span>
       </span>
@@ -1001,7 +1001,7 @@ export function RedesignDealsTab({
             <DetailRow label="Volume" value={fmtUsd(deal.volume)} />
             <DetailRow
               label="DCA filled"
-              value={`${deal.filled} / ${deal.maxSo}`}
+              value={`${deal.filled} / ${deal.maxDca}`}
             />
           </Inset>
 

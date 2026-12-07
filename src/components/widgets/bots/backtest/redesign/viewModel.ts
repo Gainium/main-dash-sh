@@ -31,7 +31,7 @@ export interface EquityPointVM {
 
 /** One rung of the DCA-order ladder for a deal. */
 export interface DcaLevelVM {
-  idx: number; // 1-based SO number
+  idx: number; // 1-based DCA order number
   dev: number; // price deviation % below entry (positive magnitude)
   price: number; // rung trigger price
   filled: boolean; // did price trade down to this rung?
@@ -62,7 +62,7 @@ export interface DealVM {
   tp: number | null; // planned take-profit price (from settings)
   durationH: number; // duration in hours
   filled: number; // DCA orders filled (levels.complete)
-  maxSo: number; // max DCA orders (levels.max)
+  maxDca: number; // max DCA orders (levels.max)
   volume: number;
   startTime: number; // epoch ms
   closeTime: number | null; // epoch ms or null while open
@@ -270,7 +270,7 @@ function nearestCandleIdx(candles: DealCandleVM[], t: number | null): number {
  * Each rung's *step* away from the previous one is `step * stepScale^k`, but
  * the rung's deviation is measured **cumulatively from entry** (the geometric
  * series sum), and its trigger price comes from that cumulative deviation —
- * matching the engine, which spaces each SO from the previous order's price.
+ * matching the engine, which spaces each DCA order from the previous order's price.
  * (Earlier this used the per-step value as if it were the absolute deviation,
  * so every rung past the first sat far too close to entry.)
  */
@@ -282,8 +282,8 @@ function buildDcaLadder(
   const entry = num(deal.startPrice);
   const settingsMax = settings ? Math.trunc(num(settings.ordersCount)) : 0;
   const dealMax = num(deal.levels?.max);
-  const maxSo = Math.max(settingsMax, dealMax, 0);
-  if (maxSo <= 0 || entry <= 0) return [];
+  const maxDca = Math.max(settingsMax, dealMax, 0);
+  if (maxDca <= 0 || entry <= 0) return [];
 
   const step = settings ? num(settings.step) : 0;
   const stepScale = settings ? num(settings.stepScale, 1) : 1;
@@ -311,7 +311,7 @@ function buildDcaLadder(
 
   const ladder: DcaLevelVM[] = [];
   let cumDev = 0; // running deviation from entry (geometric series sum)
-  for (let k = 0; k < maxSo; k += 1) {
+  for (let k = 0; k < maxDca; k += 1) {
     cumDev += step > 0 ? step * Math.pow(stepScale, k) : 0;
     const price = long
       ? entry * (1 - cumDev / 100)
@@ -383,7 +383,7 @@ function buildDealVM(
     tp: tpPrice(avg, settings, long),
     durationH: splitToHours(deal.splitDuration),
     filled: num(deal.levels?.complete),
-    maxSo: num(deal.levels?.max),
+    maxDca: num(deal.levels?.max),
     volume: num(deal.volume),
     startTime: num(deal.startTime),
     closeTime,

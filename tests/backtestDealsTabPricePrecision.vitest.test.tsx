@@ -66,7 +66,7 @@ const deal = (p: {
   tp: null,
   durationH: 5,
   filled: p.rungs.length,
-  maxSo: p.rungs.length,
+  maxDca: p.rungs.length,
   volume: 100,
   startTime: 1_700_000_000_000,
   closeTime: 1_700_018_000_000,

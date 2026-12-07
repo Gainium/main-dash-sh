@@ -385,7 +385,7 @@ export const PresetsPicker: React.FC<PresetsPickerProps> = ({
                 <>
                   Deviation {preview.deviation.toFixed(2)}%
                   {' · '}
-                  {preview.ordersCount} SOs
+                  {preview.ordersCount} DCA orders
                   {' · '}
                   Step {preview.step.toFixed(2)}%
                   {' · '}

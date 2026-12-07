@@ -34,7 +34,7 @@ interface PresetCardProps {
 /**
  * Radio-button card used by Quick Setup preset pickers. Chrome only —
  * the consumer supplies a `metricsLine` so different bot types can
- * surface different metrics (DCA shows deviation/SOs/step/TP; grid
+ * surface different metrics (DCA shows deviation/DCA orders/step/TP; grid
  * will show range/levels/step).
  */
 export const PresetCard: React.FC<PresetCardProps> = ({

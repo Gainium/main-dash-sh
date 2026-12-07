@@ -95,7 +95,7 @@ describe('DCA-order ladder rounding', () => {
       orders.forEach((o, idx) => {
         const want = target(start, 0.01, 1, idx + 1);
         if (Math.abs(o.price - want) > TICK + 1e-12) {
-          drift.push(`${start} SO${idx + 1}: ${o.price} vs ${want.toFixed(5)}`);
+          drift.push(`${start} DCA order${idx + 1}: ${o.price} vs ${want.toFixed(5)}`);
         }
       });
     }

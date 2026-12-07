@@ -99,7 +99,7 @@ const Socket: React.FC = () => {
           }
 
           // Only show notification for newly created deals, not updates to existing deals.
-          // `updateTime` is only bumped on specific events (base fill, SO fill, close),
+          // `updateTime` is only bumped on specific events (base fill, DCA order fill, close),
           // so for a deal with no DCA averaging it can stay close to `createTime` for
           // days. Use wall-clock age vs createTime instead.
           const createTime = msg.data.createTime || 0;

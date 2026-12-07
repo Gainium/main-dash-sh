@@ -44,7 +44,7 @@ type RangeKey = 'pnlPerc' | 'durationH' | 'filled';
 const RANGE_FIELDS: [RangeKey, string, string][] = [
   ['pnlPerc', 'P&L', '%'],
   ['durationH', 'Duration', 'h'],
-  ['filled', 'SOs filled', ''],
+  ['filled', 'DCA orders filled', ''],
 ];
 
 const DAY_MS = 86_400_000;
