@@ -20,14 +20,14 @@ export interface TradeLevels {
  *
  * - `topLine`: the nearest SELL at/above the current price, falling back to the
  *   lowest SELL overall. For a long this is the take-profit; for a short, a
- *   safety/averaging sell. Always a SELL.
+ *   DCA (averaging) sell. Always a SELL.
  * - `bottomLine`: a stop order's price if one exists, otherwise the nearest BUY
  *   at/below the current price (falling back to the highest BUY). For a long
- *   this is a safety/averaging buy; for a short, the take-profit.
+ *   this is a DCA (averaging) buy; for a short, the take-profit.
  *
  * Each line also reports the order **side** it came from. The card colours a
  * line by side — SELL = red, BUY = green — matching the trading-desk convention
- * (TP/SL on a long are sells, hence red; safety buys are green) and working
+ * (TP/SL on a long are sells, hence red; DCA buys are green) and working
  * identically for shorts.
  *
  * Pure and dependency-free (no React). Non-finite results are dropped.

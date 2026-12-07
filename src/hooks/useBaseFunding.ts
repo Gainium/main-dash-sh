@@ -66,7 +66,7 @@ const keyOf = (input: PreviewFundingInput) => [
   input.mode,
   input.dealId ?? '',
   Number(input.baseOrderQty.toPrecision(6)),
-  Number(input.safetyQty.toPrecision(6)),
+  Number(input.dcaQty.toPrecision(6)),
   Number(input.price.toPrecision(4)),
 ];
 
@@ -86,7 +86,7 @@ export function useFundingPreview(input: PreviewFundingInput | null): {
     !!input.exchangeUUID &&
     !!input.pair &&
     input.price > 0 &&
-    Number.isFinite(input.safetyQty) &&
+    Number.isFinite(input.dcaQty) &&
     Number.isFinite(input.baseOrderQty);
   const q = useQuery({
     queryKey: [

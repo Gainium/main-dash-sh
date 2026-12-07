@@ -20,11 +20,11 @@ export interface BotSettings {
   enabled: boolean;
   maxActiveDeals: number;
   baseOrderSize: string;
-  safetyOrderSize: string;
+  dcaOrderSize: string;
   targetPercent: string;
-  safetyOrderVolumeScale: string;
-  safetyOrderStepScale: string;
-  maxSafetyOrders: number;
+  dcaOrderVolumeScale: string;
+  dcaOrderStepScale: string;
+  maxDcaOrders: number;
   step: string;
   useTp: boolean;
   tpPerc: string;

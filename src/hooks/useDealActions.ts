@@ -386,7 +386,7 @@ export function useAdjustFunds(options?: UseAdjustFundsOptions) {
 }
 
 /**
- * Fill a DCA deal's next safety order now, at market, rather than waiting for
+ * Fill a DCA deal's next DCA order now, at market, rather than waiting for
  * price (or its indicator signal) to reach it. The deal books it as that level
  * and carries on with the next one at its original price.
  * https://community.gainium.io/t/execute-next-dca-manually/5072
@@ -455,7 +455,7 @@ export type RestartDealInput = {
 };
 
 /**
- * Restart one deal: cancel and re-place its safety orders and take profit,
+ * Restart one deal: cancel and re-place its DCA orders and take profit,
  * like the bot's Restart but without touching the bot's other deals.
  * https://community.gainium.io/t/restart-option-for-individual-deals/5302
  *

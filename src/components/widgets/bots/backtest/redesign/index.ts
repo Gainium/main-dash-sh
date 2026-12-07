@@ -22,7 +22,7 @@ export type {
   BacktestViewModelMeta,
   DealVM,
   EquityPointVM,
-  SafetyLevelVM,
+  DcaLevelVM,
   DealCandleVM,
 } from './viewModel';
 

@@ -46,7 +46,7 @@ export interface DealChartData {
  *
  * Markers (contract §3):
  *   - entry: at `entryIdx` / `startTime`, price `entry`
- *   - dca:   for each filled safety rung with a fill time at/before close
+ *   - dca:   for each filled DCA level with a fill time at/before close
  *   - close: when the deal is closed, at `closeIdx` / `closeTime`,
  *            price `closePrice`, flagged `win`
  */
@@ -109,7 +109,7 @@ export function dealToChart(deal: DealVM): DealChartData {
   // DCA fills — only rungs that actually filled, with a fill time at or
   // before the deal closed (open deals use +Infinity as the cutoff).
   const closeCutoff = deal.closeTime ?? Number.POSITIVE_INFINITY;
-  deal.safety
+  deal.dcaLevels
     .filter((s) => s.filled && s.at != null && s.at <= closeCutoff)
     .forEach((s) => {
       markers.push({
@@ -145,7 +145,7 @@ export interface MarkerLegendItem {
 
 export const MARKER_LEGEND: MarkerLegendItem[] = [
   { color: 'var(--color-profit)', label: 'Start order' },
-  { color: 'var(--primary)', label: 'Safety order (DCA)', diamond: true },
+  { color: 'var(--primary)', label: 'DCA order (DCA)', diamond: true },
   { color: 'var(--color-muted-foreground)', label: 'Avg price' },
   { color: 'var(--color-loss)', label: 'Take-profit / close' },
 ];

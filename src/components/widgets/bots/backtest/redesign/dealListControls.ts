@@ -39,7 +39,7 @@ export const DEAL_SORT_LABELS: Record<DealSortKey, string> = {
   pnlPerc: 'P&L %',
   pnlUsd: 'P&L $',
   durationH: 'Duration',
-  filled: 'Safety orders filled',
+  filled: 'DCA orders filled',
   volume: 'Volume',
 };
 

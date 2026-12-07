@@ -435,7 +435,7 @@ function linesByFilledHeuristic(
 /**
  * Plain DCA lines: one segment per `ordersHistory` entry, `[startTime,
  * filledTime ?? dealEnd]`. A DCA deal has no minigrids, and its `filledTime` is
- * meaningful for EVERY entry type — a real fill for a safety buy (so the line
+ * meaningful for EVERY entry type — a real fill for a DCA buy (so the line
  * ends where it filled), the re-placement time for the single take-profit (so
  * the chained TP entries render as ONE stepping line), and the step time for
  * the averaged-entry line. So the original per-entry mapping is exactly right
@@ -465,7 +465,7 @@ function linesByPerEntry(
  * The two bot families need different treatment because `filledTime` means
  * different things:
  *   - **DCA** (no minigrids): `filledTime` is reliable for every entry, so we
- *     map one segment per entry ({@link linesByPerEntry}) — safety buys end at
+ *     map one segment per entry ({@link linesByPerEntry}) — DCA buys end at
  *     their fill, the single TP steps, the average steps.
  *   - **Combo** (minigrids): the backtester also stamps `filledTime` on grid
  *     regrids, so we reconstruct each line's true exit from the price path

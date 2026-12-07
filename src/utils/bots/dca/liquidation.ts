@@ -6,7 +6,7 @@
  * exchanges (`getLeverageBracket` returns max leverage / step / min only — see
  * `LeverageBracket`), so the maintenance-margin rate is an assumption, not a
  * fact. The number is meant to answer "roughly where does liquidation sit, and
- * how does each safety order move it?", not to be reconciled against the
+ * how does each DCA order move it?", not to be reconciled against the
  * exchange's own figure to the tick.
  *
  * Model (isolated margin, linear contracts), long:
@@ -113,7 +113,7 @@ export interface LadderLiquidationStep {
   risk: LiquidationRisk;
   /**
    * True when filling this order pushes liquidation past the trigger of the
-   * NEXT safety order — i.e. the ladder liquidates before it can finish
+   * NEXT DCA order — i.e. the ladder liquidates before it can finish
    * deploying (the "cascade" the community thread describes).
    */
   cascade: boolean;
@@ -131,7 +131,7 @@ export interface LadderLiquidation {
   /**
    * The liquidation the position would ACTUALLY hit. Walking the ladder down,
    * each fill lowers (long) the liquidation price — unless a fill leaves
-   * liquidation above the next safety order's trigger, in which case the deal
+   * liquidation above the next DCA order's trigger, in which case the deal
    * liquidates there and the rest of the ladder never deploys. That first
    * cascading step is the operative number; with no cascade it is `final`.
    */
@@ -147,7 +147,7 @@ const ENTRY_TYPES = new Set(['Start order', 'DCA order', 'Smart order']);
 /**
  * Per-step liquidation projection across a DCA / combo entry ladder.
  *
- * Margin scales with notional (each safety order brings its own margin), so
+ * Margin scales with notional (each DCA order brings its own margin), so
  * for isolated margin the whole position collapses to the single-entry formula
  * evaluated at the running weighted-average entry — which the ladder already
  * carries as `avgPrice`.
@@ -232,7 +232,7 @@ export const computeLadderLiquidation = (
  * Liquidation projection for a LIVE deal.
  *
  * The form's ladder starts from an empty position; an open deal starts from the
- * position it already holds, and only its still-resting safety orders can move
+ * position it already holds, and only its still-resting DCA orders can move
  * the average entry from here. Step 0 is therefore the position as it stands
  * (`avgPrice`, `positionQty`), and each subsequent step folds in one pending
  * entry order at its resting price.

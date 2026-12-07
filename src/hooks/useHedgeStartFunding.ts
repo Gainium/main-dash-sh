@@ -115,9 +115,9 @@ const keyOf = (input: PreviewHedgeFundingInput) => [
     (leg) =>
       `${leg.side}:${leg.action}:${leg.useDca ? 1 : 0}:${Number(
         leg.baseOrderQty.toPrecision(6)
-      )}:${Number(leg.safetyQty.toPrecision(6))}:${Number(
-        leg.safetyQuote.toPrecision(6)
-      )}:${leg.comboGridLevel ?? ''}:${leg.safetyLevels ?? ''}:${
+      )}:${Number(leg.dcaQty.toPrecision(6))}:${Number(
+        leg.dcaQuote.toPrecision(6)
+      )}:${leg.comboGridLevel ?? ''}:${leg.dcaLevels ?? ''}:${
         leg.feeOrder === undefined ? '' : leg.feeOrder ? 1 : 0
       }`
   ),
@@ -155,8 +155,8 @@ export function useHedgeFundingPreview(
     input.legs.every(
       (leg) =>
         Number.isFinite(leg.baseOrderQty) &&
-        Number.isFinite(leg.safetyQty) &&
-        Number.isFinite(leg.safetyQuote)
+        Number.isFinite(leg.dcaQty) &&
+        Number.isFinite(leg.dcaQuote)
     );
   const q = useQuery({
     queryKey: [

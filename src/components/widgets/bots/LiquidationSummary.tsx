@@ -3,8 +3,8 @@
  *
  * Shows where liquidation sits for the position the ladder builds — after the
  * base order alone, and after the whole ladder has been deployed — plus the
- * buffer to the nearest safety order and a cascade warning when filling one
- * safety order would push liquidation past the trigger of the next.
+ * buffer to the nearest DCA order and a cascade warning when filling one
+ * DCA order would push liquidation past the trigger of the next.
  *
  * The number is an ESTIMATE (see `@/utils/bots/dca/liquidation`): exchanges do
  * not give us their maintenance-margin bracket table, and funding/fees are
@@ -143,7 +143,7 @@ export const LiquidationSummary: React.FC<LiquidationSummaryProps> = ({
           <strong>Cascade risk:</strong> filling order #
           {cascadeSteps[0].index + 1} at {priceLabel(cascadeSteps[0].orderPrice)}{' '}
           moves liquidation to {priceLabel(cascadeSteps[0].liquidationPrice)},
-          past the trigger of the next safety order — the ladder would liquidate
+          past the trigger of the next DCA order — the ladder would liquidate
           before it finishes deploying. Widen the spacing, cut the order size or
           lower the leverage.
         </p>

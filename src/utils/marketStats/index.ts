@@ -147,7 +147,7 @@ export const __resetMarketStatsCache = () => {
 /**
  * Element-wise max of drawdown depths and ATR across multiple pairs.
  * Use this to size a multi-pair DCA bot for the worst coin in the set
- * — the safety ladder must survive the deepest drawdown of any pair
+ * — the DCA ladder must survive the deepest drawdown of any pair
  * it might enter on, otherwise that pair's deals would blow through
  * the bottom of the ladder.
  *

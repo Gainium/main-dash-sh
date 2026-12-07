@@ -41,7 +41,7 @@ const comboTabConfig: TabDescriptorInput[] = [
     icon: Target,
     Component: StrategySettingsTab,
     description:
-      'Trading direction, base order, and safety order logic for combo bots.',
+      'Trading direction, base order, and DCA order logic for combo bots.',
   },
   {
     id: 'deal-start',

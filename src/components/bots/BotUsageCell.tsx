@@ -12,7 +12,7 @@ import { DualArcProgressGauge } from '../ui/DualArcProgressGauge';
  * The ring's percentage is cost-vs-max. The label under it is filled / total
  * DCA orders across the bot's open deals — the same quantity the deals table
  * and the deal card print under their own usage rings. Without it the column
- * said how much money was deployed but not how many safety orders had
+ * said how much money was deployed but not how many DCA orders had
  * triggered, which is what users read a usage ring for.
  *
  * A single-position bot shows its entries instead (`positionUsageRing`).

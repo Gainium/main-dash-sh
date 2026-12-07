@@ -218,11 +218,11 @@ describe('spec 031 — DCA Analysis projects the resolved settings', () => {
     expect(baseOrderQuote(orders)).toBeCloseTo(6.1, 4);
   });
 
-  it('§4.1 sizes the safety orders from the bound `orderSize` too', async () => {
+  it('§4.1 sizes the DCA orders from the bound `orderSize` too', async () => {
     const orders = await runHook(BOT_VARS);
     const firstDca = orders.find((o) => o.type === DCAOrderTypeEnum.dca);
     if (!firstDca) {
-      throw new Error('the projection must contain a safety order');
+      throw new Error('the projection must contain a DCA order');
     }
     // First DCA = orderSize × volumeScale^0 = 6.1, not 25.
     expect(firstDca.qty * firstDca.price).toBeCloseTo(6.1, 4);

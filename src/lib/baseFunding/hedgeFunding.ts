@@ -145,12 +145,12 @@ export interface HedgeLegOrderTotals {
   baseOrderQty: number;
   /** Base order, in quote (qty × price). */
   baseOrderQuote: number;
-  /** Σ safety-order qty, in base. */
-  safetyQty: number;
-  /** Σ safety-order qty × price, in quote. */
-  safetyQuote: number;
-  /** Number of safety (DCA) levels. */
-  safetyLevels: number;
+  /** Σ DCA-order qty, in base. */
+  dcaQty: number;
+  /** Σ DCA-order qty × price, in quote. */
+  dcaQuote: number;
+  /** Number of DCA levels. */
+  dcaLevels: number;
 }
 
 /** Combo leg settings the planner needs on top of the ladder sums. */
@@ -163,7 +163,7 @@ export interface HedgeComboLegSettings {
 
 /**
  * A combo leg's planner settings, read the way the engine reads them:
- * `gridLevel` defaults to 1 (`comboHelper.fundedSafetyQty`), `feeOrder` is the
+ * `gridLevel` defaults to 1 (`comboHelper.fundedDcaQty`), `feeOrder` is the
  * spot setting (futures place none). Pass settings with variables resolved.
  */
 export function comboLegSettings(settings: unknown): HedgeComboLegSettings {
@@ -180,7 +180,7 @@ export function comboLegSettings(settings: unknown): HedgeComboLegSettings {
 }
 
 /**
- * Sums the example orders the dashboard renders for a leg. Safety orders are
+ * Sums the example orders the dashboard renders for a leg. DCA orders are
  * every DCA level, including those an active combo minigrid executes (hidden
  * in the table, still committed by the deal); TP / SL / minigrid rows are not
  * funded.
@@ -189,9 +189,9 @@ export function sumHedgeLegOrders(orders: readonly DCAGrid[]): HedgeLegOrderTota
   const totals: HedgeLegOrderTotals = {
     baseOrderQty: 0,
     baseOrderQuote: 0,
-    safetyQty: 0,
-    safetyQuote: 0,
-    safetyLevels: 0,
+    dcaQty: 0,
+    dcaQuote: 0,
+    dcaLevels: 0,
   };
   for (const order of orders) {
     const qty = Number(order.qty);
@@ -201,9 +201,9 @@ export function sumHedgeLegOrders(orders: readonly DCAGrid[]): HedgeLegOrderTota
       totals.baseOrderQty += qty;
       totals.baseOrderQuote += qty * price;
     } else if (order.type === DCAOrderTypeEnum.dca) {
-      totals.safetyQty += qty;
-      totals.safetyQuote += qty * price;
-      totals.safetyLevels += 1;
+      totals.dcaQty += qty;
+      totals.dcaQuote += qty * price;
+      totals.dcaLevels += 1;
     }
   }
   return totals;
@@ -214,13 +214,13 @@ export interface PreviewHedgeFundingLegInput {
   side: HedgeLegSide;
   action: ActionsEnum;
   baseOrderQty: number;
-  safetyQty: number;
-  safetyQuote: number;
+  dcaQty: number;
+  dcaQuote: number;
   useDca: boolean;
   /** Combo legs only (optional, newer API): the bot's `gridLevel`. */
   comboGridLevel?: number;
-  /** Combo legs only: the number of safety levels. */
-  safetyLevels?: number;
+  /** Combo legs only: the number of DCA levels. */
+  dcaLevels?: number;
   /** Combo legs only: the bot places a fee order at deal open. */
   feeOrder?: boolean;
 }
@@ -228,7 +228,7 @@ export interface PreviewHedgeFundingLegInput {
 /** The optional combo-only fields of a leg input. */
 export const COMBO_LEG_INPUT_FIELDS = [
   'comboGridLevel',
-  'safetyLevels',
+  'dcaLevels',
   'feeOrder',
 ] as const;
 
@@ -246,13 +246,13 @@ export function hedgeLegPreviewInput(
     side: leg.side,
     action,
     baseOrderQty: totals.baseOrderQty,
-    safetyQty: totals.safetyQty,
-    safetyQuote: totals.safetyQuote,
+    dcaQty: totals.dcaQty,
+    dcaQuote: totals.dcaQuote,
     useDca: leg.useDca,
     ...(combo
       ? {
           comboGridLevel: combo.gridLevel,
-          safetyLevels: totals.safetyLevels,
+          dcaLevels: totals.dcaLevels,
           feeOrder: combo.feeOrder,
         }
       : {}),
@@ -263,7 +263,7 @@ export function hedgeLegPreviewInput(
 export const withoutComboLegFields = (
   leg: PreviewHedgeFundingLegInput
 ): PreviewHedgeFundingLegInput => {
-  const { comboGridLevel: _g, safetyLevels: _l, feeOrder: _f, ...rest } = leg;
+  const { comboGridLevel: _g, dcaLevels: _l, feeOrder: _f, ...rest } = leg;
   return rest;
 };
 
@@ -324,8 +324,8 @@ export function defaultHedgeLegAction(
   totals: HedgeLegOrderTotals,
   free: { base: number; quote: number }
 ): ActionsEnum {
-  const dealBase = totals.baseOrderQty + totals.safetyQty;
-  const dealQuote = totals.baseOrderQuote + totals.safetyQuote;
+  const dealBase = totals.baseOrderQty + totals.dcaQty;
+  const dealQuote = totals.baseOrderQuote + totals.dcaQuote;
   const [held, need, opposite, oppositeNeed] =
     side === StrategyEnum.long
       ? [free.quote, dealQuote, free.base, dealBase]

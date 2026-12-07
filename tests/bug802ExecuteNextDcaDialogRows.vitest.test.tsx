@@ -6,7 +6,7 @@
  * Spec 023 — the two rows the reporter photographed, end to end.
  *
  * His screenshot of the "Execute next DCA" confirmation reads
- * `Amount 3.71e-3 BTC` / `Estimated cost 300 USDT` on a deal whose safety
+ * `Amount 3.71e-3 BTC` / `Estimated cost 300 USDT` on a deal whose DCA
  * orders the engine fills for 330 USDT (77289.62 × 0.004269 = 329.96). Both
  * halves of that line are wrong and they are independent: the 300 is the
  * superseded literal on a setting bound to a global variable worth 330, and the

@@ -5,7 +5,7 @@
  */
 
 /**
- * The bot Edit page showed no safety orders and 0.00% coverage for a PAPER bot
+ * The bot Edit page showed no DCA orders and 0.00% coverage for a PAPER bot
  * opened from inside the app, until the page was refreshed.
  *
  * Cause: `lib/queryClient` sets a global `placeholderData: (prev) => prev`.

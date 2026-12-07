@@ -283,7 +283,7 @@ export const useExchangeMinimumBump = (
         });
       }
 
-      // Only bump the DCA safety-order size when DCA is actually used —
+      // Only bump the DCA-order size when DCA is actually used —
       // otherwise the field is hidden and we'd be touching dead state.
       if (useDca) {
         const orderSizeNum = toNum(orderSize);

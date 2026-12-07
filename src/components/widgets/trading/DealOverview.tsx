@@ -290,7 +290,7 @@ export const DealOverviewTableTab: React.FC<DealOverviewTableTabProps> = ({
                     }`}
                     title={
                       row.original.liquidationCascade
-                        ? 'Filling this order pushes liquidation past the next safety order — cascade risk'
+                        ? 'Filling this order pushes liquidation past the next DCA order — cascade risk'
                         : undefined
                     }
                   >

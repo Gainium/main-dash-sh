@@ -70,7 +70,7 @@ const deal = (p: {
   volume: 100,
   startTime: 1_700_000_000_000,
   closeTime: 1_700_018_000_000,
-  safety: p.rungs.map((price, i) => ({
+  dcaLevels: p.rungs.map((price, i) => ({
     idx: i + 1,
     dev: (i + 1) * 1.5,
     price,

@@ -262,7 +262,7 @@ export function MoveDealToBotDialog({
                 {deal.strategy.toUpperCase() === 'SHORT' ? 'short' : 'long'} DCA
                 bots on the same exchange and account. The position is adopted
                 into the bot and starts following that bot&apos;s take-profit,
-                stop-loss and safety-order settings. The terminal entry is then
+                stop-loss and DCA-order settings. The terminal entry is then
                 removed.
               </>
             ) : null}

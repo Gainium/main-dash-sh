@@ -19,7 +19,7 @@ export const AllowRaiseToExchangeMinRow = ({
   return (
     <SettingsRow
       name="Allow increasing orders to exchange minimum"
-      tooltip="If a Base or Safety Order is smaller than the exchange's minimum order size for a pair, the bot won't open a deal on that pair and will notify you, so your configured sizes are never exceeded. Turn this on to let the bot increase those orders to the exchange minimum instead. Increases of up to 10% (rounding) are always allowed."
+      tooltip="If a Base or DCA Order is smaller than the exchange's minimum order size for a pair, the bot won't open a deal on that pair and will notify you, so your configured sizes are never exceeded. Turn this on to let the bot increase those orders to the exchange minimum instead. Increases of up to 10% (rounding) are always allowed."
       trailing={
         <Switch
           id="allow-raise-to-exchange-min"

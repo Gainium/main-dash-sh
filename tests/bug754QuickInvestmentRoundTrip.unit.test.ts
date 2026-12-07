@@ -20,8 +20,8 @@ import {
  * typing in.
  *
  * §4.2 locks the round trip; §4.3 locks the reason it is safe to carry the
- * remainder on the base order — the base is never left smaller than a safety
- * order, so it clears the venue per-order minimum whenever the safety orders
+ * remainder on the base order — the base is never left smaller than a DCA
+ * order, so it clears the venue per-order minimum whenever the DCA orders
  * do.
  */
 
@@ -86,7 +86,7 @@ for (const preset of QUICK_SETUP_PRESETS) {
     expect(asDisplayed(back, 2)).toBe('10');
   });
 
-  test(`${preset.id}: base order is never below a safety order`, () => {
+  test(`${preset.id}: base order is never below a DCA order`, () => {
     for (const precision of [2, 5, 8]) {
       for (let i = 0; i <= 200; i++) {
         const typed = Math.round((divisor + i * 0.53) * 1e8) / 1e8;
@@ -126,7 +126,7 @@ for (const preset of QUICK_SETUP_PRESETS) {
         );
         expect(
           Number(orderSize),
-          `min ${orderMinimum}, typed ${typed} -> safety order ${orderSize}`
+          `min ${orderMinimum}, typed ${typed} -> DCA order ${orderSize}`
         ).toBeGreaterThanOrEqual(orderMinimum);
         expect(
           Number(baseOrderSize),
@@ -163,7 +163,7 @@ test('zero and garbage still produce zeroed sizes', () => {
   }
 });
 
-test('a ladder with no safety orders puts the whole total on the base order', () => {
+test('a ladder with no DCA orders puts the whole total on the base order', () => {
   const dca = {
     ordersCount: '0',
     volumeScale: '1',

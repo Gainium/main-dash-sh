@@ -190,7 +190,7 @@ export const EVENT_CATEGORIES = {
   deals: [
     'deal_opened',
     'deal_closed',
-    'safety_order',
+    'dca_order',
     'take_profit',
     'deal',
     'profit',

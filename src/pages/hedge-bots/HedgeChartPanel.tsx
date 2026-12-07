@@ -32,7 +32,7 @@ import type { Symbols } from '@/types';
 export interface HedgeChartPanelProps {
   /**
    * A merged example-orders store fed by BOTH Quick legs (long + short). When
-   * provided, the chart draws both legs' base/safety/TP lines together (legacy
+   * provided, the chart draws both legs' base/DCA/TP lines together (legacy
    * `chartView === 'both'`). Omitted in Manual mode, where only the active leg
    * is mounted and the shared singleton already reflects it.
    */

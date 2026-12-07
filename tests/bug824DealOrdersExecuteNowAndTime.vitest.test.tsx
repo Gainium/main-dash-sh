@@ -72,7 +72,7 @@ const viewOrder = (over: Partial<ViewOrder> & { id: string }): ViewOrder => ({
   ...over,
 });
 
-/** A 100%-filled safety order — the row the reporter photographed. */
+/** A 100%-filled DCA order — the row the reporter photographed. */
 const FILLED = viewOrder({
   id: 'gainium-dca-filled-1',
   status: 'filled',

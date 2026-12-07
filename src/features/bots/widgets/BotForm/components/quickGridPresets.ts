@@ -22,7 +22,7 @@ const isNeutralDirection = (
 /**
  * Grid Quick Setup presets. Grid does NOT reuse the DCA preset module
  * because the math is fundamentally different — grid sizes a *price
- * range* (top/low) for a single pair, not a safety-order ladder.
+ * range* (top/low) for a single pair, not a DCA-order ladder.
  *
  * Calibration approach (two-tier hybrid):
  *

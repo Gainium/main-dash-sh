@@ -262,7 +262,7 @@ function MergeDcaPanel({
           </div>
         </div>
         <div className="rounded-md bg-muted/20 px-sm py-xs">
-          <div className="text-muted-foreground">Safety orders</div>
+          <div className="text-muted-foreground">DCA orders</div>
           <div className="text-sm font-medium tabular-nums">
             {amount(ladderCost)}
           </div>
@@ -271,7 +271,7 @@ function MergeDcaPanel({
           <div className="flex items-center gap-xs text-primary">
             Max total
             <Tooltip
-              tooltip={`The most this deal can hold, in ${quoteAsset}, if every safety order fills.`}
+              tooltip={`The most this deal can hold, in ${quoteAsset}, if every DCA order fills.`}
             >
               <InfoIcon />
             </Tooltip>
@@ -284,7 +284,7 @@ function MergeDcaPanel({
       <div className="flex items-center justify-between text-xs">
         <span className="flex items-center gap-xs text-muted-foreground">
           Levels
-          <Tooltip tooltip="How many of the bot's safety orders the merged deal places. The ladder starts again from the merged average.">
+          <Tooltip tooltip="How many of the bot's DCA orders the merged deal places. The ladder starts again from the merged average.">
             <InfoIcon />
           </Tooltip>
         </span>

@@ -3,7 +3,7 @@ import { usePositionEntriesLabel } from '@/hooks/useSinglePosition';
 /**
  * A deal's filled/total levels — or, for the open position of a
  * single-position bot, its entries ("Entries 3/5", "Entries 3" when the
- * position has no entry limit). Entries replace safety orders there, so the
+ * position has no entry limit). Entries replace DCA orders there, so the
  * level count would always read 1/1.
  */
 export function DealLevelsText({

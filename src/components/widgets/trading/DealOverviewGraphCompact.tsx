@@ -161,7 +161,7 @@ const DealOverviewGraphCompact: React.FC<DealOverviewGraphCompactProps> = ({
     let maxY = Math.max(...allDeviations);
     let minY = Math.min(...allDeviations);
 
-    // Liquidation sits beyond the deepest safety order (below for long, above
+    // Liquidation sits beyond the deepest DCA order (below for long, above
     // for short — which `isShort` folds into the same downward direction), so
     // the Y range has to stretch or the line clamps onto the axis.
     if (liquidationPrice != null && liquidationPrice > 0) {
@@ -1341,7 +1341,7 @@ const DealOverviewGraphCompact: React.FC<DealOverviewGraphCompactProps> = ({
 
           {/* Estimated liquidation line — where the fully-deployed ladder
               liquidates. Dashed red, spanning the plot, with the price and the
-              buffer from the last safety order on the label. */}
+              buffer from the last DCA order on the label. */}
           {liquidationPrice != null && liquidationPrice > 0
             ? (() => {
                 const liqY = clamp(

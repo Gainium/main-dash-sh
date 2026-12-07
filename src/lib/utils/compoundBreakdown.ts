@@ -10,7 +10,7 @@
  * Each entry pairs the originally configured order size (`valueOrig`) with the
  * amount auto-compounding added on top of it (`valueAdded`); the effective order
  * size the bot actually placed is `valueOrig + valueAdded`. `Base` is the
- * initial buy; `DCA n` are the safety orders.
+ * initial buy; `DCA n` are the DCA orders.
  */
 import type { Sizes } from '@/types';
 

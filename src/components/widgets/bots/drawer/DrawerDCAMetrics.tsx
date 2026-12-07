@@ -58,7 +58,7 @@ export const DrawerDCAMetrics: React.FC<DrawerDCAMetricsProps> = ({
   const { summary: projection, orders: projectionOrders } =
     useBotDcaProjection(bot);
 
-  // Number of configured DCA (safety) orders for the bot's CURRENT settings,
+  // Number of configured DCA orders for the bot's CURRENT settings,
   // taken from the same example-orders engine the bot form's DCA overview uses.
   // This is correct across every `dcaCondition` mode — for `indicators`/`custom`
   // bots the raw `ordersCount` field stays at its percentage-mode value (e.g.

@@ -17,7 +17,7 @@
  * The fixture is the reporter's own bot: five `startDca` indicators storing
  * `orderSize: "300"` while all five are bound to one variable worth 330, and
  * `minPercFromLast` literals that are stale against their own variables. His
- * bot's filled safety orders settle which one is real — 77289.62 × 0.004269 =
+ * bot's filled DCA orders settle which one is real — 77289.62 × 0.004269 =
  * 329.96 USDT.
  */
 import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest';

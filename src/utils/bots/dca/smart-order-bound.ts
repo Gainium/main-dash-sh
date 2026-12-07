@@ -7,7 +7,7 @@
  *
  * An add-funds order is a `dealRegular` row too, but it is not a ladder level
  * and the bot does not count it as one. A resting limit addition priced past
- * the placed safety orders used to become the bound, hiding every projected
+ * the placed DCA orders used to become the bound, hiding every projected
  * level between the two although the bot still places them.
  */
 export interface BoundOrder {

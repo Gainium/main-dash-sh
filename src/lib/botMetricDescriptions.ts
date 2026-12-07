@@ -44,7 +44,7 @@ const DCA = {
   currentValue:
     "What the open deals' positions are worth at the current price (position size × price), converted to your reporting currency. On spot it is roughly what closing them would return.",
   maxCost:
-    'The most this bot can have deployed at once — base order plus every safety order — converted to your reporting currency.',
+    'The most this bot can have deployed at once — base order plus every DCA order — converted to your reporting currency.',
   realizedPnl:
     'Profit already banked from the deals this bot has closed. Deals still running are not counted here; they show under Unrealized PnL. A deal closed outside Gainium whose profit is unknown counts only what it had banked before the close.',
   realizedPnlPerc:
@@ -122,7 +122,7 @@ const HEDGE = {
   currentValue:
     "What the open deals' positions are worth at the current price (position size × price), both legs added together, in your reporting currency.",
   maxCost:
-    'The most this hedge can have deployed at once — base order plus every safety order on both legs, in your reporting currency.',
+    'The most this hedge can have deployed at once — base order plus every DCA order on both legs, in your reporting currency.',
   realizedPnl:
     'Profit already banked from closed deals on both legs. Deals still running show under Unrealized PnL. A deal closed outside Gainium whose profit is unknown counts only what it had banked before the close.',
   unrealizedPnl:

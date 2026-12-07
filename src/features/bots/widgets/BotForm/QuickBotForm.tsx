@@ -188,7 +188,7 @@ export const QuickBotForm: React.FC<QuickBotFormProps> = ({
   // Exchange-imposed minimum per-order size (e.g. "1 USDT for BTC").
   // We surface it as a warning when either baseOrderSize or orderSize
   // drops below it — typically caused by spreading too little
-  // investment across too many safety orders, or by tier presets with
+  // investment across too many DCA orders, or by tier presets with
   // large `ordersCount` on a tiny investment.
   const orderGuard = useMemo(() => {
     const constraints = aggregatePrecisionConstraints(
@@ -215,7 +215,7 @@ export const QuickBotForm: React.FC<QuickBotFormProps> = ({
   const orderSizeNum = Number(dcaState.orderSize ?? 0);
   const baseOrderBelowMin =
     orderMinimum !== null && baseOrderNum > 0 && baseOrderNum < orderMinimum;
-  const safetyOrderBelowMin =
+  const dcaOrderBelowMin =
     orderMinimum !== null && orderSizeNum > 0 && orderSizeNum < orderMinimum;
   const orderMinUnit = orderGuard?.unit ?? displayAsset ?? '';
 
@@ -236,16 +236,16 @@ export const QuickBotForm: React.FC<QuickBotFormProps> = ({
         variant: 'error',
         title: 'Base order below minimum',
         message: 'Base order below minimum',
-        description: `Base order is ${fmt(baseOrderNum)} but the exchange minimum is ${minLabel}. Increase investment or reduce the safety-order count.`,
+        description: `Base order is ${fmt(baseOrderNum)} but the exchange minimum is ${minLabel}. Increase investment or reduce the DCA-order count.`,
         navId: 'baseOrderSize',
       });
     }
-    if (safetyOrderBelowMin) {
+    if (dcaOrderBelowMin) {
       alerts.push({
         variant: 'error',
-        title: 'Safety orders below minimum',
-        message: 'Safety orders below minimum',
-        description: `Each safety order is ${fmt(orderSizeNum)} but the exchange minimum is ${minLabel}. Increase investment or reduce the safety-order count.`,
+        title: 'DCA orders below minimum',
+        message: 'DCA orders below minimum',
+        description: `Each DCA order is ${fmt(orderSizeNum)} but the exchange minimum is ${minLabel}. Increase investment or reduce the DCA-order count.`,
         navId: 'baseOrderSize',
       });
     }
@@ -254,7 +254,7 @@ export const QuickBotForm: React.FC<QuickBotFormProps> = ({
     orderMinimum,
     orderMinUnit,
     baseOrderBelowMin,
-    safetyOrderBelowMin,
+    dcaOrderBelowMin,
     baseOrderNum,
     orderSizeNum,
     selectedPreset,
@@ -376,7 +376,7 @@ export const QuickBotForm: React.FC<QuickBotFormProps> = ({
   });
 
   // Investment = total quote-asset funds across the base order + all
-  // safety orders. Matches `totalPerDeal` from deriveCapitalSummary and
+  // DCA orders. Matches `totalPerDeal` from deriveCapitalSummary and
   // the "Total Funds" the DCA overview shows.
   const investment = computeInvestmentFromDca(dcaState);
 
@@ -398,7 +398,7 @@ export const QuickBotForm: React.FC<QuickBotFormProps> = ({
     updateFormData('orderSize' as Fields, orderSize);
   };
 
-  // Minimum investment so the base order + every safety order clears the
+  // Minimum investment so the base order + every DCA order clears the
   // exchange per-order minimum. The Quick form distributes investment
   // evenly (base = orderSize = investment / divisor), so the minimum is
   // simply `orderMinimum × divisor`. Rounded up to the display precision
@@ -454,7 +454,7 @@ export const QuickBotForm: React.FC<QuickBotFormProps> = ({
     );
     return {
       tp: useTp ? `${dca.tpPerc ?? '—'}%` : 'Off',
-      safetyOrders: `${dca.ordersCount ?? '—'} (${dca.activeOrdersCount ?? '—'} active)`,
+      dcaOrders: `${dca.ordersCount ?? '—'} (${dca.activeOrdersCount ?? '—'} active)`,
       priceStep: `${dca.step ?? '—'}%`,
       stepScale: `×${dca.stepScale ?? '—'}`,
       volumeScale: `×${dca.volumeScale ?? '—'}`,
@@ -507,8 +507,8 @@ export const QuickBotForm: React.FC<QuickBotFormProps> = ({
         name={`Investment${displayAsset ? `, ${displayAsset}` : ''}`}
         tooltip={
           isBaseRef
-            ? 'Total base-asset funds the bot can deploy across the base order and all safety orders combined.'
-            : 'Total quote-asset funds the bot can deploy across the base order and all safety orders combined.'
+            ? 'Total base-asset funds the bot can deploy across the base order and all DCA orders combined.'
+            : 'Total quote-asset funds the bot can deploy across the base order and all DCA orders combined.'
         }
         navId="baseOrderSize"
         alerts={investmentAlerts}
@@ -609,7 +609,7 @@ export const QuickBotForm: React.FC<QuickBotFormProps> = ({
             className="divide-y divide-border/60 border-0 bg-muted px-md py-xs shadow-inner"
           >
             <SummaryRow label="Take Profit" value={summary.tp} />
-            <SummaryRow label="Safety orders" value={summary.safetyOrders} />
+            <SummaryRow label="DCA orders" value={summary.dcaOrders} />
             <SummaryRow label="Price step" value={summary.priceStep} />
             <SummaryRow label="Step scale" value={summary.stepScale} />
             <SummaryRow label="Volume scale" value={summary.volumeScale} />

@@ -124,7 +124,7 @@ describe('adoption preview (§5.1.1 / §5.1.3)', () => {
     );
     expect(rows.map((r) => [r.pair, r.kind])).toEqual([['ETHUSDT', 'ladder']]);
     expect(rows[0] && adoptionRowTitle(rows[0])).toBe(
-      'ETHUSDT — 1 deal, safety orders cancelled'
+      'ETHUSDT — 1 deal, DCA orders cancelled'
     );
     expect(rows[0]?.sizeAfter).toBe(rows[0]?.sizeBefore);
   });
@@ -196,7 +196,7 @@ describe('adoption preview (§5.1.1 / §5.1.3)', () => {
 
   it('carries the irreversibility sentence the spec asks for', () => {
     expect(ADOPTION_IRREVERSIBLE_SENTENCE).toBe(
-      'Open safety orders and take-profit orders of these deals are cancelled and replaced. This cannot be undone.'
+      'Open DCA orders and take-profit orders of these deals are cancelled and replaced. This cannot be undone.'
     );
   });
 });

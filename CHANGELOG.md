@@ -1377,7 +1377,7 @@
 
 ## [2.96.3] - 2026-10-14
 ### Changed
-- The Merge deals dialog can give the merged deal the bot's DCA. When ticked it lists every safety order the merged deal would place (price and distance from the merged average, size, running total and the average after it fills), shows what the deal holds now, what the safety orders add and the most it can use in total, lets you place fewer levels than the bot, draws the levels on the chart and warns when the free balance does not cover them all. The deal list and the level list scroll when they are long.
+- The Merge deals dialog can give the merged deal the bot's DCA. When ticked it lists every DCA order the merged deal would place (price and distance from the merged average, size, running total and the average after it fills), shows what the deal holds now, what the DCA orders add and the most it can use in total, lets you place fewer levels than the bot, draws the levels on the chart and warns when the free balance does not cover them all. The deal list and the level list scroll when they are long.
 
 ## [2.96.2] - 2026-10-14
 ### Changed
@@ -1450,7 +1450,7 @@
 
 ## [2.95.6] - 2026-10-13
 ### Fixed
-- DCA deals with smart orders: a resting limit add-funds order no longer hides the projected safety orders priced between the placed ones and the add-funds price. An addition is not a level of the ladder, so it no longer marks where the projected levels begin. The bot itself was not affected; it still places those levels.
+- DCA deals with smart orders: a resting limit add-funds order no longer hides the projected DCA orders priced between the placed ones and the add-funds price. An addition is not a level of the ladder, so it no longer marks where the projected levels begin. The bot itself was not affected; it still places those levels.
 
 ## [2.95.5] - 2026-10-12
 ### Fixed
@@ -1685,7 +1685,7 @@
 
 ### Added
 
-- DCA bots: "Single position per pair" setting with "Max entries per position". The bot holds at most one open deal per pair; a start signal on a pair that already has one adds an entry to it instead of opening another deal. Entries replace safety orders, so the DCA section is shown disabled (its values are kept), "Max open deals per pair" is hidden and "Stop after X deals opened" is unavailable. Requires a backend that supports it; on an older one the setting is not shown and nothing new is sent.
+- DCA bots: "Single position per pair" setting with "Max entries per position". The bot holds at most one open deal per pair; a start signal on a pair that already has one adds an entry to it instead of opening another deal. Entries replace DCA orders, so the DCA section is shown disabled (its values are kept), "Max open deals per pair" is hidden and "Stop after X deals opened" is unavailable. Requires a backend that supports it; on an older one the setting is not shown and nothing new is sent.
 - With an ASAP start condition, single position needs a dynamic price filter or a cooldown after deal start; the form says so on the toggle and offers both as one-click fixes.
 - Turning single position on for a bot with open deals shows, per pair, the deals that become one position (size, estimated average and take-profit price before and after) and asks for confirmation before saving.
 - Move to bot and Merge into a single-position bot that already holds the pair fold the deal into that open position, after the same before/after confirmation; the picker labels such bots.
@@ -1854,7 +1854,7 @@
 
 ### Added
 
-- Backtest results, Deals tab: sort the deal list (deal number, start/close time, P&L %, P&L $, duration, safety orders filled, volume), filter it by outcome (all/wins/losses/open), P&L, duration, safety orders filled, start date and pair, and export the shown deals as CSV. Prev/next follow the shown order.
+- Backtest results, Deals tab: sort the deal list (deal number, start/close time, P&L %, P&L $, duration, DCA orders filled, volume), filter it by outcome (all/wins/losses/open), P&L, duration, DCA orders filled, start date and pair, and export the shown deals as CSV. Prev/next follow the shown order.
 
 ### Fixed
 
@@ -1882,7 +1882,7 @@
 
 ### Added
 
-- "Restart deal" in the deal actions menu (bot deals table and trade cards) for open DCA and Combo deals. It cancels and re-places that deal's safety orders and take profit without restarting the bot or touching its other deals. Needs a backend with the `restartDeal` mutation.
+- "Restart deal" in the deal actions menu (bot deals table and trade cards) for open DCA and Combo deals. It cancels and re-places that deal's DCA orders and take profit without restarting the bot or touching its other deals. Needs a backend with the `restartDeal` mutation.
 
 ## [2.77.0] - 2026-10-06
 
@@ -2119,7 +2119,7 @@
 ### Changed
 
 - Quick-mode bot forms: the "Risk profile" section is now called "Preset", since the values are calculated from the pair's price history, not from the user.
-- Preset descriptions no longer call deeper safety-order ladders "protection"; they state how deep each preset covers and how much capital it commits.
+- Preset descriptions no longer call deeper DCA-order ladders "protection"; they state how deep each preset covers and how much capital it commits.
 - The calibration line under the presets now notes that it is based on past data and that future moves can be larger.
 
 ## [2.68.3] - 2026-10-01
@@ -2202,7 +2202,7 @@
 
 ### Fixed
 
-- Deal orders (Trade Details → Orders → Pending): cancelling a placed safety or add-funds order with the red X works again. The request left out the bot the deal belongs to, so the server rejected it with a "botId was not provided" error and the order stayed open.
+- Deal orders (Trade Details → Orders → Pending): cancelling a placed DCA or add-funds order with the red X works again. The request left out the bot the deal belongs to, so the server rejected it with a "botId was not provided" error and the order stayed open.
 
 ## [2.67.14] - 2026-09-28
 
@@ -2284,7 +2284,7 @@
 ### Fixed
 
 - Bot Edit page: a paper bot opened from inside the app while the dashboard
-  was in live mode showed no safety orders and 0.00% coverage until the page
+  was in live mode showed no DCA orders and 0.00% coverage until the page
   was refreshed. After a live/paper switch the previous mode's pair list was
   saved as the new mode's list, so the new mode's pairs were never loaded;
   the list for the new mode is now fetched
@@ -2472,8 +2472,8 @@
 
 ### Fixed
 
-- DCA deal chart and orders table: a safety order that had already filled could
-  still show as a pending "Smart order", most visibly once every safety order
+- DCA deal chart and orders table: a DCA order that had already filled could
+  still show as a pending "Smart order", most visibly once every DCA order
   had filled. Projected levels now skip the levels the deal has filled.
 
 ## [2.63.0] - 2026-09-25
@@ -2581,7 +2581,7 @@
 
 - DCA bot form: **Use available** under Strategy → More Settings. When the
   free balance is insufficient for the full deal, the bot opens it
-  with what is available, reducing the Base Order and every Safety Order by
+  with what is available, reducing the Base Order and every DCA Order by
   the same ratio, instead of skipping it. An optional **Minimum base order**
   skips the deal when the reduced Base Order would be smaller. Shown for fixed
   order sizes only (not % of balance, not Risk/Reward). Requires the matching
@@ -2678,7 +2678,7 @@
 
 ### Fixed
 
-- Combo bot form: the safety-order preview on pairs with a coarse price step
+- Combo bot form: the DCA-order preview on pairs with a coarse price step
   now shows each order at the percentage you set, the same fix as the DCA
   preview. Each level's mini-grid keeps its width. The preview matches where
   the bot now places the orders.
@@ -2687,7 +2687,7 @@
 
 ### Fixed
 
-- DCA bot form: the safety-order preview on pairs with a coarse price step
+- DCA bot form: the DCA-order preview on pairs with a coarse price step
   now shows each order at the percentage you set. It used to let rounding
   build up from one order to the next, so the last order could show well
   above or below the configured depth (for example 35.7% for 30 × 1%).
@@ -2937,7 +2937,7 @@
 ### Changed
 
 - The DCA bot setting is now "Allow increasing orders to exchange minimum",
-  off by default for new bots. With it off, a deal whose Base or Safety Order
+  off by default for new bots. With it off, a deal whose Base or DCA Order
   is below the pair's exchange minimum is not opened and you are notified.
   Bots created before this change have it on, so they keep increasing orders
   as before. Not shown for Hedge DCA or Combo bots. Requires main-app 2.97.0.
@@ -2947,7 +2947,7 @@
 ### Added
 
 - DCA bot setting "Reject Orders Below Exchange Minimum" (Strategy → advanced).
-  When a Base or Safety Order is smaller than the pair's exchange minimum, the
+  When a Base or DCA Order is smaller than the pair's exchange minimum, the
   bot skips the deal on that pair and notifies you, instead of increasing the
   order to the minimum. Off by default. Requires main-app 2.96.0.
 
@@ -3310,7 +3310,7 @@
 ### Fixed
 
 - The deal's Orders table no longer offers "Execute now" beside an order that
-  has already executed. The action belongs to the next resting safety order,
+  has already executed. The action belongs to the next resting DCA order,
   but it was matched to a row by id alone using a column set the Completed tab
   shares with Pending, so an order that reached the section twice lit the
   button on its own 100%-filled row. It is now offered only on the Pending tab
@@ -3322,7 +3322,7 @@
   order list and a phantom line on its chart for the rest of the session.
 - The `TIME` column of a deal's Orders table now shows when each order
   executed rather than when it was placed. A resting limit order — every DCA
-  safety order and every take profit — fills long after it is placed, so the
+  DCA order and every take profit — fills long after it is placed, so the
   column disagreed with the marker the same order has on the deal's chart.
   Placement time is still shown as "Created" when a row is expanded.
 
@@ -3400,7 +3400,7 @@
   document, and the client-side ladder — the grey projected levels on a deal's
   chart, and the figures the "Execute next DCA" confirmation quotes — was built
   from those literals instead of from the variables' current values. A bot whose
-  safety-order size or minimum-% distance is driven by a variable was therefore
+  DCA-order size or minimum-% distance is driven by a variable was therefore
   shown a budget and rungs its engine would not use. The bindings are now
   resolved before the ladder is computed, and the resolved settings are what the
   projection reports.
@@ -3427,7 +3427,7 @@
 
 ### Fixed
 
-- "Execute next DCA" now quotes the order the bot will actually send. A safety
+- "Execute next DCA" now quotes the order the bot will actually send. A DCA
   order sized in the quote currency spends its configured order size whatever
   the price does — the quantity floats — but the confirmation took the quantity
   the level was drawn with, at its own ladder price, and then priced that at the
@@ -3443,7 +3443,7 @@
 
 - Changing a running deal's take-profit percentage keeps it a percentage of the
   deal's average price. It was being stored as the fixed price that percentage
-  resolved to at that moment, so each further safety order moved the average
+  resolved to at that moment, so each further DCA order moved the average
   while the close order stayed put and the percentage read back higher every
   time. Setting a take-profit by price — typing it, dragging the chart line or
   picking it — still pins that price, and the trading terminal is unchanged.
@@ -3452,9 +3452,9 @@
 
 ### Fixed
 
-- A running deal on an indicator-DCA bot now shows the safety-order sizes and
+- A running deal on an indicator-DCA bot now shows the DCA-order sizes and
   distances it will actually use. After a bot's indicator order sizes were
-  changed, the deal view projected the next safety order at the size meant for
+  changed, the deal view projected the next DCA order at the size meant for
   new deals. Needs the matching backend release.
 
 ## [2.54.18] - 2026-09-18
@@ -3580,7 +3580,7 @@
 
 - The "Execute next DCA" confirmation still showed no amount, estimated cost
   or average price when opened from the deals list, and on bots that don't
-  rest their safety orders on the exchange — DCA by market and DCA triggered
+  rest their DCA orders on the exchange — DCA by market and DCA triggered
   by indicators. It was sizing the level from the bot settings carried on the
   deal, which the deals list only fetches in part. It now reads the bot's full
   settings and picks the level by its position in the ladder, the same way the
@@ -3608,7 +3608,7 @@
   over the text as you typed, so a keystroke landed on a number you had not
   entered and the field settled on something else entirely.
 - Quick Setup now funds a bot with the investment you asked for. The base
-  order and every safety order were given the same rounded share, which
+  order and every DCA order were given the same rounded share, which
   restricted the reachable total to multiples of the whole ladder — the base
   order now carries the remainder, so the total matches what you set and the
   investment slider deploys the share of your balance it reports.
@@ -3658,7 +3658,7 @@
 
 ### Fixed
 
-- A take profit, safety order or grid level that rested on the order book before
+- A take profit, DCA order or grid level that rested on the order book before
   filling was drawn on the chart at the moment it was placed, not the moment it
   filled, so a sell could appear on a candle that never traded at its price.
   Chart buy and sell markers now sit on the fill for orders that filled their
@@ -3681,8 +3681,8 @@
 
 ### Added
 
-- Settings → Notifications has a new "Safety Order Filled" row, so a DCA bot
-  can tell you over Telegram each time one of its safety orders fills and which
+- Settings → Notifications has a new "DCA Order Filled" row, so a DCA bot
+  can tell you over Telegram each time one of its DCA orders fills and which
   one it was. It sits with the other order-fill rows, is off by default, and
   offers no Email column — a deal fills one of these per level, so an email per
   fill would be a mailbox flood.
@@ -3702,7 +3702,7 @@
 - The "Execute next DCA" confirmation now always shows the order's size, its
   estimated cost and where the deal's average price lands. It read those from
   an order resting on the exchange, so it showed none of them on bots that
-  never rest their safety orders — DCA-by-market bots and bots whose DCA is
+  never rest their DCA orders — DCA-by-market bots and bots whose DCA is
   triggered by indicators — leaving the confirmation with no figures at all.
   It now falls back to the same projected ladder the deal chart draws.
 
@@ -3818,10 +3818,10 @@
 
 ### Added
 
-- Execute a DCA deal's next safety order on demand, at market, instead of
+- Execute a DCA deal's next DCA order on demand, at market, instead of
   waiting for price to reach it. The action sits on the deal actions menu
   (deals list, bot drawer and open-orders widget) and inline on the deal's
-  own ladder, on the one row it applies to — the next unfilled safety order.
+  own ladder, on the one row it applies to — the next unfilled DCA order.
   A confirmation shows the level's ladder price against the current market
   price, the size and cost, how far from the ladder the fill would be, and
   where the deal's average moves to; it is withheld on combo and risk-based
@@ -3889,9 +3889,9 @@
 
 - Estimated liquidation price for leveraged DCA and Combo bots, in four places:
   a dashed line on the price chart, a line on the DCA ladder graph, two columns
-  on the ladder table (the liquidation price after each safety order fills and
+  on the ladder table (the liquidation price after each DCA order fills and
   how far that order sits from it), and a readout under Margin & Leverage. The
-  readout also warns about a cascade — a safety order whose fill would push
+  readout also warns about a cascade — a DCA order whose fill would push
   liquidation past the trigger of the next one, so the ladder liquidates before
   it finishes deploying. The line is shown when viewing and editing an open
   deal too, measured from the position the deal already holds.
@@ -4347,7 +4347,7 @@
   have always printed under their own Usage rings. A bot with no open deal is
   left unlabelled rather than reading `0/0`.
 - The USAGE column in the DCA and Combo bots tables showed only a percentage,
-  with no way to see how many safety orders had triggered. It now carries the
+  with no way to see how many DCA orders had triggered. It now carries the
   same filled / total DCA orders label, and a tooltip spelling it out.
 
 ## [2.50.7] - 2026-08-28
@@ -4413,7 +4413,7 @@
   cost basis divided by its `lastPrice`, which reads like a current price but
   is the best price the deal ever filled at — the lowest for a long, the
   highest for a short. Dividing by it resolved a long to more base than the
-  deal actually held, and the error grew each time a safety order filled: a
+  deal actually held, and the error grew each time a DCA order filled: a
   deal three levels deep resolved 100% to about 1.9% more than it owned, one
   eight levels deep to about 8% more. Past that the engine treats the request
   as covering the whole position and closes the deal, so on a deep ladder a
@@ -5869,7 +5869,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 
-- DCA and Combo bot settings: the "Volume based on" control and its "Required change" mode are gone from the bot form. Safety-order volume is always scaled, which is what the DCA overview table and graph already project — use volume and volume scale to shape the ladder. The dependent fields ("Required changed based on", "Required change", "Max volume per DCA", and the required-change order size reference) go with it. Existing bots keep the settings they were saved with.
+- DCA and Combo bot settings: the "Volume based on" control and its "Required change" mode are gone from the bot form. DCA-order volume is always scaled, which is what the DCA overview table and graph already project — use volume and volume scale to shape the ladder. The dependent fields ("Required changed based on", "Required change", "Max volume per DCA", and the required-change order size reference) go with it. Existing bots keep the settings they were saved with.
 
 ## [2.38.5] - 2026-07-25
 
@@ -6031,7 +6031,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Combo and DCA deal details now show an **Auto-Compounding** breakdown. For each order — the initial buy and every DCA safety order — it lists the configured size, the amount auto-compounding added on top, and the resulting effective size. The dashboard already fetched this data but never displayed it, so there was no way to see how much compounding contributed to a deal; this restores the visibility the legacy dashboard had.
+- Combo and DCA deal details now show an **Auto-Compounding** breakdown. For each order — the initial buy and every DCA order — it lists the configured size, the amount auto-compounding added on top, and the resulting effective size. The dashboard already fetched this data but never displayed it, so there was no way to see how much compounding contributed to a deal; this restores the visibility the legacy dashboard had.
 
 ## [2.33.17] - 2026-07-16
 
@@ -6385,7 +6385,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Hedge Combo bots in Quick mode now draw both legs' full grid + DCA ladder on the chart instead of only the DCA safety orders, so the combined view matches the single-leg Manual view.
+- Hedge Combo bots in Quick mode now draw both legs' full grid + DCA ladder on the chart instead of only the DCA orders, so the combined view matches the single-leg Manual view.
 
 ## [2.30.21] - 2026-07-10
 
@@ -6559,7 +6559,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Deal action menus now offer "Change DCA levels" for DCA and Combo bot deals (across the trades card view, trades table, and bot deals table), letting you raise or lower a running deal's max DCA safety orders — disabled for risk-based and non-open deals.
+- Deal action menus now offer "Change DCA levels" for DCA and Combo bot deals (across the trades card view, trades table, and bot deals table), letting you raise or lower a running deal's max DCA orders — disabled for risk-based and non-open deals.
 
 ### Fixed
 
@@ -6826,7 +6826,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Move a terminal deal back into a bot. Open terminal deals now have a "Move to Bot" action (in the trades card menu and the terminal Open Orders table) that adopts the position into an existing DCA bot you choose. Only compatible bots are offered — same exchange, account, direction (long/short), and trading pair — and the now-empty terminal entry is removed afterward. The position is adopted bare and then follows the target bot's take-profit, stop-loss and safety-order settings.
+- Move a terminal deal back into a bot. Open terminal deals now have a "Move to Bot" action (in the trades card menu and the terminal Open Orders table) that adopts the position into an existing DCA bot you choose. Only compatible bots are offered — same exchange, account, direction (long/short), and trading pair — and the now-empty terminal entry is removed afterward. The position is adopted bare and then follows the target bot's take-profit, stop-loss and DCA-order settings.
 
 ## [2.18.12] - 2026-06-29
 
@@ -6927,7 +6927,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Hedge bots Quick form: Investment is now the **total** funds the leg deploys across the base order and every safety order, distributed using the same math as the standalone Quick bot — instead of being set as each individual order size (which over-committed by the order count). Editing the total redistributes it, and risk-profile presets keep the total constant while re-spreading it over the new orders ladder.
+- Hedge bots Quick form: Investment is now the **total** funds the leg deploys across the base order and every DCA order, distributed using the same math as the standalone Quick bot — instead of being set as each individual order size (which over-committed by the order count). Editing the total redistributes it, and risk-profile presets keep the total constant while re-spreading it over the new orders ladder.
 
 ## [2.17.1] - 2026-06-25
 
@@ -7171,7 +7171,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (coloured by sign) instead of a flat 0.00% / $0.00.
 - Backtest results "Deals" header: add a little spacing between the "Deals"
   label and the deal count.
-- Backtest results "DCA ladder": safety-order deviation now reads cumulatively
+- Backtest results "DCA ladder": DCA-order deviation now reads cumulatively
   from entry (and rung prices follow), instead of showing each order's step
   from the previous one — every rung past the first was sitting too close to
   entry.
@@ -7513,7 +7513,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Combo per-deal chart order lines are now robust. Resting orders are no longer deleted when a new minigrid opens (their exchange orders aren't cancelled, so the lines run on), and a buy line no longer continues past where it filled. Lines are reconstructed from the actual price path — `ordersHistory[].filledTime` conflates real fills with minigrid regrids — so each line ends where the price genuinely crosses it.
-- DCA per-deal chart now renders the single take-profit as one stepping line (instead of a stack of separate TP lines) and ends each safety-order line at its fill, matching how DCA bots actually work.
+- DCA per-deal chart now renders the single take-profit as one stepping line (instead of a stack of separate TP lines) and ends each DCA-order line at its fill, matching how DCA bots actually work.
 - Changing the exchange or symbol on the new bot page no longer freezes the tab. The chart's symbol could ping-pong between the form's exchange (`hyperliquid`) and TradingView's resolved form (`hyperliquidLinear`) indefinitely; the prop-driven update now reacts only to genuine form changes and lets TradingView's resolution settle.
 
 ## [2.9.2] - 2026-06-06
@@ -7526,7 +7526,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Backtest results Deals view now renders a real TradingView chart per deal — actual candles with a buy/sell icon for each filled order and the safety-order, averaged-entry, and take-profit levels drawn as time-bounded segments that step with each DCA fill; switching deals pans the chart to the new deal's window.
+- Backtest results Deals view now renders a real TradingView chart per deal — actual candles with a buy/sell icon for each filled order and the DCA-order, averaged-entry, and take-profit levels drawn as time-bounded segments that step with each DCA fill; switching deals pans the chart to the new deal's window.
 - Order-line segments on the TradingView chart now stay visible while panning as long as they cross the viewport, instead of vanishing once their start scrolls off-screen.
 - The bot form footer's "View results" summary chip is now dismissible (× on the right), restoring the backtest run controls so another backtest can be run.
 - The backtest results modal is now mobile-friendly: full-bleed (no margins) on phones, a taller deal chart, a deal list that stacks above the inspector, single-column detail panels, and a header whose close button sits top-right with the tabs wrapping below.
@@ -7539,7 +7539,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Redesigned full-screen backtest results modal for DCA bots, with an Overview tab (headline KPIs, win-rate and profit-factor donuts, equity curve, P&L scatter) and a split-inspector Deals view (selectable deal rail with prev/next and arrow-key navigation, per-deal price chart, deal detail, and safety-order ladder); Stats and Analysis reuse the existing tabs.
+- Redesigned full-screen backtest results modal for DCA bots, with an Overview tab (headline KPIs, win-rate and profit-factor donuts, equity curve, P&L scatter) and a split-inspector Deals view (selectable deal rail with prev/next and arrow-key navigation, per-deal price chart, deal detail, and DCA-order ladder); Stats and Analysis reuse the existing tabs.
 - "VIEW RESULTS" summary chip in the bot form footer: when a local DCA backtest finishes, the backtest controls morph into a chip showing net %, win rate, and deal count that opens the new results modal.
 
 ## [2.8.7] - 2026-06-05
@@ -7557,7 +7557,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Capital-required popup: itemize the DCA section into one row per safety order
+- Capital-required popup: itemize the DCA section into one row per DCA order
   (e.g. "DCA 1 (2%) — 100 USDT") with a "Total DCA orders" subtotal, instead of
   a single aggregate row.
 
@@ -7790,7 +7790,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Bot form save row: cost moved out of the Create button into its own
   credits chip on the left (hover shows the per-component breakdown, now
   with decimals), added a "capital required" chip beside it (same
-  token-icon-then-amount format; hover shows base orders / safety orders
+  token-icon-then-amount format; hover shows base orders / DCA orders
   / available balance / % of available), and moved "Save as template"
   into the row's overflow (⋮) menu — so the save row now mirrors the
   backtest row's chips-left / button + menu-right layout. The capital

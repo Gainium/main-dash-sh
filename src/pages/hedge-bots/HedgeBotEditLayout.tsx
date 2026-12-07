@@ -535,7 +535,7 @@ export const HedgeBotEditLayout: React.FC = () => {
   // Both-legs chart orders (legacy `chartView === 'both'` parity). In Quick
   // mode both legs mount and isolate their example-order stores; each forwards
   // its computed orders here, and we merge long + short into one store the
-  // hedge chart subscribes to — so the chart draws both legs' base/safety/TP
+  // hedge chart subscribes to — so the chart draws both legs' base/DCA/TP
   // lines at once instead of whichever leg last wrote the shared global.
   const mergedOrdersStoreRef = useRef<ExampleOrdersStore | null>(null);
   if (!mergedOrdersStoreRef.current) {

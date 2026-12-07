@@ -136,7 +136,7 @@ export const validateFormData = (
 
   const orderSize = parseFloat(config.orderSize);
   if (isNaN(orderSize) || orderSize <= 0) {
-    errors.push('Safety order size must be a positive number');
+    errors.push('DCA order size must be a positive number');
   }
 
   if (config.ordersCount <= 0) {
@@ -183,13 +183,13 @@ export const calculateCapitalRequirement = (
   config: BotCreationFormData
 ): number => {
   const baseOrder = parseFloat(config.baseOrderSize) || 0;
-  const safetyOrder = parseFloat(config.orderSize) || 0;
+  const dcaOrder = parseFloat(config.orderSize) || 0;
   const maxOrders = config.ordersCount || 0;
   const volumeScale = parseFloat(config.volumeScale) || 1;
   const maxDeals = parseInt(config.maxNumberOfOpenDeals) || 1;
 
   let total = baseOrder;
-  let currentOrderSize = safetyOrder;
+  let currentOrderSize = dcaOrder;
 
   for (let i = 0; i < maxOrders; i++) {
     total += currentOrderSize;
@@ -210,7 +210,7 @@ export const generateConfigurationSummary = (
 
   return (
     `${strategy} bot for ${config.pair} on ${config.exchange}. ` +
-    `Base: $${config.baseOrderSize}, Safety: $${config.orderSize}, ` +
+    `Base: $${config.baseOrderSize}, DCA: $${config.orderSize}, ` +
     `${config.ordersCount} orders, ${config.step}% step. ` +
     `${config.useTp ? `TP: ${config.tpPerc}%` : 'No TP'}, ` +
     `${config.useSl ? `SL: ${config.slPerc}%` : 'No SL'}. ` +

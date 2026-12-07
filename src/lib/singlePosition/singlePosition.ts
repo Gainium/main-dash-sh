@@ -19,7 +19,7 @@ export const SINGLE_POSITION_CLOSE_AFTER_OPENED_MESSAGE =
   '"Stop after X deals opened" is not available with single position per pair: a position never re-opens per signal.';
 
 export const ADOPTION_IRREVERSIBLE_SENTENCE =
-  'Open safety orders and take-profit orders of these deals are cancelled and replaced. This cannot be undone.';
+  'Open DCA orders and take-profit orders of these deals are cancelled and replaced. This cannot be undone.';
 
 /** The server refused because a pair has several open deals (needs `adoptOpenDeals`). */
 export const isMultiDealRefusal = (reason: string | null | undefined): boolean =>
@@ -91,7 +91,7 @@ export interface BotPositionEntries {
 
 /**
  * The Usage ring of a single-position bot. Cost-vs-max says nothing there: a
- * position has no safety ladder, so its max cost is its cost and the ring
+ * position has no DCA ladder, so its max cost is its cost and the ring
  * reads 100% as soon as every deal slot holds a position. Entries are what
  * fill up instead — against the entry limit of the open positions, or as a
  * bare count when the positions have no limit.
@@ -250,7 +250,7 @@ export interface PreviewBotSettings {
 
 export interface AdoptionPreviewRow {
   pair: string;
-  /** 'adopt' folds several deals into the oldest; 'ladder' cancels a lone deal's safety orders. */
+  /** 'adopt' folds several deals into the oldest; 'ladder' cancels a lone deal's DCA orders. */
   kind: 'adopt' | 'ladder';
   dealCount: number;
   targetDealId: string;
@@ -371,7 +371,7 @@ export const previewAdoption = (
 /**
  * §5.1.1 per pair, for a save that turns single position on:
  * - more than one open deal: the OLDEST is the target, the rest are adopted;
- * - exactly one with an unfilled safety-order ladder: the ladder is cancelled;
+ * - exactly one with an unfilled DCA-order ladder: the ladder is cancelled;
  * - otherwise nothing changes, so no row.
  */
 export const buildAdoptionPreview = (
@@ -403,11 +403,11 @@ export const buildAdoptionPreview = (
 export const pairsNeedingAdoption = (rows: AdoptionPreviewRow[]): string[] =>
   rows.filter((r) => r.kind === 'adopt').map((r) => r.pair);
 
-/** "BTCUSDT — 3 deals → 1 position" / "ETHUSDT — 1 deal, safety orders cancelled". */
+/** "BTCUSDT — 3 deals → 1 position" / "ETHUSDT — 1 deal, DCA orders cancelled". */
 export const adoptionRowTitle = (row: AdoptionPreviewRow): string =>
   row.kind === 'adopt'
     ? `${row.pair} — ${row.dealCount} deals → 1 position`
-    : `${row.pair} — 1 deal, safety orders cancelled`;
+    : `${row.pair} — 1 deal, DCA orders cancelled`;
 
 /**
  * The open deal of a single-position bot that an incoming deal on `symbol`

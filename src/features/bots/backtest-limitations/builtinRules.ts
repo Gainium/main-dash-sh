@@ -92,7 +92,7 @@ export const BUILTIN_BACKTEST_LIMITATION_RULES: readonly BacktestLimitationRule[
       status: 'ignored',
       when: (s: S) => eq(s['baseFunding'], 'auto') || eq(s['baseFunding'], 'botOnly'),
       explanation:
-        'A backtest does not check the coin you hold, so every short deal opens; the purchase the bot would make for the safety orders is not simulated.',
+        'A backtest does not check the coin you hold, so every short deal opens; the purchase the bot would make for the DCA orders is not simulated.',
     },
     {
       key: 'startOrder:limit',
@@ -104,10 +104,10 @@ export const BUILTIN_BACKTEST_LIMITATION_RULES: readonly BacktestLimitationRule[
     },
     {
       key: 'dcaByMarket',
-      label: 'Safety orders at market',
+      label: 'DCA orders at market',
       status: 'ignored',
       when: (s: S) => on(s['dcaByMarket']),
-      explanation: 'Safety orders fill exactly at their level price.',
+      explanation: 'DCA orders fill exactly at their level price.',
     },
     {
       key: 'closeOrder:market',

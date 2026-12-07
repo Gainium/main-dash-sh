@@ -1,4 +1,4 @@
-// Base a run of safety-order levels sells — the add-DCA funding estimate
+// Base a run of DCA-order levels sells — the add-DCA funding estimate
 // (main-app spec 044 §7.5). The engine sizes the real levels from its own
 // ladder when it acts; this reads only the order size and volume scale, so the
 // dialog can say roughly what will be bought before the change is saved.

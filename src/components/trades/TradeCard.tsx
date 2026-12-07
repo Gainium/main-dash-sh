@@ -358,7 +358,7 @@ const EnhancedCard = React.memo(
     );
 
     // Colour each line by ORDER SIDE: SELL = red, BUY = green. (TP/SL on a long
-    // are sells -> red; safety buys -> green. Works for shorts too.)
+    // are sells -> red; DCA buys -> green. Works for shorts too.)
     const topColor = topSide === 'BUY' ? colors.success : colors.destructive;
     const bottomColor =
       bottomSide === 'SELL' ? colors.destructive : colors.success;
@@ -399,7 +399,7 @@ const EnhancedCard = React.memo(
       [trade.type]
     );
 
-    // Evolving take-profit. As the averaging-in orders (base + DCA safety
+    // Evolving take-profit. As the averaging-in orders (base + DCA
     // orders) fill, they move the average entry and the TP (= avg × (1 + tp%))
     // steps with it. We reconstruct that history per candle so the chart shows
     // the TP moving at each fill, with a marker at each fill. tp% is inferred

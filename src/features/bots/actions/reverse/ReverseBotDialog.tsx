@@ -296,7 +296,7 @@ export const ReverseBotDialog: React.FC<ReverseBotDialogProps> = ({
                 </Row>
               )}
               {nb.useDca && nb.orderSize && (
-                <Row label="Safety orders">
+                <Row label="DCA orders">
                   {nb.ordersCount ? `${nb.ordersCount} × ` : ''}
                   {nb.orderSize}
                   {unit}

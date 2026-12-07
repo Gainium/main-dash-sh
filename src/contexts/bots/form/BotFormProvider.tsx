@@ -913,7 +913,7 @@ export const BotFormProvider: React.FC<BotFormProviderProps> = (props) => {
           ? formData.combo.orderSizeType
           : formData.dca.orderSizeType,
         coinm: isComboBot ? formData.combo.coinm : formData.dca.coinm,
-        // Single position per pair: entries replace safety orders, so the
+        // Single position per pair: entries replace DCA orders, so the
         // preview shows none (the DCA settings are kept, just unused).
         useDca: isComboBot
           ? formData.combo.useDca

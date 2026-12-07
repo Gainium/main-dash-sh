@@ -56,7 +56,7 @@ export interface ExecuteNextDcaDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /**
-   * The deal whose next safety order will be filled at market. Typed as the
+   * The deal whose next DCA order will be filled at market. Typed as the
    * structural subset actually read here rather than `TransformedTrade`,
    * because the three call sites carry three near-identical but separately
    * declared deal shapes.
@@ -83,7 +83,7 @@ export interface ExecuteNextDcaDialogProps {
 }
 
 /**
- * Confirm filling a DCA deal's next safety order now, at market.
+ * Confirm filling a DCA deal's next DCA order now, at market.
  * https://community.gainium.io/t/execute-next-dca-manually/5072
  *
  * The projection block is best-effort: it needs the level's resting/projected
@@ -369,7 +369,7 @@ export const ExecuteNextDcaDialog: React.FC<ExecuteNextDcaDialogProps> = ({
   /**
    * Amounts of an asset. NOT `fmt`: `formatNumber` returns `toExponential(2)`
    * for anything under 0.01 — and does so above its own `precise` branch, so
-   * `precise` is no escape — which renders a safety order as `3.70e-3 BTC`,
+   * `precise` is no escape — which renders a DCA order as `3.70e-3 BTC`,
    * a figure nobody can check against an exchange screen. `formatBalance`
    * gives the asset its own decimals, as the sibling runtime dialogs do.
    */
@@ -386,8 +386,8 @@ export const ExecuteNextDcaDialog: React.FC<ExecuteNextDcaDialogProps> = ({
           </DialogTitle>
           <DialogDescription className="text-sm text-muted-foreground">
             {ladderPrice
-              ? `Safety order ${level} at market, not ${fmt(ladderPrice)}`
-              : `Safety order ${level} at market now`}
+              ? `DCA order ${level} at market, not ${fmt(ladderPrice)}`
+              : `DCA order ${level} at market now`}
           </DialogDescription>
         </DialogHeader>
 

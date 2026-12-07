@@ -139,8 +139,8 @@ function confirmCopy(id: DealActionId, deals: DealRef[]) {
       return {
         title: many ? `Restart ${n} deals` : 'Restart deal',
         description: many
-          ? `Restart ${n} deals? Each deal's open safety orders and take profit are cancelled and placed again from its current state. The bots' other deals are not touched.`
-          : `Restart the deal for ${first?.symbol}? Its open safety orders and take profit are cancelled and placed again from the deal's current state. The bot's other deals are not touched.`,
+          ? `Restart ${n} deals? Each deal's open DCA orders and take profit are cancelled and placed again from its current state. The bots' other deals are not touched.`
+          : `Restart the deal for ${first?.symbol}? Its open DCA orders and take profit are cancelled and placed again from the deal's current state. The bot's other deals are not touched.`,
         confirmText: 'Restart',
         cancelText: 'Cancel',
         variant: 'default' as const,
@@ -722,7 +722,7 @@ export function useDealActionHost({
     }
     const { filled } = changeDcaStanding;
     return (newMax: number) => {
-      const safetyQty = estimateLevelsBase({
+      const dcaQty = estimateLevelsBase({
         fromLevel: filled + 1,
         toLevel: newMax,
         orderSize: Number(settings.orderSize),
@@ -730,14 +730,14 @@ export function useDealActionHost({
         volumeScale: Number(settings.volumeScale),
         price,
       });
-      if (safetyQty === null) return null;
+      if (dcaQty === null) return null;
       return {
         exchangeUUID: deal.exchangeUUID as string,
         exchange: deal.exchange as string,
         pair: deal.symbol,
         mode: settings.baseFunding,
         baseOrderQty: 0,
-        safetyQty,
+        dcaQty,
         price,
         dealId: deal.dealId || deal.id,
       };

@@ -17,7 +17,7 @@ export type NotificationType =
   | 'dca80Percent'
   | 'dca100Percent'
   | 'priceOutOfRange'
-  | 'safetyOrderFilled'
+  | 'dcaOrderFilled'
   | 'maxDealsReached';
 
 export interface NotificationChannels {
@@ -110,7 +110,7 @@ const DEFAULT_SETTINGS: NotificationSettings = {
   dca80Percent: { telegram: false, email: false, inApp: false },
   dca100Percent: { telegram: false, email: false, inApp: false },
   priceOutOfRange: { telegram: false, email: false, inApp: false },
-  safetyOrderFilled: { telegram: false, email: false, inApp: false },
+  dcaOrderFilled: { telegram: false, email: false, inApp: false },
   maxDealsReached: { telegram: false, email: false, inApp: false },
 };
 
@@ -256,7 +256,7 @@ export const NOTIFICATION_TYPE_LABELS: Record<NotificationType, string> = {
   dca80Percent: '80% DCA',
   dca100Percent: '100% DCA (alert for deals that have DCA activated)',
   priceOutOfRange: 'Price Out of Range',
-  safetyOrderFilled: 'Safety Order Filled',
+  dcaOrderFilled: 'DCA Order Filled',
   maxDealsReached: 'Max Open Deals Reached (per bot or per pair)',
 };
 
@@ -270,7 +270,7 @@ export const NOTIFICATION_TYPES_ORDER: NotificationType[] = [
   'dealPartiallyClosedWithPnL',
   'buyOrderFilled',
   'sellOrderFilled',
-  'safetyOrderFilled',
+  'dcaOrderFilled',
   'gridCloseTrigger',
   'botControllerWebhooksEvents',
   'serverSideBacktest',

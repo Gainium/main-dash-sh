@@ -62,11 +62,11 @@ const fmt = (n: number) =>
   n.toLocaleString(undefined, { maximumFractionDigits: Math.abs(n) >= 1 ? 4 : 8 });
 
 const ACTION_TOOLTIP =
-  'Use balance: the leg runs on the coin it already holds. Difference: the bot uses what you hold first and trades only the shortfall, before the deal opens. For all: the bot trades for everything the safety orders need. Use opposite balance: the leg runs on the other coin of the pair. The estimate covers both legs together, since they share the account.';
+  'Use balance: the leg runs on the coin it already holds. Difference: the bot uses what you hold first and trades only the shortfall, before the deal opens. For all: the bot trades for everything the DCA orders need. Use opposite balance: the leg runs on the other coin of the pair. The estimate covers both legs together, since they share the account.';
 const RESERVED_TOOLTIP =
   'The base order is recorded at the current price without a trade. This amount is kept aside for the take profit and is not available to other bots.';
 const TRADE_TOOLTIP =
-  'Placed at market when the deal opens, before the safety orders. An estimate: both legs share the account, and the bot plans again at that moment, so the amount can differ slightly.';
+  'Placed at market when the deal opens, before the DCA orders. An estimate: both legs share the account, and the bot plans again at that moment, so the amount can differ slightly.';
 const PENDING_TOOLTIP =
   'Waiting for the price and the funding estimate. Start is available once it has loaded.';
 const MIN_TOOLTIP = ' Raised to the exchange minimum order size.';
@@ -225,9 +225,9 @@ export const HedgeStartDialog: React.FC<HedgeStartDialogProps> = ({
               totals[leg.side] ?? {
                 baseOrderQty: 0,
                 baseOrderQuote: 0,
-                safetyQty: 0,
-                safetyQuote: 0,
-                safetyLevels: 0,
+                dcaQty: 0,
+                dcaQuote: 0,
+                dcaLevels: 0,
               },
               freeOf(leg)
             );

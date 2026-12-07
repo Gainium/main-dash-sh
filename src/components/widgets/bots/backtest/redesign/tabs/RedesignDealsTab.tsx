@@ -13,7 +13,7 @@
  *  - Right: deal header (status chip, time range, working prev/next + "N/total"),
  *    the per-deal price chart (a real `TradingViewChart` embed showing candles,
  *    buy/sell execution markers, and DCA/avg/TP lines via `dealToTradingView`),
- *    a deal-detail panel, and the safety-order ladder (Entry row + each SO rung).
+ *    a deal-detail panel, and the DCA-order ladder (Entry row + each SO rung).
  *
  * The modal body is the card-level surface (`bg-card`), so these inner blocks
  * are `bg-muted` insets (`<Inset>`), NOT `<Card>` (which is also `bg-card` and
@@ -149,7 +149,7 @@ function pnlTextClass(deal: DealVM): string {
 
 /**
  * Pick the default selected deal: the loss with the deepest filled ladder
- * (best showcase for the safety-order panel), falling back to the deal with
+ * (best showcase for the DCA-order panel), falling back to the deal with
  * the most filled rungs overall, then index 0. Ported from prototype `DealsB`.
  */
 function pickDefaultIndex(deals: DealVM[]): number {
@@ -1005,7 +1005,7 @@ export function RedesignDealsTab({
             />
           </Inset>
 
-          {/* col 3 — safety-order ladder */}
+          {/* col 3 — DCA-order ladder */}
           <Inset className="flex min-w-0 flex-[1.6] flex-col overflow-hidden p-3.5">
             <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               DCA ladder
@@ -1024,7 +1024,7 @@ export function RedesignDealsTab({
                 filled
                 label="Entry"
               />
-              {deal.safety.map((s) => (
+              {deal.dcaLevels.map((s) => (
                 <LadderRow
                   key={s.idx}
                   lvl={s.idx}

@@ -65,7 +65,7 @@ const FUNDING_TOOLTIP =
   'Estimated from the order size. The bot buys this at market when you save, before the new levels are placed. If your free quote cannot cover it, the change is refused and the deal is left as it was.';
 
 /**
- * Adjust the maximum number of DCA safety orders on an open deal — the V2
+ * Adjust the maximum number of DCA orders on an open deal — the V2
  * equivalent of main-dash's "Change DCA levels" dialog. The value can never be
  * lowered below the levels already completed, and confirming is disabled until
  * it differs from the current max.
@@ -134,7 +134,7 @@ export const ChangeDcaLevelsDialog: React.FC<ChangeDcaLevelsDialogProps> = ({
             Change DCA levels
           </DialogTitle>
           <DialogDescription className="sr-only text-sm text-muted-foreground">
-            Adjust the maximum number of DCA safety orders for this deal. Set it
+            Adjust the maximum number of DCA orders for this deal. Set it
             to 0 to disable further DCA orders.
           </DialogDescription>
         </DialogHeader>

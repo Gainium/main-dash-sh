@@ -36,7 +36,7 @@ export interface DcaLadderStandingDeal {
 
 /**
  * Where a DCA deal stands in its CONFIGURED ladder, for "Change DCA levels"
- * and "Execute next DCA": how many of its safety orders have filled, and how
+ * and "Execute next DCA": how many of its DCA orders have filled, and how
  * many it has in all. The next level the engine executes is `filled + 1`.
  *
  * `levels` does not answer either on a deal that has taken Add Funds: the fill
@@ -127,7 +127,7 @@ export interface LadderLevel {
   /**
    * True when nothing rests on the venue for this level and the figures come
    * from the client-side projection. That is the normal state for a
-   * `dcaByMarket` deal and for every indicator-triggered deal — their safety
+   * `dcaByMarket` deal and for every indicator-triggered deal — their DCA
    * orders are never placed until they trigger — and it is also true of any
    * level past `activeOrdersCount` when smart orders are on.
    */
@@ -137,7 +137,7 @@ export interface LadderLevel {
 /**
  * The deal's remaining ladder, nearest rung first.
  *
- * "Nearest" is by price and depends on direction: a long's safety orders sit
+ * "Nearest" is by price and depends on direction: a long's DCA orders sit
  * BELOW the current price and deepen downwards, so the highest is next; a
  * short's mirror that. Sorting rather than trusting input order matters
  * because the two sources arrive separately — real resting orders from the

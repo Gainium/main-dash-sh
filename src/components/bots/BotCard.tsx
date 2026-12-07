@@ -148,7 +148,7 @@ const BotCardComponent: React.FC</* BotCardComponentProps */ BotCardProps> = ({
       : undefined,
     type === BotTypesEnum.combo ? 'combo' : 'dca'
   );
-  // Single-position bots fill entries, not a safety ladder.
+  // Single-position bots fill entries, not a DCA ladder.
   const positionEntries = useBotPositionEntries(
     type === BotTypesEnum.dca ? bot.id : undefined
   );

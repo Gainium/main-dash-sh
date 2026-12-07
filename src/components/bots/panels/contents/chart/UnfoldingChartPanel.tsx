@@ -74,7 +74,7 @@ export interface UnfoldingChartPanelProps {
    * Position + leverage of the deal this chart is showing, from
    * `buildDealLiquidationContext`. When set (leveraged futures deals only) the
    * chart draws the estimated liquidation level for that position, projected
-   * across the deal's still-resting safety orders. Null/undefined draws nothing.
+   * across the deal's still-resting DCA orders. Null/undefined draws nothing.
    */
   liquidationContext?: DealLiquidationContext | null;
   /** More lines to draw, e.g. the draft price of a deal action being set up. */
@@ -697,7 +697,7 @@ const UnfoldingChartPanel = ({
 
   // Estimated liquidation for the position AS IT STANDS — the figure that
   // compares against the exchange's own, not the hypothetical one after every
-  // remaining safety order fills. The projection across those orders is still
+  // remaining DCA order fills. The projection across those orders is still
   // computed, but only to flag a cascade (a fill that would push liquidation
   // past the next order's trigger) with a ⚠ on the label. Dotted so it reads
   // apart from the solid TP/SL lines.

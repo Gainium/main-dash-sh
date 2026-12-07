@@ -27,7 +27,7 @@ export type QuickSetupPresetId = 'short-term' | 'mid-term' | 'long-term';
  *   tpPerc = atrPct × tpAtrMultiplier   (clamped)
  *
  * Different signals because they answer different questions: step
- * sizes the *safety ladder* for the coin's historic worst-case dips
+ * sizes the *DCA ladder* for the coin's historic worst-case dips
  * (drawdown percentiles), while TP sizes the *exit target* against
  * the coin's typical bounce magnitude (ATR, a smoothed measure of
  * day-to-day range). Tying TP to step lets ladder shape pollute the
@@ -114,8 +114,8 @@ const pickDrawdownTarget = (
 
 /**
  * Pure risk-allocation presets. They configure TP and the DCA
- * safety-order ladder. SL is intentionally not set — averaging down
- * through safety orders carries the risk-management load. Pair,
+ * DCA-order ladder. SL is intentionally not set — averaging down
+ * through DCA orders carries the risk-management load. Pair,
  * exchange, and bot name live at the root of `formData` and are
  * untouched by these.
  */
@@ -231,9 +231,9 @@ export const getQuickSetupPreset = (
 export interface PresetPreview {
   /** TP% the preset would apply right now. */
   tpPerc: number;
-  /** First safety-order price step %. */
+  /** First DCA-order price step %. */
   step: number;
-  /** Total number of safety orders. */
+  /** Total number of DCA orders. */
   ordersCount: number;
   /** Cumulative ladder deviation in % (= what the bot would survive). */
   deviation: number;
@@ -340,7 +340,7 @@ export const computeInvestmentFromDca = (
  *  quote-currency case), bumped higher when the investment is denominated
  *  in base (e.g. BTC at 5-8 decimals).
  *
- *  The safety orders take an even share rounded DOWN to those decimals and the
+ *  The DCA orders take an even share rounded DOWN to those decimals and the
  *  base order takes the remainder, so `computeInvestmentFromDca` gives back the
  *  figure that went in. Giving both the same rounded share instead quantized
  *  the reachable total to `divisor x 10^-precision` — half a unit of quote on
@@ -349,9 +349,9 @@ export const computeInvestmentFromDca = (
  *  with a different number.
  *
  *  Rounding DOWN rather than to nearest is what keeps the remainder
- *  non-negative: the base order is then never left below a safety order, and
- *  so never below the exchange per-order minimum that the safety orders
- *  already clear. It is bounded by one rounding unit per safety order. */
+ *  non-negative: the base order is then never left below a DCA order, and
+ *  so never below the exchange per-order minimum that the DCA orders
+ *  already clear. It is bounded by one rounding unit per DCA order. */
 export const distributeInvestmentToDca = (
   investment: number,
   dca: QuickSetupDcaLike,

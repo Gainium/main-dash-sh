@@ -1151,17 +1151,17 @@ export enum AlertType {
   dca80 = 'dca80',
   dca100 = 'dca100',
   priceOutOfRange = 'priceOutOfRange',
-  safetyOrderFilled = 'safetyOrderFilled',
+  dcaOrderFilled = 'dcaOrderFilled',
   maxDealsReached = 'maxDealsReached',
 }
 
 /**
- * Alert types the backend only ever delivers over Telegram — a safety-order
+ * Alert types the backend only ever delivers over Telegram — a DCA-order
  * fill happens once per DCA level, so an email per fill would be a mailbox
  * flood. The preferences table renders no Email cell for these.
  */
 export const telegramOnlyAlertTypes: AlertType[] = [
-  AlertType.safetyOrderFilled,
+  AlertType.dcaOrderFilled,
 ];
 
 export type UserAlerts = {
@@ -2068,7 +2068,7 @@ export enum DCAConditionEnum {
 /**
  * One indicator-DCA ladder level as it stood when the deal opened (level N is
  * the N-th startDca indicator). Frozen per deal by main-app, so a bot-settings
- * save does not resize or move a running deal's safety orders.
+ * save does not resize or move a running deal's DCA orders.
  */
 export type DCAIndicatorLevel = {
   orderSize?: string | null;

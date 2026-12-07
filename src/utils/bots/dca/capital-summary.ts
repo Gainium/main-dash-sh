@@ -191,7 +191,7 @@ export const deriveCapitalSummary = ({
 
   if (!useDca) {
     // DCA averaging is turned off — the bot fires only the base order, so no
-    // safety/DCA orders should be counted toward per-deal or per-bot capital.
+    // DCA orders should be counted toward per-deal or per-bot capital.
     perOrderSeries = [];
     plannedDeviation = 0;
     ordersCount = 0;

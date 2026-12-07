@@ -351,10 +351,10 @@ export const mapOrderSide = (
   }
 };
 
-// Map order type to category (base/safety/tp)
+// Map order type to category (base/DCA/tp)
 export const mapOrderCategory = (
   typeOrder: string | undefined
-): 'base' | 'safety' | 'tp' => {
+): 'base' | 'dca' | 'tp' => {
   if (!typeOrder) {
     return 'base'; // Default to base for undefined
   }
@@ -363,7 +363,7 @@ export const mapOrderCategory = (
       return 'base';
     case 'dealRegular':
     case 'dealGrid':
-      return 'safety';
+      return 'dca';
     case 'dealTP':
       return 'tp';
     default:

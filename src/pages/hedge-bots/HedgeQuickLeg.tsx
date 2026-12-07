@@ -79,7 +79,7 @@ const LegPublisher: React.FC<{
 
 /**
  * Mirrors this leg's computed example orders up to the hedge layout so the
- * shared chart can draw BOTH legs' base/safety/TP lines at once (legacy
+ * shared chart can draw BOTH legs' base/DCA/TP lines at once (legacy
  * `chartView === 'both'` parity). Requires the leg to isolate its stores
  * (`isolateStores`) so the two co-mounted Quick legs don't clobber a shared
  * global — each writes its own store, and this publisher forwards each leg's
@@ -94,7 +94,7 @@ const LegChartOrdersPublisher: React.FC<{
 
   // The Quick leg only mounts BasicSettings, so — unlike the full form
   // (BotForm/index.tsx) — nothing feeds the store's `symbol` context. The DCA
-  // safety-order ladder is gated on `symbol` being present (createDCAOrders:
+  // DCA-order ladder is gated on `symbol` being present (createDCAOrders:
   // `if (settings.useDca && symbol)`), so without this the isolated store
   // computes only the base order + TP, never the averaging orders. Mirror the
   // full form's symbol effect here so both legs draw their full ladder.
@@ -456,7 +456,7 @@ export const HedgeQuickInvestment: React.FC = () => {
   );
 
   // Investment is the TOTAL funds the leg deploys across the base order + all
-  // safety orders (base + Σ orderSize·volumeScale^i) — NOT a single order
+  // DCA orders (base + Σ orderSize·volumeScale^i) — NOT a single order
   // size. Reuse the same total/distribute math the standalone Quick form and
   // its presets use so the figure reconciles. Typing a total redistributes it
   // back into baseOrderSize/orderSize for the current orders ladder.
@@ -540,7 +540,7 @@ export const HedgeQuickInvestment: React.FC = () => {
   const orderSizeNum = Number(dcaState.orderSize ?? 0);
   const baseOrderBelowMin =
     orderMinimum !== null && baseOrderNum > 0 && baseOrderNum < orderMinimum;
-  const safetyOrderBelowMin =
+  const dcaOrderBelowMin =
     orderMinimum !== null && orderSizeNum > 0 && orderSizeNum < orderMinimum;
 
   // Below-minimum alerts, matching the standalone Quick form's format so the
@@ -556,7 +556,7 @@ export const HedgeQuickInvestment: React.FC = () => {
         title: 'Base order is 0',
         message: 'Base order is 0',
         description:
-          "Increase this leg's investment or reduce its safety-order count.",
+          "Increase this leg's investment or reduce its DCA-order count.",
         navId,
       });
     }
@@ -568,16 +568,16 @@ export const HedgeQuickInvestment: React.FC = () => {
         variant: 'error',
         title: 'Base order below minimum',
         message: 'Base order below minimum',
-        description: `Base order is ${fmt(baseOrderNum)} but the exchange minimum is ${minLabel}. Increase this leg's investment or reduce its safety-order count.`,
+        description: `Base order is ${fmt(baseOrderNum)} but the exchange minimum is ${minLabel}. Increase this leg's investment or reduce its DCA-order count.`,
         navId,
       });
     }
-    if (safetyOrderBelowMin) {
+    if (dcaOrderBelowMin) {
       alerts.push({
         variant: 'error',
-        title: 'Safety orders below minimum',
-        message: 'Safety orders below minimum',
-        description: `Each safety order is ${fmt(orderSizeNum)} but the exchange minimum is ${minLabel}. Increase this leg's investment or reduce its safety-order count.`,
+        title: 'DCA orders below minimum',
+        message: 'DCA orders below minimum',
+        description: `Each DCA order is ${fmt(orderSizeNum)} but the exchange minimum is ${minLabel}. Increase this leg's investment or reduce its DCA-order count.`,
         navId,
       });
     }
@@ -586,14 +586,14 @@ export const HedgeQuickInvestment: React.FC = () => {
     orderMinimum,
     orderMinUnit,
     baseOrderBelowMin,
-    safetyOrderBelowMin,
+    dcaOrderBelowMin,
     baseOrderNum,
     orderSizeNum,
     precision,
     strategy,
   ]);
 
-  // Minimum investment so the base order + every safety order clears the
+  // Minimum investment so the base order + every DCA order clears the
   // exchange per-order minimum (base = orderSize = investment / divisor, so
   // the floor is `orderMinimum × divisor`, rounded up to display precision).
   const minInvestment = useMemo(() => {
@@ -768,7 +768,7 @@ export const HedgeQuickLeg: React.FC<HedgeQuickLegProps> = ({
 }) => {
   // Each leg is a DCA bot in a Hedge DCA, but a COMBO bot in a Hedge Combo.
   // Mount the leg's form/example-orders pipeline with the hedge's actual leg
-  // type so the chart draws the combo grid ladder (not just the DCA safety
+  // type so the chart draws the combo grid ladder (not just the DCA
   // orders) in Quick mode — matching Manual mode, which mounts BotFormWidget
   // with `legBotType`. Without this the merged both-legs chart renders a
   // plain DCA ladder for a combo hedge.

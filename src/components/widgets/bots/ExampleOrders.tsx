@@ -58,7 +58,7 @@ export const ExampleOrders: React.FC<ExampleOrdersProps> = ({
         requiredPriceInPercent: '+2.0%',
         base: '0.0021',
         quote: '95.28',
-        note: 'Initial safety order',
+        note: 'Initial DCA order',
       },
       {
         id: '2',
@@ -73,7 +73,7 @@ export const ExampleOrders: React.FC<ExampleOrdersProps> = ({
         requiredPriceInPercent: '+3.3%',
         base: '0.0044',
         quote: '195.28',
-        note: 'Safety order 1',
+        note: 'DCA order 1',
       },
       {
         id: '3',
@@ -88,7 +88,7 @@ export const ExampleOrders: React.FC<ExampleOrdersProps> = ({
         requiredPriceInPercent: '+4.6%',
         base: '0.0069',
         quote: '295.28',
-        note: 'Safety order 2',
+        note: 'DCA order 2',
       },
       {
         id: '4',
@@ -103,7 +103,7 @@ export const ExampleOrders: React.FC<ExampleOrdersProps> = ({
         requiredPriceInPercent: '+5.9%',
         base: '0.0097',
         quote: '395.28',
-        note: 'Safety order 3',
+        note: 'DCA order 3',
       },
       {
         id: '5',
@@ -118,7 +118,7 @@ export const ExampleOrders: React.FC<ExampleOrdersProps> = ({
         requiredPriceInPercent: '+7.2%',
         base: '0.0129',
         quote: '495.28',
-        note: 'Safety order 4',
+        note: 'DCA order 4',
       },
       {
         id: '6',

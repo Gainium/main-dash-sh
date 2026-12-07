@@ -50,10 +50,10 @@ function useSpacingSettings(): SinglePositionSpacingSettings {
 }
 
 const HELP_TEXT =
-  'One open deal per pair. A start signal on a pair with an open deal adds an entry to it and the take profit moves with the new average. Entries replace safety orders. Turning it off does not split a position. With ASAP, a dynamic price filter or a cooldown after deal start is required; with an indicator start, a cooldown is recommended.';
+  'One open deal per pair. A start signal on a pair with an open deal adds an entry to it and the take profit moves with the new average. Entries replace DCA orders. Turning it off does not split a position. With ASAP, a dynamic price filter or a cooldown after deal start is required; with an indicator start, a cooldown is recommended.';
 const MAX_ENTRIES_TOOLTIP = 'Counts the base order. Empty or 0 = no limit.';
 const DCA_OFF_TOOLTIP =
-  'Entries replace safety orders while single position per pair is on. These settings are kept and apply again when it is turned off.';
+  'Entries replace DCA orders while single position per pair is on. These settings are kept and apply again when it is turned off.';
 
 /** Spec 139 §2.3 / §7.3: the toggle, the entry limit and the ASAP check. */
 export const SinglePositionSettings: React.FC = () => {

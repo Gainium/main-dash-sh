@@ -43,13 +43,13 @@ const BotSettingsPreview: React.FC<BotSettingsPreviewProps> = ({
   // Calculate estimated capital requirement
   const estimatedCapital = React.useMemo(() => {
     const baseOrder = parseFloat(config.settings.baseOrderSize) || 0;
-    const safetyOrder = parseFloat(config.settings.orderSize) || 0;
+    const dcaOrder = parseFloat(config.settings.orderSize) || 0;
     const maxOrders = config.settings.ordersCount || 0;
     const volumeScale = parseFloat(config.settings.volumeScale) || 1;
     const maxDeals = parseInt(config.settings.maxNumberOfOpenDeals) || 1;
 
     let total = baseOrder;
-    let currentOrderSize = safetyOrder;
+    let currentOrderSize = dcaOrder;
 
     for (let i = 0; i < maxOrders; i++) {
       total += currentOrderSize;
@@ -156,7 +156,7 @@ const BotSettingsPreview: React.FC<BotSettingsPreviewProps> = ({
             </span>
           </div>
           <div>
-            <span className="text-muted-foreground">Safety Order:</span>
+            <span className="text-muted-foreground">DCA Order:</span>
             <span className="ml-2 font-medium">
               ${config.settings.orderSize}
             </span>

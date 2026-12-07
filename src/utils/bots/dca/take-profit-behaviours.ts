@@ -794,7 +794,7 @@ interface SingleTargetPercentageSyncParams {
  * A DEAL's take-profit is a percentage of the deal's AVERAGE price: the engine
  * re-derives the close order from `avgPrice` every time the average moves.
  * Storing the price that percentage happened to resolve to pins the close order
- * to one number while further safety orders keep moving the average under it, so
+ * to one number while further DCA orders keep moving the average under it, so
  * the percentage the user typed reads back larger after every fill. Typing a
  * percentage therefore returns the deal to percentage mode and drops the stale
  * price.

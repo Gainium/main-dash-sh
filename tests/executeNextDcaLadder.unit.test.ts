@@ -16,7 +16,7 @@ import { DCAOrderTypeEnum } from '@/types';
  * The "Execute next DCA" confirmation must always be able to say how big the
  * order is, what it costs, and where the average lands. Its first version read
  * that from a RESTING exchange order, which meant it showed none of the three
- * on the two configurations that never rest safety orders at all:
+ * on the two configurations that never rest DCA orders at all:
  *
  *  - `dcaByMarket` — `placeOrders` skips every `dealRegular` send;
  *  - `dcaCondition: 'indicators'` — `createCurrentDealOrders` strips
@@ -261,7 +261,7 @@ test('a quote level executed now spends its budget, not its budget scaled by the
 });
 
 test('the rescaled quantity is the budget divided by the fill price', () => {
-  // The deal's own filled safety orders: three different prices, one budget.
+  // The deal's own filled DCA orders: three different prices, one budget.
   for (const price of [60154.96, 62514.55, 64555.66]) {
     const qty = levelSizeAtMarket(QUOTE_LEVEL, price, true);
     expect((qty ?? 0) * price).toBeCloseTo(300, 6);

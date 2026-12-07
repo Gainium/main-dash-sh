@@ -74,7 +74,7 @@ export interface UseDealSmartOrdersParams {
    * Build the ladder even when the bot has smart orders off. The projected-row
    * output keeps its own rules either way; this exists for callers that need
    * `fullLadder` — the whole configured ladder, level by level — on every bot,
-   * including those whose safety orders all rest on the venue.
+   * including those whose DCA orders all rest on the venue.
    */
   computeRegardlessOfSmartOrders?: boolean;
 }

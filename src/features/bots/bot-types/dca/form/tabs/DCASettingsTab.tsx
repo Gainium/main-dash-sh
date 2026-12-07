@@ -11,7 +11,7 @@ export const DCASettingsTab = React.memo<BotFormTabComponentProps>(({
   updateFormData,
   handleUpdateBalances,
 }) => {
-  // Single position per pair: entries replace safety orders. The section
+  // Single position per pair: entries replace DCA orders. The section
   // stays visible with its values kept, but cannot be edited.
   const { active: singlePositionActive } = useSinglePositionFormState();
   return (

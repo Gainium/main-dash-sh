@@ -104,8 +104,8 @@ export interface PreviewFundingInput {
   mode: BaseFundingEnum;
   /** The deal's base order in base; 0 for an add-DCA preview. */
   baseOrderQty: number;
-  /** Safety orders the deal commits to, in base. */
-  safetyQty: number;
+  /** DCA orders the deal commits to, in base. */
+  dcaQty: number;
   price: number;
   /** Add-DCA preview: the deal whose resting sells already cover part. */
   dealId?: string;

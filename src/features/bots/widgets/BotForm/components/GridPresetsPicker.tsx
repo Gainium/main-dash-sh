@@ -63,7 +63,7 @@ interface GridPresetsPickerProps {
 /**
  * Mirror of `PresetsPicker` for grid bots. Grid presets operate on
  * formData.grid, calibrate against a *price range* rather than a
- * safety-order ladder, and never deal with multi-pair (grid bots are
+ * DCA-order ladder, and never deal with multi-pair (grid bots are
  * single-pair).
  */
 export const GridPresetsPicker: React.FC<GridPresetsPickerProps> = ({

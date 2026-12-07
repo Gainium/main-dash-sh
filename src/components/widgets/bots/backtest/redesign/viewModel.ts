@@ -29,8 +29,8 @@ export interface EquityPointVM {
   bh: number | null; // buy & hold value at t (null if no B&H series)
 }
 
-/** One rung of the safety-order ladder for a deal. */
-export interface SafetyLevelVM {
+/** One rung of the DCA-order ladder for a deal. */
+export interface DcaLevelVM {
   idx: number; // 1-based SO number
   dev: number; // price deviation % below entry (positive magnitude)
   price: number; // rung trigger price
@@ -61,12 +61,12 @@ export interface DealVM {
   closePrice: number | null; // null while open
   tp: number | null; // planned take-profit price (from settings)
   durationH: number; // duration in hours
-  filled: number; // safety orders filled (levels.complete)
-  maxSo: number; // max safety orders (levels.max)
+  filled: number; // DCA orders filled (levels.complete)
+  maxSo: number; // max DCA orders (levels.max)
   volume: number;
   startTime: number; // epoch ms
   closeTime: number | null; // epoch ms or null while open
-  safety: SafetyLevelVM[];
+  dcaLevels: DcaLevelVM[];
   /** Per-deal price series for the chart. Empty if unreconstructable. */
   candles: DealCandleVM[];
   /** index into `candles` for entry bar; -1 if no candles. */
@@ -261,7 +261,7 @@ function nearestCandleIdx(candles: DealCandleVM[], t: number | null): number {
 }
 
 /**
- * Reconstruct the planned safety-order ladder from settings and mark the
+ * Reconstruct the planned DCA-order ladder from settings and mark the
  * rungs that filled. Deviation per rung is NOT stored per-rung, so we
  * recompute the planned geometric ladder and flag the first `levels.complete`
  * rungs as filled. Best-effort fill times are matched from `filledOrders` /
@@ -274,11 +274,11 @@ function nearestCandleIdx(candles: DealCandleVM[], t: number | null): number {
  * (Earlier this used the per-step value as if it were the absolute deviation,
  * so every rung past the first sat far too close to entry.)
  */
-function buildSafetyLadder(
+function buildDcaLadder(
   deal: PreparedDeal,
   settings: DCABotSettings | undefined,
   long: boolean,
-): SafetyLevelVM[] {
+): DcaLevelVM[] {
   const entry = num(deal.startPrice);
   const settingsMax = settings ? Math.trunc(num(settings.ordersCount)) : 0;
   const dealMax = num(deal.levels?.max);
@@ -309,7 +309,7 @@ function buildSafetyLadder(
     return best?.filledTime ?? null;
   };
 
-  const ladder: SafetyLevelVM[] = [];
+  const ladder: DcaLevelVM[] = [];
   let cumDev = 0; // running deviation from entry (geometric series sum)
   for (let k = 0; k < maxSo; k += 1) {
     cumDev += step > 0 ? step * Math.pow(stepScale, k) : 0;
@@ -367,7 +367,7 @@ function buildDealVM(
       : null;
 
   const candles = candlesFromDeal(deal);
-  const safety = buildSafetyLadder(deal, settings, long);
+  const dcaLevels = buildDcaLadder(deal, settings, long);
 
   return {
     no: deal.number ?? index + 1,
@@ -387,7 +387,7 @@ function buildDealVM(
     volume: num(deal.volume),
     startTime: num(deal.startTime),
     closeTime,
-    safety,
+    dcaLevels,
     candles,
     entryIdx: nearestCandleIdx(candles, num(deal.startTime)),
     closeIdx: status === 'open' ? -1 : nearestCandleIdx(candles, closeTime),

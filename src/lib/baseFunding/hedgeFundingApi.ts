@@ -104,7 +104,7 @@ const stripComboLegFields = (
 
 /**
  * The planner's answer for both legs, planned jointly on the shared account.
- * The combo leg fields (`comboGridLevel`, `safetyLevels`, `feeOrder`) are
+ * The combo leg fields (`comboGridLevel`, `dcaLevels`, `feeOrder`) are
  * newer than the query: an API that rejects one of them by name is asked
  * again without them (and is not sent them again this session). Throws only
  * on a transport failure, so the caller retries instead of caching 'old'.

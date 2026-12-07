@@ -60,9 +60,9 @@ test.describe('hedge start funding inputs', () => {
     expect(totals).toEqual({
       baseOrderQty: 1,
       baseOrderQuote: 100,
-      safetyQty: 5,
-      safetyQuote: 2 * 90 + 3 * 80,
-      safetyLevels: 2,
+      dcaQty: 5,
+      dcaQuote: 2 * 90 + 3 * 80,
+      dcaLevels: 2,
     });
   });
 
@@ -71,23 +71,23 @@ test.describe('hedge start funding inputs', () => {
       hedgeLegPreviewInput(
         { side: StrategyEnum.short, useDca: true },
         ActionsEnum.buyDiff,
-        { baseOrderQty: 1, baseOrderQuote: 100, safetyQty: 5, safetyQuote: 420, safetyLevels: 2 }
+        { baseOrderQty: 1, baseOrderQuote: 100, dcaQty: 5, dcaQuote: 420, dcaLevels: 2 }
       )
     ).toEqual({
       side: StrategyEnum.short,
       action: ActionsEnum.buyDiff,
       baseOrderQty: 1,
-      safetyQty: 5,
-      safetyQuote: 420,
+      dcaQty: 5,
+      dcaQuote: 420,
       useDca: true,
     });
   });
 
   test('combo legs carry gridLevel, level count and fee order; DCA legs never do', () => {
-    const totals = { baseOrderQty: 1, baseOrderQuote: 100, safetyQty: 5, safetyQuote: 420, safetyLevels: 3 };
+    const totals = { baseOrderQty: 1, baseOrderQuote: 100, dcaQty: 5, dcaQuote: 420, dcaLevels: 3 };
     const dca = hedgeLegPreviewInput({ side: StrategyEnum.short, useDca: true }, ActionsEnum.buyDiff, totals);
     expect(Object.keys(dca).sort()).toEqual(
-      ['action', 'baseOrderQty', 'safetyQty', 'safetyQuote', 'side', 'useDca']
+      ['action', 'baseOrderQty', 'dcaQty', 'dcaQuote', 'side', 'useDca']
     );
     const combo = hedgeLegPreviewInput(
       { side: StrategyEnum.short, useDca: true },
@@ -95,7 +95,7 @@ test.describe('hedge start funding inputs', () => {
       totals,
       comboLegSettings({ gridLevel: '4', feeOrder: true })
     );
-    expect(combo).toEqual({ ...dca, comboGridLevel: 4, safetyLevels: 3, feeOrder: true });
+    expect(combo).toEqual({ ...dca, comboGridLevel: 4, dcaLevels: 3, feeOrder: true });
     expect(withoutComboLegFields(combo)).toEqual(dca);
   });
 
@@ -149,7 +149,7 @@ test.describe('hedge start funding inputs', () => {
   });
 
   test('defaults like the legacy dialog', () => {
-    const totals = { baseOrderQty: 1, baseOrderQuote: 100, safetyQty: 4, safetyQuote: 360, safetyLevels: 4 };
+    const totals = { baseOrderQty: 1, baseOrderQuote: 100, dcaQty: 4, dcaQuote: 360, dcaLevels: 4 };
     // Held balance covers the deal → use it.
     expect(
       defaultHedgeLegAction(StrategyEnum.short, true, totals, { base: 5, quote: 0 })

@@ -3,7 +3,7 @@ import { IndicatorAction } from '@/types';
 /**
  * DCA by indicators: the ladder levels (main-app spec 244).
  *
- * A level is one safety order placed when its conditions hold. Its
+ * A level is one DCA order placed when its conditions hold. Its
  * conditions are the `startDca` indicators sharing `dcaLevel`; an indicator
  * without `dcaLevel` (bots saved before per-level conditions) is a level of
  * its own, keyed by its `uuid`. Levels are ordered by the first appearance of

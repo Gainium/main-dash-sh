@@ -265,12 +265,12 @@ describe('hedge leg preview inputs', () => {
     const bo = orders.filter((o) => o.type === DCAOrderTypeEnum.bo);
     expect(dca.length).toBe(2);
     expect(totals?.baseOrderQty).toBeCloseTo(bo.reduce((s, o) => s + o.qty, 0), 10);
-    expect(totals?.safetyQty).toBeCloseTo(dca.reduce((s, o) => s + o.qty, 0), 10);
-    expect(totals?.safetyQuote).toBeCloseTo(
+    expect(totals?.dcaQty).toBeCloseTo(dca.reduce((s, o) => s + o.qty, 0), 10);
+    expect(totals?.dcaQuote).toBeCloseTo(
       dca.reduce((s, o) => s + o.qty * o.price, 0),
       8
     );
-    expect(totals?.safetyQty).toBeCloseTo(2, 8);
+    expect(totals?.dcaQty).toBeCloseTo(2, 8);
   });
 });
 
@@ -485,11 +485,11 @@ describe('combo leg fields (fix round 2)', () => {
         side: StrategyEnum.short,
         action: ActionsEnum.buyDiff,
         baseOrderQty: 1,
-        safetyQty: 2,
-        safetyQuote: 190,
+        dcaQty: 2,
+        dcaQuote: 190,
         useDca: true,
         comboGridLevel: 2,
-        safetyLevels: 2,
+        dcaLevels: 2,
         feeOrder: true,
       },
     ],
@@ -520,7 +520,7 @@ describe('combo leg fields (fix round 2)', () => {
     expect(first.preview).not.toBeNull();
     expect(sent.length).toBe(2);
     expect(Object.keys(sent[1][0])).not.toContain('comboGridLevel');
-    expect(Object.keys(sent[1][0])).not.toContain('safetyLevels');
+    expect(Object.keys(sent[1][0])).not.toContain('dcaLevels');
     expect(Object.keys(sent[1][0])).not.toContain('feeOrder');
     // Later requests leave them out straight away.
     await fetchHedgeFundingPreview(client, comboInput);
@@ -531,7 +531,7 @@ describe('combo leg fields (fix round 2)', () => {
   it('an API that knows them gets them; one without the query is still "old"', async () => {
     const ok = fakeClient(() => null);
     await fetchHedgeFundingPreview(ok.client, comboInput);
-    expect(ok.sent[0][0]).toMatchObject({ comboGridLevel: 2, safetyLevels: 2, feeOrder: true });
+    expect(ok.sent[0][0]).toMatchObject({ comboGridLevel: 2, dcaLevels: 2, feeOrder: true });
 
     const old = fakeClient(() => 'Cannot query field "previewHedgeFunding" on type "Query".');
     const res = await fetchHedgeFundingPreview(old.client, comboInput);
@@ -568,8 +568,8 @@ describe('combo leg fields (fix round 2)', () => {
     for (const l of legs) {
       expect(l.comboGridLevel).toBe(3);
       expect(l.feeOrder).toBe(true);
-      expect(typeof l.safetyLevels).toBe('number');
-      expect(l.safetyLevels as number).toBeGreaterThan(0);
+      expect(typeof l.dcaLevels).toBe('number');
+      expect(l.dcaLevels as number).toBeGreaterThan(0);
     }
   });
 
@@ -580,7 +580,7 @@ describe('combo leg fields (fix round 2)', () => {
     const legs = (captured.requests.at(-1)?.variables as { input: { legs: Array<Record<string, unknown>> } })
       .input.legs;
     for (const l of legs) {
-      expect('comboGridLevel' in l || 'safetyLevels' in l || 'feeOrder' in l).toBe(false);
+      expect('comboGridLevel' in l || 'dcaLevels' in l || 'feeOrder' in l).toBe(false);
     }
   });
 });
@@ -677,7 +677,7 @@ describe('without base funding access (beta gate)', () => {
           pair: 'BTCUSDT',
           mode: BaseFundingEnum.auto,
           baseOrderQty: 1,
-          safetyQty: 2,
+          dcaQty: 2,
           price: 100,
         }),
       }),

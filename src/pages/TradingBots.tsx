@@ -2024,9 +2024,9 @@ const TradingBots: React.FC = () => {
                                 className="text-foreground"
                                 icon={<Bot className="size-6" />}
                                 title="Buy the dips, sell the rips"
-                                subtitle="DCA bots average into every dip with safety orders and close at your take-profit, around the clock."
+                                subtitle="DCA bots average into every dip with DCA orders and close at your take-profit, around the clock."
                                 highlights={[
-                                  { icon: <ArrowDownToLine />, label: 'Safety orders on dips' },
+                                  { icon: <ArrowDownToLine />, label: 'DCA orders on dips' },
                                   { icon: <Target />, label: 'Take profit & stop loss' },
                                   { icon: <Activity />, label: 'Indicator & webhook entries' },
                                 ]}

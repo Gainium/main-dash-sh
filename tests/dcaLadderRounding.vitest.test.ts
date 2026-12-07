@@ -2,7 +2,7 @@
  * Runner note: run from the parent:
  *   NODE_ENV=development npx vitest run core/tests/dcaLadderRounding.vitest.test.ts
  *
- * A DCA bot's safety-order preview must not accumulate tick rounding across
+ * A DCA bot's DCA-order preview must not accumulate tick rounding across
  * levels. Each level used to be stepped off the ROUNDED previous level, so on
  * a 0.001 tick near 0.25 a 30 × 1% ladder ended 24.10-35.43% from the start
  * instead of 30%.
@@ -62,7 +62,7 @@ const base = {
   indicatorGroups: [],
 };
 
-const safetyOrders = async (s: Record<string, unknown>, start: number) =>
+const dcaOrders = async (s: Record<string, unknown>, start: number) =>
   (
     await createDCAOrders(
       { all: true },
@@ -86,11 +86,11 @@ const target = (start: number, step: number, scale: number, i: number) => {
   return start * (1 - step * cumulative);
 };
 
-describe('DCA safety-order ladder rounding', () => {
+describe('DCA-order ladder rounding', () => {
   it('keeps every level of 30 × 1% within one tick of its configured price', async () => {
     const drift: string[] = [];
     for (const start of [0.249, 0.25, 0.2503, 0.2512, 0.252, 0.2535, 0.254]) {
-      const orders = await safetyOrders({}, start);
+      const orders = await dcaOrders({}, start);
       expect(orders.length, `levels built at ${start}`).toBe(30);
       orders.forEach((o, idx) => {
         const want = target(start, 0.01, 1, idx + 1);
@@ -103,7 +103,7 @@ describe('DCA safety-order ladder rounding', () => {
   });
 
   it('keeps a scaled ladder (1% × 1.05) and a short ladder within one tick', async () => {
-    const scaled = await safetyOrders(
+    const scaled = await dcaOrders(
       { ordersCount: '20', stepScale: '1.05' },
       0.254,
     );
@@ -112,7 +112,7 @@ describe('DCA safety-order ladder rounding', () => {
         Math.abs(o.price - target(0.254, 0.01, 1.05, idx + 1)),
       ).toBeLessThanOrEqual(TICK + 1e-12),
     );
-    const short = await safetyOrders({ strategy: StrategyEnum.short }, 0.254);
+    const short = await dcaOrders({ strategy: StrategyEnum.short }, 0.254);
     expect(short.length).toBe(30);
     short.forEach((o, idx) =>
       expect(
@@ -123,7 +123,7 @@ describe('DCA safety-order ladder rounding', () => {
 
   it('still separates levels when the step is under one tick', async () => {
     for (const strategy of [StrategyEnum.long, StrategyEnum.short]) {
-      const orders = await safetyOrders(
+      const orders = await dcaOrders(
         { step: '0.1', ordersCount: '10', strategy },
         0.25,
       );

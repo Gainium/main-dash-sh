@@ -14,7 +14,7 @@ import { useGraphQL } from '../../useGraphQL';
  * All of that existed to read one integer per deal.
  *
  * main-app now returns the histogram directly. `dcas` is the number of DCA
- * (safety) orders a deal actually filled, `deals` how many of the bot's deals
+ * (DCA) orders a deal actually filled, `deals` how many of the bot's deals
  * filled exactly that many. Buckets are RAW — clamping them to the bot's
  * current configured DCA count is the caller's job, because that count comes
  * from the example-orders projection engine and not from the deals.

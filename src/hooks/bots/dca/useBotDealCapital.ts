@@ -9,7 +9,7 @@ const toPositiveInt = (value: unknown, fallback: number): number => {
   return Number.isFinite(n) && n > 0 ? n : fallback;
 };
 
-/** A single safety/DCA order in the per-step capital breakdown. */
+/** A single DCA order in the per-step capital breakdown. */
 export interface BotDealDcaStep {
   /** 1-based DCA order number (DCA 1, DCA 2, …). */
   index: number;
@@ -31,9 +31,9 @@ export interface BotDealCapital {
   total: number;
   /** Base-order portion of the whole-bot capital. */
   baseOrders: number;
-  /** DCA/safety-order portion of the whole-bot capital. */
+  /** DCA/dca-order portion of the whole-bot capital. */
   dcaOrders: number;
-  /** Per-safety-order breakdown that sums (for pure DCA) to `dcaOrders`. */
+  /** Per-dca-order breakdown that sums (for pure DCA) to `dcaOrders`. */
   dcaSteps: BotDealDcaStep[];
   /** Available balance on the deposit side. */
   availableBalance: number;
@@ -102,7 +102,7 @@ export const useBotDealCapital = (
     const baseOrders = Math.max(0, perDealBase) * factor;
     const dcaOrders = Math.max(0, perDealTotal - perDealBase) * factor;
 
-    // Per-safety-order breakdown, taken from the same example orders. Each
+    // Per-dca-order breakdown, taken from the same example orders. Each
     // order's per-order notional (qty × price for quote, qty for base) is
     // scaled by the same factor, so for pure DCA the steps sum to `dcaOrders`.
     // Smart/greyed orders keep the DCA type, so this covers active + inactive.

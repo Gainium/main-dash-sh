@@ -17,7 +17,7 @@
  *   submit button, the credits chip and the capital chip (create), the
  *   start / stop button (edit), exactly as the bot form footer builds them.
  *
- * Not used, because a Signal Bot has no such thing: safety orders, deal
+ * Not used, because a Signal Bot has no such thing: DCA orders, deal
  * start conditions, indicators, timers, cooldowns, backtests, templates.
  * The model and its mapping to the GraphQL inputs live in `signalFormModel.ts`.
  */

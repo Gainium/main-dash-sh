@@ -45,7 +45,7 @@ export const BOT_CONFIGURATION_SCHEMA = {
   orderSize: {
     type: 'string',
     required: true,
-    description: 'Safety order size (DCA orders)',
+    description: 'DCA order size (DCA orders)',
     examples: ['200', '500', '1000'],
     validation: 'Must be positive number, typically 2x baseOrderSize',
   },
@@ -320,7 +320,7 @@ export const validateBotConfiguration = (
   if (!config.name) errors.push('Bot name is required');
   if (!config.pair) errors.push('Trading pair is required');
   if (!config.baseOrderSize) errors.push('Base order size is required');
-  if (!config.orderSize) errors.push('Safety order size is required');
+  if (!config.orderSize) errors.push('DCA order size is required');
   if (!config.tpPerc && config.useTp)
     errors.push('Take profit percentage is required when TP is enabled');
 
@@ -329,7 +329,7 @@ export const validateBotConfiguration = (
     errors.push('Base order size must be positive');
   }
   if (config.orderSize && parseFloat(config.orderSize) <= 0) {
-    errors.push('Safety order size must be positive');
+    errors.push('DCA order size must be positive');
   }
   if (config.tpPerc && parseFloat(config.tpPerc) <= 0) {
     errors.push('Take profit percentage must be positive');

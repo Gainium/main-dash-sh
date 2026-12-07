@@ -400,7 +400,7 @@ interface ChipRow {
   value: string
 }
 
-/** One safety order in the funds popover's itemized DCA breakdown. */
+/** One DCA order in the funds popover's itemized DCA breakdown. */
 interface DcaStepRow {
   /** e.g. "DCA 1 (2%)". */
   label: string
@@ -556,7 +556,7 @@ export interface FundsInfo {
   totalLabel: string
   /** Component rows that sum to the total (in the deposit currency). */
   rows: ChipRow[]
-  /** Itemized DCA section, rendered below `rows`. Null when no safety orders. */
+  /** Itemized DCA section, rendered below `rows`. Null when no DCA orders. */
   dca: DcaBreakdown | null
   /** Formatted available balance, or null when it can't be resolved. */
   availableLabel: string | null
@@ -951,7 +951,7 @@ export const BotFormFooter: React.FC<BotFormFooterProps> = React.memo(
         pair: pair.pair,
         mode,
         baseOrderQty: dealCapital.baseOrders,
-        safetyQty: dealCapital.dcaOrders,
+        dcaQty: dealCapital.dcaOrders,
         price,
       }
     }, [botType, formData, dcaTradingContext, dealCapital])
@@ -1064,9 +1064,9 @@ export const BotFormFooter: React.FC<BotFormFooterProps> = React.memo(
         })
       }
 
-      // Itemized DCA section: one row per safety order with its deviation and
+      // Itemized DCA section: one row per DCA order with its deviation and
       // amount, plus a subtotal. Falls back to nothing when there are no
-      // safety orders (e.g. base-order-only setups).
+      // DCA orders (e.g. base-order-only setups).
       const dca: DcaBreakdown | null =
         dcaOrders > 0 && dcaSteps.length > 0
           ? {

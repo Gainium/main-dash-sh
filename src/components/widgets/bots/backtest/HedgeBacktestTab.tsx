@@ -120,7 +120,7 @@ const LegSubTabs: React.FC<{
   // Build the view-model once per leg. `meta` is omitted: buildLegHistory
   // sets symbol/exchange/baseAsset/quoteAsset on the synthesized history, and
   // buildBacktestViewModel falls back to those for the header. Leg settings
-  // (forwarded onto `backtest.settings` by buildLegHistory) let the safety
+  // (forwarded onto `backtest.settings` by buildLegHistory) let the DCA
   // ladder reconstruct DCA rung prices; numeric fields are coerced via num()
   // so the `as DCABotSettings` cast is type-only and runtime-safe.
   const vm = useMemo(

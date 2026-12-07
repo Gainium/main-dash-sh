@@ -92,7 +92,7 @@ const CHIP_TYPE: Record<TimelineBotKind, BotTypesEnum> = {
 
 const ROLE_LABEL: Record<string, string> = {
   dealStart: 'Base',
-  dealRegular: 'Safety',
+  dealRegular: 'DCA',
   dealTP: 'Take profit',
   stop: 'Stop loss',
   dealGrid: 'Grid',

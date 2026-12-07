@@ -80,7 +80,7 @@ interface DealOrdersSectionProps {
   /** Deal's pending manual "reduce funds" requests (see `pendingAddFunds`). */
   pendingReduceFunds?: PendingFundsEntry[];
   /**
-   * When set, the NEXT safety-order row gets an "Execute now" action that fills
+   * When set, the NEXT DCA-order row gets an "Execute now" action that fills
    * that level at market instead of waiting for its price. The parent owns the
    * confirmation dialog and the mutation — this component only offers the
    * affordance on the one row it belongs on.
@@ -600,10 +600,10 @@ export const DealOrdersSection: React.FC<DealOrdersSectionProps> = ({
   );
 
   /**
-   * The row "Execute next DCA" acts on: the nearest unfilled safety order.
+   * The row "Execute next DCA" acts on: the nearest unfilled DCA order.
    * `pendingData` is already sorted as a ladder from the current price outward,
    * so the FIRST `dealRegular` row is the next level — for a long that is the
-   * highest-priced safety order, for a short the lowest.
+   * highest-priced DCA order, for a short the lowest.
    *
    * Two exclusions matter. The take profit is `dealTP`, so filtering on
    * `dealRegular` drops it (it sorts first for a long, being above price).

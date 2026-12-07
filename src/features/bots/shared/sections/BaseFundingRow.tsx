@@ -15,7 +15,7 @@ const OPTIONS = [
 ];
 
 const TOOLTIP =
-  'What a deal does when your free base coin does not cover it. Require: the deal is skipped. Auto: the bot uses your free base coin for the Safety Orders and buys only what is missing, at market, when the deal opens. Bot only: the bot never uses your own base coin and buys everything the Safety Orders need. In both cases the Base Order is recorded at the current price without a trade, and the quote it represents stays reserved until the deal closes, because the take profit spends it to buy the coin back. Market Base Orders sized in base, quote or USD only.';
+  'What a deal does when your free base coin does not cover it. Require: the deal is skipped. Auto: the bot uses your free base coin for the DCA Orders and buys only what is missing, at market, when the deal opens. Bot only: the bot never uses your own base coin and buys everything the DCA Orders need. In both cases the Base Order is recorded at the current price without a trade, and the quote it represents stays reserved until the deal closes, because the take profit spends it to buy the coin back. Market Base Orders sized in base, quote or USD only.';
 
 /**
  * Base funding for short spot DCA / combo bots (main-app spec 044). Shown only

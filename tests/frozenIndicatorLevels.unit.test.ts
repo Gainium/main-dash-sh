@@ -10,7 +10,7 @@ import { applyFrozenIndicatorLevels } from '@/utils/bots/dca/frozen-indicator-le
  * frozen entry N, else the bot's live N-th startDca indicator. Before this,
  * the deal view merged `{ ...bot.settings, ...deal.settings }` and read the
  * bot's LIVE indicators — so after raising the bot's sizes, a deal opened at
- * a $50 base showed a next safety order of ~$1,155.
+ * a $50 base showed a next DCA order of ~$1,155.
  */
 const ind = (
   uuid: string,

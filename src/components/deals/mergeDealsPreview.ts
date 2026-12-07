@@ -2,7 +2,7 @@
 //
 // Mirrors the engine's `mergeDealsBody`: the merged deal's average is the
 // volume-weighted price of every filled entry order of every source deal
-// (base order, safety orders, added funds — everything but take-profit fills),
+// (base order, DCA orders, added funds — everything but take-profit fills),
 // and its position is what those entries bought less what was taken off.
 import type { CloseConditionEnum, DCABotSettings } from '@/types';
 

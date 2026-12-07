@@ -61,7 +61,7 @@ test('leverage <= 1 has no liquidation', () => {
   expect(computeLadderLiquidation([order(100, 1)], { side: 'long', leverage: 1 })).toBeNull();
 });
 
-test('ladder liquidation falls step by step as safety orders drag the average down', () => {
+test('ladder liquidation falls step by step as DCA orders drag the average down', () => {
   const orders = [
     order(100, 1, { type: DCAOrderTypeEnum.bo, avgPrice: 100 }),
     order(90, 1, { avgPrice: 95 }),
@@ -88,7 +88,7 @@ test('exit orders are not part of the entry ladder', () => {
 });
 
 test('a ladder whose next order sits below liquidation is flagged as a cascade', () => {
-  // 20x long: liquidation after the base order is ~95.5, so the safety order
+  // 20x long: liquidation after the base order is ~95.5, so the DCA order
   // resting at 90 can never fill — the deal liquidates on the way down.
   const orders = [
     order(100, 1, { type: DCAOrderTypeEnum.bo, avgPrice: 100 }),
@@ -126,7 +126,7 @@ test('a short ladder cascades upward', () => {
 });
 
 test('a live deal projects from the position it already holds', () => {
-  // 2 BTC held at 100 average; one safety order for 2 BTC resting at 90.
+  // 2 BTC held at 100 average; one DCA order for 2 BTC resting at 90.
   const result = computeDealLiquidation([order(90, 2)], {
     side: 'long',
     leverage: 5,
@@ -163,7 +163,7 @@ test('a live deal projects across resting orders that carry backend type names',
   // Regression: the deal chart's orders are built by
   // `dealPendingOrdersToChartLines`, which puts the RAW `typeOrder`
   // ('dealRegular') on `type` and the display name on `label`. Filtering on the
-  // display enum silently dropped every safety order and collapsed the
+  // display enum silently dropped every DCA order and collapsed the
   // projection to the current position.
   const result = computeDealLiquidation(
     [

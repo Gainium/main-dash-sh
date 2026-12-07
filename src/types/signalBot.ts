@@ -49,7 +49,7 @@ export interface SignalSettings {
   closeExecution?: OrderExecution | null;
 }
 
-/** The DCA settings subset a Signal Bot uses (no safety orders, no indicators). */
+/** The DCA settings subset a Signal Bot uses (no DCA orders, no indicators). */
 export interface SignalLegSettings {
   name?: string;
   pair?: string[];

@@ -111,7 +111,7 @@ const kinds =
 const anyKind = kinds(...DEAL_KINDS);
 /**
  * A Signal Bot leg's deal (spec 347) runs on the DCA engine but has no DCA
- * ladder: no safety orders to execute early and no levels to change.
+ * ladder: no DCA orders to execute early and no levels to change.
  */
 export const isSignalDeal = (deal: DealRef): boolean =>
   !!deal.signal || deal.trade?.type === 'Signal';

@@ -39,7 +39,7 @@ export interface ViewOrder {
   total: number;
   createTime: string;
   updateTime?: string;
-  side: 'buy' | 'sell'; // Changed from 'base' | 'safety' to match actual buy/sell
+  side: 'buy' | 'sell'; // Changed from 'base' | 'dca' to match actual buy/sell
   exchange?: string;
   executedQuantity?: number;
   executedPrice?: number;
