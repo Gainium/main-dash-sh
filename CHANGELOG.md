@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.144.1] - 2026-12-07
+
+### Added
+
+- Fills timeline: Type and Strategy columns, open-in-new-tab on the bot name, fee in quote and slippage columns; the table's Export as CSV / JSON exports the whole range from the server
+
 ## [2.144.0] - 2026-12-07
 
 ### Added
