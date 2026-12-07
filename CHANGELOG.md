@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.144.3] - 2026-12-07
+
+### Changed
+
+- Backtest chart legend reads DCA order
+
 ## [2.144.2] - 2026-12-07
 
 ### Changed
