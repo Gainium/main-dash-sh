@@ -145,7 +145,7 @@ export interface MarkerLegendItem {
 
 export const MARKER_LEGEND: MarkerLegendItem[] = [
   { color: 'var(--color-profit)', label: 'Start order' },
-  { color: 'var(--primary)', label: 'DCA order (DCA)', diamond: true },
+  { color: 'var(--primary)', label: 'DCA order', diamond: true },
   { color: 'var(--color-muted-foreground)', label: 'Avg price' },
   { color: 'var(--color-loss)', label: 'Take-profit / close' },
 ];
