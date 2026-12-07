@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.144.0] - 2026-12-07
+
+### Added
+
+- Trading page: Timeline tab listing every fill of every bot, newest first, with a date range and CSV export
+
 ## [2.143.9] - 2026-12-07
 
 ### Security
