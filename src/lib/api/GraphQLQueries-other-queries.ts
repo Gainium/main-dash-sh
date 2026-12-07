@@ -546,6 +546,7 @@ export const otherQueries = {
                     botName
                     botKind
                     leg
+                    strategy
                     parentBotId
                     dealId
                     symbol
@@ -561,6 +562,12 @@ export const otherQueries = {
                     value
                     fee
                     feeAsset
+                    feeQuote
+                    feeEstimated
+                    feeConverted
+                    slippageBps
+                    slippageQuote
+                    slippageSource
                     exchange
                     exchangeUUID
                 }

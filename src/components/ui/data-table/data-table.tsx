@@ -1186,6 +1186,12 @@ interface DataTableProps<TData, TValue> {
    */
   getExportData?: () => Promise<TData[] | null>;
   /**
+   * Replaces the built-in export: "Export as CSV/JSON" call this instead of
+   * serializing rows in the browser. For tables whose full dataset is too
+   * large to hold client-side and is exported by the server as a stream.
+   */
+  onExport?: (format: 'csv' | 'json') => void | Promise<void>;
+  /**
    * Server-side total row count when the table's data is a partial window of
    * a larger server dataset. Rendered in the pagination footer as
    * "start-end (loaded of total)" so a partially-loaded table doesn't read
@@ -2251,6 +2257,7 @@ function DataTableComponent<TData, TValue>(
     enableExport,
     exportFilename,
     getExportData,
+    onExport,
     serverTotalRows,
     serverSide,
     // Row interaction props
@@ -2329,6 +2336,7 @@ function DataTableComponent<TData, TValue>(
       enableExport: props.enableExport ?? true,
       exportFilename: props.exportFilename ?? 'data-export',
       getExportData: props.getExportData,
+      onExport: props.onExport,
       serverTotalRows: props.serverTotalRows,
       serverSide: props.serverSide,
       onRowClick: props.onRowClick,
@@ -4154,6 +4162,7 @@ function DataTableComponent<TData, TValue>(
   }, [getExportData, buildExportRows, table]);
 
   const handleExportToCsv = useCallback(async () => {
+    if (onExport) return void (await onExport('csv'));
     const headers = table
       .getHeaderGroups()
       .map((x) => x.headers)
@@ -4165,9 +4174,10 @@ function DataTableComponent<TData, TValue>(
     const filename = `${exportFilename}-${timestamp}`;
 
     downloadCsv(filename, headers, rows);
-  }, [table, exportFilename, resolveExportRows]);
+  }, [table, exportFilename, resolveExportRows, onExport]);
 
   const handleExportToJson = useCallback(async () => {
+    if (onExport) return void (await onExport('json'));
     const data = (await resolveExportRows()).map((row) => row.original);
     const jsonStr = JSON.stringify(data, null, 2);
     const blob = new Blob([jsonStr], { type: 'application/json' });
@@ -4183,7 +4193,7 @@ function DataTableComponent<TData, TValue>(
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
-  }, [resolveExportRows, exportFilename]);
+  }, [resolveExportRows, exportFilename, onExport]);
   // Read these live each render rather than memoizing on the (stable) `table`
   // instance: a `useMemo(..., [table])` captures the getter's result once at
   // mount — when async/streamed data is still empty — and never recomputes, so

@@ -8,11 +8,16 @@
  * pages loaded so far.
  */
 import type { ColumnDef } from '@tanstack/react-table';
-import { Download, History, Loader2 } from 'lucide-react';
+import { ExternalLink, History, Loader2 } from 'lucide-react';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { OrderFee, OrderSlippage } from '@/components/trades/OrderCostCells';
 import { Button } from '@/components/ui/button';
-import { BotTypeChip, BuySellChip, ExchangeChip } from '@/components/ui/chip';
+import {
+  BotTypeChip,
+  BuySellChip,
+  ExchangeChip,
+  StrategyChip,
+} from '@/components/ui/chip';
 import { DataTable } from '@/components/ui/data-table/data-table';
 import { DateInput } from '@/components/ui/date-input';
 import EmptyState from '@/components/ui/empty-state';
@@ -22,7 +27,7 @@ import { useGraphQL } from '@/hooks/useGraphQL';
 import { GraphQlQuery } from '@/lib/api';
 import { toast } from '@/lib/toast';
 import { useAuthStore } from '@/stores/authStore';
-import { BotTypesEnum } from '@/types';
+import { BotTypesEnum, type OrderSlippageSource } from '@/types';
 import { formatAssetAmount, formatPairPrice } from '@/utils/formatters';
 import { getTzDayBounds } from '@/utils/timeUtils';
 
@@ -36,6 +41,7 @@ export interface OrderTimelineRow {
   botName: string;
   botKind: TimelineBotKind | null;
   leg: string | null;
+  strategy: string | null;
   parentBotId: string | null;
   dealId: string | null;
   symbol: string;
@@ -51,6 +57,12 @@ export interface OrderTimelineRow {
   value: number;
   fee: number | null;
   feeAsset: string | null;
+  feeQuote: number | null;
+  feeEstimated: boolean | null;
+  feeConverted: boolean | null;
+  slippageBps: number | null;
+  slippageQuote: number | null;
+  slippageSource: OrderSlippageSource | null;
   exchange: string;
   exchangeUUID: string;
 }
@@ -190,49 +202,58 @@ export const OrderTimeline: React.FC<OrderTimelineProps> = ({
     if (next) setCursor(next);
   }, [next]);
 
-  const [exporting, setExporting] = useState(false);
-  const exportCsv = useCallback(async () => {
-    const token = useAuthStore.getState().tokens?.accessToken;
-    if (!token) {
-      toast.error('Please log in again.');
-      return;
-    }
-    setExporting(true);
-    try {
-      const base =
-        import.meta.env['VITE_API_ENDPOINT'] || 'http://localhost:4000';
-      const qs = new URLSearchParams();
-      if (range.from !== undefined) qs.set('from', String(range.from));
-      if (range.to !== undefined) qs.set('to', String(range.to));
-      const res = await fetch(
-        `${base.endsWith('/') ? base : `${base}/`}api/orderTimeline/export?${qs}`,
-        { headers: { token, 'paper-context': String(paperContext) } },
-      );
-      if (!res.ok) {
-        toast.error(
-          res.status === 429
-            ? 'An export is already running. Try again when it finishes.'
-            : 'Export failed.',
-        );
+  const exportingRef = React.useRef(false);
+  // The table's own "Export as CSV / JSON": streamed by the server over the
+  // whole range, not just the pages loaded here.
+  const runExport = useCallback(
+    async (format: 'csv' | 'json') => {
+      const token = useAuthStore.getState().tokens?.accessToken;
+      if (!token) {
+        toast.error('Please log in again.');
         return;
       }
-      const blob = await res.blob();
-      // Content-Disposition is not exposed cross-origin: name it here.
-      const name = `gainium-fills-${[fromDay, toDay].filter(Boolean).join('_to_') || new Date().toISOString().slice(0, 10)}.csv`;
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = name;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 10_000);
-    } catch {
-      toast.error('Export failed.');
-    } finally {
-      setExporting(false);
-    }
-  }, [range, paperContext, fromDay, toDay]);
+      if (exportingRef.current) return;
+      exportingRef.current = true;
+      const progress = toast.progress('Preparing export…');
+      try {
+        const base =
+          import.meta.env['VITE_API_ENDPOINT'] || 'http://localhost:4000';
+        const qs = new URLSearchParams();
+        if (range.from !== undefined) qs.set('from', String(range.from));
+        if (range.to !== undefined) qs.set('to', String(range.to));
+        qs.set('format', format);
+        const res = await fetch(
+          `${base.endsWith('/') ? base : `${base}/`}api/orderTimeline/export?${qs}`,
+          { headers: { token, 'paper-context': String(paperContext) } },
+        );
+        if (!res.ok) {
+          toast.error(
+            res.status === 429
+              ? 'An export is already running. Try again when it finishes.'
+              : 'Export failed.',
+          );
+          return;
+        }
+        const blob = await res.blob();
+        // Content-Disposition is not exposed cross-origin: name it here.
+        const name = `gainium-fills-${[fromDay, toDay].filter(Boolean).join('_to_') || new Date().toISOString().slice(0, 10)}.${format}`;
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = name;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      } catch {
+        toast.error('Export failed.');
+      } finally {
+        progress.dismiss();
+        exportingRef.current = false;
+      }
+    },
+    [range, paperContext, fromDay, toDay],
+  );
 
   const hide = (s: string) => (privacyMode ? '***' : s);
   const columns = useMemo<ColumnDef<OrderTimelineRow>[]>(
@@ -259,30 +280,61 @@ export const OrderTimeline: React.FC<OrderTimelineProps> = ({
         enableSorting: false,
         cell: ({ row }) => {
           const r = row.original;
+          if (!r.botName) return null;
           return (
-            <div className="flex flex-col gap-0.5 min-w-0">
-              {r.botName ? (
-                <Link
-                  to={timelineBotRoute(r)}
-                  className="text-sm text-primary hover:underline truncate"
-                >
-                  {r.botName}
-                </Link>
-              ) : null}
-              <div className="flex items-center gap-1">
-                {r.botKind ? (
-                  <BotTypeChip
-                    botType={CHIP_TYPE[r.botKind]}
-                    size="xs"
-                    chipStyle="soft"
-                    {...(r.botKind === 'signal' && { label: 'Signal' })}
-                  />
-                ) : null}
-                {r.leg ? (
-                  <span className="text-xs text-muted-foreground">{r.leg}</span>
-                ) : null}
-              </div>
+            <div className="flex items-center gap-xs min-w-0">
+              <div className="font-medium truncate">{r.botName}</div>
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  window.open(timelineBotRoute(r), '_blank');
+                }}
+                className="p-1 rounded hover:bg-muted/30"
+                title="Open in new tab"
+              >
+                <ExternalLink className="w-4 h-4 text-muted-foreground" />
+              </button>
             </div>
+          );
+        },
+      },
+      {
+        accessorKey: 'botKind',
+        header: 'Type',
+        enableSorting: false,
+        cell: ({ row }) => {
+          const kind = row.original.botKind;
+          return kind ? (
+            <div className="flex items-center">
+              <BotTypeChip
+                botType={CHIP_TYPE[kind]}
+                size="xs"
+                chipStyle="solid"
+                {...(kind === 'signal' && { label: 'Signal' })}
+              />
+            </div>
+          ) : null;
+        },
+      },
+      {
+        accessorKey: 'strategy',
+        header: 'Strategy',
+        enableSorting: false,
+        cell: ({ row }) => {
+          const s = (row.original.strategy ?? '').toLowerCase();
+          if (!s) return null;
+          return (
+            <StrategyChip
+              strategy={
+                s.includes('long')
+                  ? 'long'
+                  : s.includes('short')
+                    ? 'short'
+                    : 'neutral'
+              }
+              size="xs"
+              chipStyle="solid"
+            />
           );
         },
       },
@@ -369,13 +421,35 @@ export const OrderTimeline: React.FC<OrderTimelineProps> = ({
         enableSorting: false,
         cell: ({ row }) => {
           const r = row.original;
+          if (privacyMode && (r.feeQuote !== null || r.fee !== null))
+            return <div className="text-right text-sm">***</div>;
+          if (r.feeQuote !== null)
+            return (
+              <div className="flex justify-end">
+                <OrderFee order={r} />
+              </div>
+            );
+          // venue fee in an asset the pair cannot price
           if (r.fee === null) return null;
           return (
             <div className="text-right text-sm text-muted-foreground whitespace-nowrap">
-              {hide(formatAssetAmount(r.fee))} {r.feeAsset ?? ''}
+              {formatAssetAmount(r.fee)} {r.feeAsset ?? ''}
             </div>
           );
         },
+      },
+      {
+        accessorKey: 'slippageBps',
+        header: 'Slippage',
+        enableSorting: false,
+        cell: ({ row }) =>
+          privacyMode && row.original.slippageBps !== null ? (
+            <div className="text-right text-sm">***</div>
+          ) : (
+            <div className="flex justify-end text-right">
+              <OrderSlippage order={row.original} />
+            </div>
+          ),
       },
       {
         accessorKey: 'exchange',
@@ -417,20 +491,6 @@ export const OrderTimeline: React.FC<OrderTimelineProps> = ({
         containerClassName="w-40"
         aria-label="To day"
       />
-      <Button
-        variant="outline"
-        size="sm"
-        onClick={exportCsv}
-        disabled={exporting}
-        title="Download every fill in the range as CSV"
-      >
-        {exporting ? (
-          <Loader2 className="h-4 w-4 animate-spin" />
-        ) : (
-          <Download className="h-4 w-4" />
-        )}
-        Export
-      </Button>
     </div>
   );
 
@@ -456,6 +516,7 @@ export const OrderTimeline: React.FC<OrderTimelineProps> = ({
             enableCardView={false}
             showPagination={false}
             firstToolbarActions={controls}
+            onExport={runExport}
             emptyMessage="No fills found"
             emptyContent={
               <EmptyState
