@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.143.9] - 2026-12-07
+
+### Security
+
+- Updated DOMPurify, React Router, ws, cross-spawn and terser to patched releases
+
 ## [2.143.8] - 2026-12-06
 
 ### Fixed
