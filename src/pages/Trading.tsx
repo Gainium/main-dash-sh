@@ -15,6 +15,7 @@ import React, {
 import MainLayout from '../components/layout/MainLayout';
 import WidgetContainer from '../components/layout/WidgetContainer';
 import { TradeDetailDrawer } from '../components/trades/TradeDetailDrawer';
+import { OrderTimeline } from '../components/trades/OrderTimeline';
 import { DataTable } from '../components/ui/data-table/data-table';
 import BotListStatsBoxes from '../components/ui/BotListStatsBoxes';
 import {
@@ -121,6 +122,7 @@ const Trading: React.FC = () => {
   // param the page's tabs sync to), so the sidebar link and reloads land on it.
   const [searchParams, setSearchParams] = useSearchParams();
   const showClosedTrades = searchParams.get('view') === 'closed';
+  const showTimeline = searchParams.get('view') === 'timeline';
   // Links from before the tab (`?status=closed`) open the tab.
   useEffect(() => {
     if (searchParams.get('status') !== 'closed') return;
@@ -1807,7 +1809,7 @@ const Trading: React.FC = () => {
               >
                 <div className="px-4 pt-4 md:px-6 md:pt-6 flex flex-col md:flex-row md:items-center md:justify-between gap-md">
                   <TabsList
-                    className="w-auto! grid max-w-md grid-cols-3"
+                    className="w-auto! grid max-w-lg grid-cols-4"
                     fullWidth={false}
                   >
                     <TabsTrigger value="bots">
@@ -1815,6 +1817,7 @@ const Trading: React.FC = () => {
                     </TabsTrigger>
                     <TabsTrigger value="trades">Trades</TabsTrigger>
                     <TabsTrigger value="closed">Closed trades</TabsTrigger>
+                    <TabsTrigger value="timeline">Timeline</TabsTrigger>
                   </TabsList>
                   {/* Unified KPI strip (aggregated across DCA + Combo + Grid) */}
                   <div className="min-w-0 flex-1 flex items-center justify-end">
@@ -1873,6 +1876,18 @@ const Trading: React.FC = () => {
                   <div className="space-y-md px-4 pb-4 md:px-6 md:pb-6 h-full flex flex-col">
                     <div className="flex-1 overflow-hidden">{tradesList}</div>
                   </div>
+                </TabsContent>
+                {/* Timeline: every fill of every bot, orders not deals (main-app spec 391) */}
+                <TabsContent
+                  value="timeline"
+                  className="flex-1 overflow-hidden px-4 pb-4 md:px-6 md:pb-6"
+                >
+                  {showTimeline ? (
+                    <OrderTimeline
+                      paperContext={currentPaperContext}
+                      privacyMode={privacyMode}
+                    />
+                  ) : null}
                 </TabsContent>
               </Tabs>
             </div>

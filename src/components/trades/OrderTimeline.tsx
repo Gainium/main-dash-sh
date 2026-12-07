@@ -1,0 +1,497 @@
+/**
+ * The Trades page's Timeline tab: every fill of every bot (grid, DCA, combo,
+ * both hedge legs, Signal, terminal), newest first, one server page at a time,
+ * with a CSV export of the whole range (main-app spec 391).
+ *
+ * Orders, not deals. Paged with the server's keyset cursor ("Load more"); the
+ * table neither sorts nor filters on the client, because it only holds the
+ * pages loaded so far.
+ */
+import type { ColumnDef } from '@tanstack/react-table';
+import { Download, History, Loader2 } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Button } from '@/components/ui/button';
+import { BotTypeChip, BuySellChip, ExchangeChip } from '@/components/ui/chip';
+import { DataTable } from '@/components/ui/data-table/data-table';
+import { DateInput } from '@/components/ui/date-input';
+import EmptyState from '@/components/ui/empty-state';
+import CoinPair from '@/components/widgets/shared/CoinPair';
+import { useAccountTimeZone } from '@/hooks/useAccountTimeZone';
+import { useGraphQL } from '@/hooks/useGraphQL';
+import { GraphQlQuery } from '@/lib/api';
+import { toast } from '@/lib/toast';
+import { useAuthStore } from '@/stores/authStore';
+import { BotTypesEnum } from '@/types';
+import { formatAssetAmount, formatPairPrice } from '@/utils/formatters';
+import { getTzDayBounds } from '@/utils/timeUtils';
+
+export type TimelineBotKind =
+  'grid' | 'dca' | 'combo' | 'terminal' | 'hedgeDca' | 'hedgeCombo' | 'signal';
+
+export interface OrderTimelineRow {
+  id: string;
+  time: number;
+  botId: string;
+  botName: string;
+  botKind: TimelineBotKind | null;
+  leg: string | null;
+  parentBotId: string | null;
+  dealId: string | null;
+  symbol: string;
+  baseAsset: string;
+  quoteAsset: string;
+  side: 'BUY' | 'SELL';
+  type: string;
+  typeOrder: string;
+  status: string;
+  partial: boolean;
+  price: number;
+  qty: number;
+  value: number;
+  fee: number | null;
+  feeAsset: string | null;
+  exchange: string;
+  exchangeUUID: string;
+}
+
+interface TimelineCursor {
+  before: number;
+  seen: string[];
+}
+
+interface OrderTimelineData {
+  rows: OrderTimelineRow[];
+  next: TimelineCursor | null;
+}
+
+const PAGE_SIZE = 100;
+const TABLE_ID = 'trades-order-timeline';
+
+const CHIP_TYPE: Record<TimelineBotKind, BotTypesEnum> = {
+  grid: BotTypesEnum.grid,
+  dca: BotTypesEnum.dca,
+  combo: BotTypesEnum.combo,
+  terminal: BotTypesEnum.terminal,
+  hedgeDca: BotTypesEnum.hedgeDca,
+  hedgeCombo: BotTypesEnum.hedgeCombo,
+  signal: BotTypesEnum.dca,
+};
+
+const ROLE_LABEL: Record<string, string> = {
+  dealStart: 'Base',
+  dealRegular: 'Safety',
+  dealTP: 'Take profit',
+  stop: 'Stop loss',
+  dealGrid: 'Grid',
+  regular: 'Grid',
+  swap: 'Swap',
+  stab: 'Rebalance',
+  rebalance: 'Rebalance',
+  split: 'Split',
+  fee: 'Fee',
+  liquidation: 'Liquidation',
+  br: 'Reduce',
+  hedge: 'Hedge',
+  funding: 'Funding',
+};
+
+/** The page a row's bot opens: the hedge / Signal container for a leg. */
+const timelineBotRoute = (row: OrderTimelineRow): string => {
+  const parent = row.parentBotId;
+  switch (row.botKind) {
+    case 'grid':
+      return `/grid/view/${row.botId}`;
+    case 'combo':
+      return `/combo/view/${row.botId}`;
+    case 'hedgeDca':
+      return parent ? `/hedge/bot/view/${parent}` : `/bot/view/${row.botId}`;
+    case 'hedgeCombo':
+      return parent
+        ? `/hedge/combo/view/${parent}`
+        : `/combo/view/${row.botId}`;
+    case 'signal':
+      return parent ? `/signal/view/${parent}` : `/bot/view/${row.botId}`;
+    default:
+      return `/bot/view/${row.botId}`;
+  }
+};
+
+/** 'YYYY-MM-DD' in the account zone → that day's first / last ms. */
+const dayBound = (
+  day: string,
+  timeZone: string,
+  edge: 'start' | 'end',
+): number | undefined => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
+  if (!m) return undefined;
+  const b = getTzDayBounds(Number(m[1]), Number(m[2]), Number(m[3]), timeZone);
+  return b ? b[edge] : undefined;
+};
+
+export interface OrderTimelineProps {
+  paperContext: boolean;
+  privacyMode?: boolean;
+}
+
+export const OrderTimeline: React.FC<OrderTimelineProps> = ({
+  paperContext,
+  privacyMode = false,
+}) => {
+  const timeZone = useAccountTimeZone();
+  const [fromDay, setFromDay] = useState('');
+  const [toDay, setToDay] = useState('');
+  const range = useMemo(() => {
+    const from = fromDay ? dayBound(fromDay, timeZone, 'start') : undefined;
+    const to = toDay ? dayBound(toDay, timeZone, 'end') : undefined;
+    return {
+      ...(from !== undefined && { from }),
+      ...(to !== undefined && { to }),
+    };
+  }, [fromDay, toDay, timeZone]);
+
+  // Pages loaded so far, and the cursor of the one being requested.
+  const [pages, setPages] = useState<OrderTimelineRow[][]>([]);
+  const [cursor, setCursor] = useState<TimelineCursor | null>(null);
+  const rangeKey = `${range.from ?? ''}|${range.to ?? ''}|${paperContext}`;
+  useEffect(() => {
+    setPages([]);
+    setCursor(null);
+  }, [rangeKey]);
+
+  const input = useMemo(
+    () => ({
+      limit: PAGE_SIZE,
+      ...range,
+      ...(cursor && { before: cursor.before, seen: cursor.seen }),
+    }),
+    [range, cursor],
+  );
+  const result = useGraphQL<OrderTimelineData>(
+    'getOrderTimeline',
+    GraphQlQuery.getOrderTimeline(input),
+    { paperContext, staleTime: 30_000 },
+  );
+  const ok = result.data?.status === 'OK';
+  const page = ok ? result.data?.data : undefined;
+  const pageIndex = pages.length;
+  useEffect(() => {
+    if (!page?.rows) return;
+    setPages((prev) =>
+      prev.length === pageIndex ? [...prev, page.rows] : prev,
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page]);
+  const rows = useMemo(() => pages.flat(), [pages]);
+  const next = page?.next ?? null;
+  const loading = result.isFetching;
+
+  const loadMore = useCallback(() => {
+    if (next) setCursor(next);
+  }, [next]);
+
+  const [exporting, setExporting] = useState(false);
+  const exportCsv = useCallback(async () => {
+    const token = useAuthStore.getState().tokens?.accessToken;
+    if (!token) {
+      toast.error('Please log in again.');
+      return;
+    }
+    setExporting(true);
+    try {
+      const base =
+        import.meta.env['VITE_API_ENDPOINT'] || 'http://localhost:4000';
+      const qs = new URLSearchParams();
+      if (range.from !== undefined) qs.set('from', String(range.from));
+      if (range.to !== undefined) qs.set('to', String(range.to));
+      const res = await fetch(
+        `${base.endsWith('/') ? base : `${base}/`}api/orderTimeline/export?${qs}`,
+        { headers: { token, 'paper-context': String(paperContext) } },
+      );
+      if (!res.ok) {
+        toast.error(
+          res.status === 429
+            ? 'An export is already running. Try again when it finishes.'
+            : 'Export failed.',
+        );
+        return;
+      }
+      const blob = await res.blob();
+      // Content-Disposition is not exposed cross-origin: name it here.
+      const name = `gainium-fills-${[fromDay, toDay].filter(Boolean).join('_to_') || new Date().toISOString().slice(0, 10)}.csv`;
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    } catch {
+      toast.error('Export failed.');
+    } finally {
+      setExporting(false);
+    }
+  }, [range, paperContext, fromDay, toDay]);
+
+  const hide = (s: string) => (privacyMode ? '***' : s);
+  const columns = useMemo<ColumnDef<OrderTimelineRow>[]>(
+    () => [
+      {
+        accessorKey: 'time',
+        header: 'Time',
+        enableSorting: false,
+        cell: ({ row }) => {
+          const d = new Date(row.original.time);
+          return (
+            <div className="text-sm whitespace-nowrap">
+              <div>{d.toLocaleDateString(undefined, { timeZone })}</div>
+              <div className="text-xs text-muted-foreground">
+                {d.toLocaleTimeString(undefined, { timeZone })}
+              </div>
+            </div>
+          );
+        },
+      },
+      {
+        accessorKey: 'botName',
+        header: 'Bot',
+        enableSorting: false,
+        cell: ({ row }) => {
+          const r = row.original;
+          return (
+            <div className="flex flex-col gap-0.5 min-w-0">
+              {r.botName ? (
+                <Link
+                  to={timelineBotRoute(r)}
+                  className="text-sm text-primary hover:underline truncate"
+                >
+                  {r.botName}
+                </Link>
+              ) : null}
+              <div className="flex items-center gap-1">
+                {r.botKind ? (
+                  <BotTypeChip
+                    botType={CHIP_TYPE[r.botKind]}
+                    size="xs"
+                    chipStyle="soft"
+                    {...(r.botKind === 'signal' && { label: 'Signal' })}
+                  />
+                ) : null}
+                {r.leg ? (
+                  <span className="text-xs text-muted-foreground">{r.leg}</span>
+                ) : null}
+              </div>
+            </div>
+          );
+        },
+      },
+      {
+        id: 'pair',
+        header: 'Pair',
+        enableSorting: false,
+        cell: ({ row }) => (
+          <CoinPair
+            baseAsset={row.original.baseAsset}
+            quoteAsset={row.original.quoteAsset}
+            iconSize="sm"
+            showText={true}
+            textVariant="symbol"
+            layout="horizontal"
+            className="justify-start"
+          />
+        ),
+      },
+      {
+        accessorKey: 'side',
+        header: 'Side',
+        enableSorting: false,
+        cell: ({ row }) => (
+          <BuySellChip side={row.original.side} size="sm" showIcon={true} />
+        ),
+      },
+      {
+        accessorKey: 'typeOrder',
+        header: 'Role',
+        enableSorting: false,
+        cell: ({ row }) => {
+          const r = row.original;
+          return (
+            <div className="text-sm whitespace-nowrap">
+              <div>{ROLE_LABEL[r.typeOrder] ?? r.typeOrder}</div>
+              <div className="text-xs text-muted-foreground">
+                {r.type}
+                {r.partial ? ' · partial' : ''}
+              </div>
+            </div>
+          );
+        },
+      },
+      {
+        accessorKey: 'price',
+        header: 'Price',
+        enableSorting: false,
+        cell: ({ row }) => (
+          <div className="text-right text-sm whitespace-nowrap">
+            {formatPairPrice(row.original.price)} {row.original.quoteAsset}
+          </div>
+        ),
+      },
+      {
+        accessorKey: 'qty',
+        header: 'Amount',
+        enableSorting: false,
+        cell: ({ row }) => (
+          <div className="text-right text-sm whitespace-nowrap">
+            {hide(formatAssetAmount(row.original.qty))} {row.original.baseAsset}
+          </div>
+        ),
+      },
+      {
+        accessorKey: 'value',
+        header: 'Value',
+        enableSorting: false,
+        cell: ({ row }) => (
+          <div className="text-right text-sm whitespace-nowrap">
+            {hide(
+              row.original.value.toLocaleString('en-US', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+              }),
+            )}{' '}
+            {row.original.quoteAsset}
+          </div>
+        ),
+      },
+      {
+        accessorKey: 'fee',
+        header: 'Fee',
+        enableSorting: false,
+        cell: ({ row }) => {
+          const r = row.original;
+          if (r.fee === null) return null;
+          return (
+            <div className="text-right text-sm text-muted-foreground whitespace-nowrap">
+              {hide(formatAssetAmount(r.fee))} {r.feeAsset ?? ''}
+            </div>
+          );
+        },
+      },
+      {
+        accessorKey: 'exchange',
+        header: 'Exchange',
+        enableSorting: false,
+        cell: ({ row }) => (
+          <ExchangeChip
+            exchangeId={row.original.exchangeUUID}
+            size="sm"
+            layout="stacked"
+            chipStyle="soft"
+          />
+        ),
+      },
+    ],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [timeZone, privacyMode],
+  );
+
+  const firstLoad = loading && rows.length === 0;
+
+  const controls = (
+    <div className="flex flex-wrap items-center gap-xs">
+      <DateInput
+        value={fromDay}
+        onChange={setFromDay}
+        clearable
+        placeholder="From"
+        {...(toDay && { max: toDay })}
+        containerClassName="w-40"
+        aria-label="From day"
+      />
+      <DateInput
+        value={toDay}
+        onChange={setToDay}
+        clearable
+        placeholder="To"
+        {...(fromDay && { min: fromDay })}
+        containerClassName="w-40"
+        aria-label="To day"
+      />
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={exportCsv}
+        disabled={exporting}
+        title="Download every fill in the range as CSV"
+      >
+        {exporting ? (
+          <Loader2 className="h-4 w-4 animate-spin" />
+        ) : (
+          <Download className="h-4 w-4" />
+        )}
+        Export
+      </Button>
+    </div>
+  );
+
+  return (
+    <div className="h-full flex flex-col gap-sm">
+      <div className="flex-1 overflow-hidden">
+        {firstLoad ? (
+          <div className="flex h-64 items-center justify-center">
+            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+          </div>
+        ) : (
+          <DataTable<OrderTimelineRow, unknown>
+            tableId={TABLE_ID}
+            columns={columns}
+            data={rows}
+            getRowId={(r) => r.id}
+            enableSorting={false}
+            enableColumnFilters={false}
+            enableGlobalFilter={false}
+            enableColumnVisibility={true}
+            enableColumnReordering={false}
+            enableGrouping={false}
+            enableCardView={false}
+            showPagination={false}
+            firstToolbarActions={controls}
+            emptyMessage="No fills found"
+            emptyContent={
+              <EmptyState
+                size="page"
+                icon={<History className="w-6 h-6" />}
+                title={
+                  result.data?.status === 'NOTOK'
+                    ? 'Could not load fills'
+                    : 'No fills yet'
+                }
+                description={
+                  result.data?.status === 'NOTOK'
+                    ? (result.data.reason ?? '')
+                    : 'Orders your bots fill show up here.'
+                }
+              />
+            }
+            className="h-full"
+          />
+        )}
+      </div>
+      {next && rows.length > 0 ? (
+        <div className="flex justify-center pb-sm">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={loadMore}
+            disabled={loading}
+          >
+            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+            Load more
+          </Button>
+        </div>
+      ) : null}
+    </div>
+  );
+};
+
+export default OrderTimeline;

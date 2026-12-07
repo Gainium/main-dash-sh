@@ -526,6 +526,55 @@ export const otherQueries = {
     return { query };
   },
 
+  /** Every fill of every bot, newest first, one keyset page (main-app spec 391). */
+  getOrderTimeline: (input: {
+    limit?: number;
+    before?: number;
+    seen?: string[];
+    from?: number;
+    to?: number;
+  }) => {
+    const query = `query getOrderTimeline($input:getOrderTimelineInput) {
+        getOrderTimeline(input: $input) {
+            status
+            reason
+            data {
+                rows {
+                    id
+                    time
+                    botId
+                    botName
+                    botKind
+                    leg
+                    parentBotId
+                    dealId
+                    symbol
+                    baseAsset
+                    quoteAsset
+                    side
+                    type
+                    typeOrder
+                    status
+                    partial
+                    price
+                    qty
+                    value
+                    fee
+                    feeAsset
+                    exchange
+                    exchangeUUID
+                }
+                next {
+                    before
+                    seen
+                }
+            }
+        }
+    }`;
+    const variables = { input };
+    return { query, variables };
+  },
+
   getLatestOrders: (input?: { page?: number }) => {
     const query = `query getLatestOrders($input:getLatestOrdersInput) {
         getLatestOrders(input: $input) {
