@@ -57,7 +57,7 @@
     "@tanstack/react-table": "^8.21.3",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
-    "dompurify": "3.4.17",
+    "dompurify": "3.5.1",
     "dotenv": "^17.2.3",
     "ethers": "^6.16.0",
     "events": "^3.3.0",
@@ -75,7 +75,7 @@
     "react-markdown": "^10.1.0",
     "react-qr-code": "^2.2.0",
     "react-resizable-panels": "^3.0.6",
-    "react-router-dom": "^7.9.6",
+    "react-router-dom": "^7.18.5",
     "recharts": "^3.5.1",
     "remark-gfm": "^4.0.1",
     "socket.io-client": "^4.8.1",
@@ -120,6 +120,9 @@
   "overrides": {
     "@nktkas/hyperliquid": {
       "valibot": "1.4.2"
-    }
+    },
+    "cross-spawn": "^7.1.1",
+    "terser": "^5.51.3",
+    "ws": "^8.23.0"
   }
 }
