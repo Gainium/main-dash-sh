@@ -25,6 +25,7 @@ import type {
   SignalLogEntry,
   SignalLogFilter,
 } from '@/types/signalBot';
+import { betaBadge, useBetaFeature } from './useBetaProgram';
 import { useGraphQL } from './useGraphQL';
 
 export const SIGNAL_QUERY_KEYS = [
@@ -85,6 +86,21 @@ export function useSignalBotsAccess(): {
 /** `!IS_CLOUD || signalBotsAccess` — gates the wizard entry, nav and routes. */
 export function useCanUseSignalBots(): boolean {
   return useSignalBotsAccess().allowed;
+}
+
+/**
+ * Sidebar visibility (spec 395): users with access, plus everyone on cloud
+ * while the beta is self-serve (the page offers Join).
+ */
+export function useSignalBotsNavVisible(): boolean {
+  const { allowed } = useSignalBotsAccess();
+  const { feature } = useBetaFeature('signal');
+  return allowed || (feature?.status === 'beta' && feature.selfServe);
+}
+
+/** The "Beta" chip on the Signal Bots nav entry while the feature is in beta. */
+export function useSignalBotsNavBadge() {
+  return betaBadge(useBetaFeature('signal').feature);
 }
 
 /**

@@ -47,7 +47,7 @@ const SignalBotNewBody: React.FC = () => {
 };
 
 const SignalBotNew: React.FC = () => (
-  <SignalAccessGuard>
+  <SignalAccessGuard live="create">
     <MainLayout
       pageTitle="Signal Bot - New"
       activePage="/signal/new"

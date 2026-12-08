@@ -1,7 +1,8 @@
 /**
  * Signal Bot nav registration (main-app spec 347). Call once at boot from
- * `main.tsx` (sh and cloud). The entries are hidden unless the user may use
- * Signal Bots (`!IS_CLOUD || signalBotsAccess`).
+ * `main.tsx` (sh and cloud). On cloud the entries show for users with access
+ * and, while the beta is self-serve, for everyone (the page offers Join), with
+ * a Beta chip until the feature is released (main-app spec 395).
  *
  * Registered at boot rather than listed in the nav configs because the access
  * hook reaches the auth/ui stores, and `uiStore` itself imports the V2 nav
@@ -11,7 +12,10 @@ import { Plus } from 'lucide-react';
 
 import { registerNavigationItem } from '@/components/layout/navigationConfig';
 import { registerNavigationGroup } from '@/components/layout/NavigationSidebarV2/navigationConfig';
-import { useCanUseSignalBots } from '@/hooks/useSignalBots';
+import {
+  useSignalBotsNavBadge,
+  useSignalBotsNavVisible,
+} from '@/hooks/useSignalBots';
 import { getBotTypeIcon } from '@/utils/botUtils';
 
 import { SignalBotsNavList } from './SignalBotsNavList';
@@ -31,7 +35,8 @@ export function registerSignalBots(): void {
       icon: <SignalIcon className="w-3 h-3" />,
       label: 'Signal Bots',
       href: '/signal',
-      useIsVisible: useCanUseSignalBots,
+      useIsVisible: useSignalBotsNavVisible,
+      useBadge: useSignalBotsNavBadge,
       // The › submenu lists the user's Signal Bots (no Backtests: signal
       // bots have none).
       submenu: SignalBotsNavList,
@@ -54,7 +59,8 @@ export function registerSignalBots(): void {
       label: 'Signal Bots',
       href: '/signal',
       icon: <SignalIcon />,
-      useIsVisible: useCanUseSignalBots,
+      useIsVisible: useSignalBotsNavVisible,
+      useBadge: useSignalBotsNavBadge,
     },
     { before: 'hedgeDcaBots' }
   );

@@ -2,6 +2,7 @@
 // Trading context removed from V2 left sidebar per user request
 // Logo removed as per request - do not render at top of V2 left sidebar
 import { Badge } from '@/components/ui/badge';
+import { NavBadgeGate } from '../NavBadgeGate';
 import { TruncatedText } from '@/components/ui/TruncatedText';
 import { linkTo } from '@/lib/demoMode';
 import { logger } from '@/lib/loggerInstance';
@@ -281,18 +282,22 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                     </div>
                   )}
 
-                  {group.badge && (
+                  <NavBadgeGate
+                    badge={group.badge}
+                    useBadge={group.useBadge}
+                    render={(badge) => (
                     <Badge
                       variant={
-                        group.badge.variant === 'beta'
+                        badge.variant === 'beta'
                           ? 'destructive'
                           : 'secondary'
                       }
                       className="absolute -top-1 -right-1 text-xs px-1 py-0 h-4"
                     >
-                      {group.badge.text}
+                      {badge.text}
                     </Badge>
-                  )}
+                    )}
+                  />
 
                   {group.hasSecondaryPanel && (
                     <ChevronRight

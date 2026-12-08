@@ -29,6 +29,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import WebhooksDisabledWarning from '@/components/webhook/WebhooksDisabledWarning';
 import { InfoIcon, Tooltip } from '@/components/ui/tooltip';
 import { useLatestPrices } from '@/hooks/useLatestPrices';
 import {
@@ -271,6 +272,7 @@ export const SignalWebhookPanel: React.FC<SignalWebhookPanelProps> = ({
 
   return (
     <div className="space-y-md" data-testid="signal-webhook-panel">
+      <WebhooksDisabledWarning />
       <div className="space-y-md">
         <div className="space-y-xs">
           <div className="flex items-center gap-xs text-sm font-medium">

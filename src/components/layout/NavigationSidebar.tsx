@@ -28,6 +28,7 @@ import {
   useUserSessionsStore,
 } from '../../stores/userSessionsStore';
 import { Badge } from '../ui/badge';
+import { NavBadgeGate } from './NavBadgeGate';
 import { NavVisibilityGate } from './NavVisibilityGate';
 import { Button } from '../ui/button';
 import { InputDialog } from '../ui/confirmation-dialog';
@@ -1212,24 +1213,29 @@ const NavigationSidebar: React.FC<NavigationSidebarProps> = ({
                                         </span>
                                       </a>
                                     )}
-                                    {item.badge && (
+                                    <NavBadgeGate
+                                      badge={item.badge}
+                                      useBadge={item.useBadge}
+                                      render={(badge) => (
                                       <Badge
                                         variant={
-                                          item.badge.variant === 'pro'
+                                          badge.variant === 'pro'
                                             ? 'secondary'
                                             : 'secondary'
                                         }
                                         className={`text-xs px-1.5 py-0.5 border-0 font-medium ${
-                                          item.badge.variant === 'pro'
+                                          badge.variant === 'pro'
                                             ? 'gradient-brand hover:opacity-90 text-card-foreground'
-                                            : item.badge.variant === 'default'
+                                            : badge.variant === 'default' ||
+                                                badge.variant === 'beta'
                                               ? 'bg-primary text-primary-foreground'
                                               : 'bg-muted-foreground/70 hover:bg-muted text-card-foreground'
                                         }`}
                                       >
-                                        {item.badge.text}
+                                        {badge.text}
                                       </Badge>
-                                    )}
+                                      )}
+                                    />
                                     {hasSubmenu && (
                                       <button
                                         onClick={(e) => {

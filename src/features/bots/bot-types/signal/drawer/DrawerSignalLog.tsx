@@ -17,6 +17,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Tooltip } from '@/components/ui/tooltip';
+import WebhooksDisabledWarning from '@/components/webhook/WebhooksDisabledWarning';
 import { BotEventsFilterBar } from '@/components/widgets/bots/drawer/BotEventsFilterBar';
 import { DrawerSection } from '@/components/widgets/bots/drawer/DrawerSection';
 import {
@@ -177,6 +178,7 @@ export const DrawerSignalLog: React.FC<DrawerSignalLogProps> = ({
       bare
     >
       <div className="@container flex h-full w-full flex-col" data-testid="signal-log">
+        <WebhooksDisabledWarning className="mb-sm" />
         <BotEventsFilterBar<SignalLogOutcome>
           filters={filters}
           pairOptions={pairOptions}

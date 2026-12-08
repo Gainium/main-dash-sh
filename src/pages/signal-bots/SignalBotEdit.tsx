@@ -71,7 +71,7 @@ const SignalBotEditBody: React.FC<{ id: string }> = ({ id }) => {
 const SignalBotEdit: React.FC = () => {
   const { id = '' } = useParams<{ id: string }>();
   return (
-    <SignalAccessGuard>
+    <SignalAccessGuard live="edit">
       <MainLayout
         pageTitle="Signal Bot - Edit"
         activePage="/signal"

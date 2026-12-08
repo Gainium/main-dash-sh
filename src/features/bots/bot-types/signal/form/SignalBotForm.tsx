@@ -30,6 +30,7 @@ import {
   Target,
   TrendingUp,
 } from 'lucide-react';
+import WebhooksDisabledWarning from '@/components/webhook/WebhooksDisabledWarning';
 import React from 'react';
 
 import { mapWidgetMenuItemsToPanelMenu } from '@/components/bots/panels/menuUtils';
@@ -1452,6 +1453,7 @@ export const SignalBotForm: React.FC<SignalBotFormProps> = ({
           className="custom-scrollbar h-full overflow-y-auto px-2"
         >
           <fieldset className="m-0 min-w-0 space-y-md border-0 p-0 pb-2">
+            <WebhooksDisabledWarning />
             {SECTIONS.map((section) => {
               const on = sectionOn(section);
               const isCollapsed = section.toggle

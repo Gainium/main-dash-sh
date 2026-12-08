@@ -31,8 +31,10 @@ export interface NavigationItem {
   isActive?: boolean;
   badge?: {
     text: string;
-    variant?: 'default' | 'secondary' | 'destructive' | 'outline' | 'pro';
+    variant?: 'default' | 'secondary' | 'destructive' | 'outline' | 'pro' | 'beta';
   };
+  /** Runtime badge (a React hook); wins over `badge` when it returns one. */
+  useBadge?: () => NavigationItem['badge'] | undefined;
   action?:
     | {
         icon: React.ReactNode;

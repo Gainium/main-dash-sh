@@ -23,6 +23,8 @@ export interface NavigationGroup {
     text: string;
     variant?: 'default' | 'pro' | 'beta';
   };
+  /** Runtime badge (a React hook); wins over `badge` when it returns one. */
+  useBadge?: () => NavigationGroup['badge'] | undefined;
   /**
    * Optional runtime visibility (a React hook, called once per render of the
    * entry). Returns false to hide the entry everywhere the sidebar lists it.

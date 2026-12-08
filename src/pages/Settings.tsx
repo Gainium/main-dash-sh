@@ -2,6 +2,7 @@ import { IS_CLOUD } from '@/config/mode';
 import { InlineError } from '@/components/ui/inline-error';
 import { useIsReadOnly } from '@/lib/demoMode';
 import { Slot } from '@/lib/extensions';
+import BetaProgramsSettings from '@/components/beta/BetaProgramsSettings';
 import { useIsCompactSpacing } from '@/hooks/useSpacing';
 import {
   AlertTriangle,
@@ -10,6 +11,7 @@ import {
   ChevronRight,
   Copy,
   Database,
+  FlaskConical,
   Download,
   Edit,
   Eye,
@@ -268,6 +270,11 @@ const settingsSections: SettingsSection[] = [
   // section rather than surfacing an empty tab.
   ...(IS_CLOUD
     ? [
+        {
+          id: 'beta-programs',
+          title: 'Beta Programs',
+          icon: <FlaskConical className="w-4 h-4" />,
+        },
         {
           id: 'saved-data',
           title: 'Local Data',
@@ -2545,6 +2552,12 @@ const Settings: React.FC = () => {
         return renderConnectedApps();
       case 'saved-data':
         return renderSavedData();
+      case 'beta-programs':
+        return (
+          <div className="max-w-4xl">
+            <BetaProgramsSettings />
+          </div>
+        );
       case 'danger-zone':
         return renderDangerZone();
       default:
