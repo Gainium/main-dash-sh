@@ -425,11 +425,35 @@ export const summarizeExecution = (
   value: OrderExecution,
   trigger: ExecutionTrigger,
   /** A limit at a chosen price instead of the current one (manual close). */
-  limitPrice?: number
+  limitPrice?: number,
+  /**
+   * Add / reduce funds held by the bot until price reaches this. Nothing is
+   * on the exchange or reserved before then, so the order starts there.
+   */
+  triggerPrice?: number
 ): string[] => {
   const e = normalizeExecution(value);
   const w = STAGE_WORDS[stage];
-  const when = w.when(trigger);
+  const when = triggerPrice
+    ? `When price reaches ${triggerPrice}`
+    : w.when(trigger);
+  const lines = summarizeExecutionLines(e, w, when, trigger, stage, limitPrice);
+  return triggerPrice
+    ? [
+        ...lines,
+        'Until then nothing is placed on the exchange and no balance is reserved, so it may fill past this price, and it fails if the balance has been used meanwhile.',
+      ]
+    : lines;
+};
+
+const summarizeExecutionLines = (
+  e: OrderExecution,
+  w: StageWords,
+  when: string,
+  trigger: ExecutionTrigger,
+  stage: ExecutionStage,
+  limitPrice?: number
+): string[] => {
   const nothingRests =
     trigger === 'level' ? 'Nothing rests in the order book beforehand. ' : '';
   const timeout = (from: string) =>

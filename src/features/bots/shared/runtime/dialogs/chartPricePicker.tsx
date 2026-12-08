@@ -5,7 +5,27 @@
 // provides the context; a field reads it and offers a pick button only when a
 // chart is there. Without a provider nothing changes.
 import type { ChartPickerCoordinates } from '@/components/widgets/shared/TradingViewChart/TVChartPicker';
-import type { ChartOrderLine } from '@/types';
+import type { ChartOrderLine, FundsTrigger } from '@/types';
+
+/**
+ * A deal's add / reduce funds waiting for a price, as dotted chart lines.
+ * Adding to a long buys and reducing it sells; a short is the other way.
+ */
+export const fundsTriggerChartLines = (
+  triggers: FundsTrigger[] | null | undefined,
+  long: boolean
+): ChartOrderLine[] =>
+  (triggers ?? [])
+    .filter((t) => t.triggerPrice > 0)
+    .map((t) => ({
+      price: t.triggerPrice,
+      side: (t.kind === 'add') === long ? 'buy' : 'sell',
+      qty: 0,
+      label: t.kind === 'add' ? 'Add funds trigger' : 'Reduce funds trigger',
+      lineStyle: 'dotted' as const,
+      opacity: 0.8,
+      isDraggable: false,
+    }));
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
 export interface ChartPriceDraft {

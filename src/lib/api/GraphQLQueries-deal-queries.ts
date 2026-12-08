@@ -1080,6 +1080,7 @@ export const dealQueries = {
       asset: OrderSizeTypeEnum;
       type?: AddFundsTypeEnum;
       execution?: OrderExecution;
+      triggerPrice?: string;
     } & Partial<Bot['settings']>
   ) => {
     const query = `mutation addDealFunds($input: addDealFundsInput!) {
@@ -1102,6 +1103,7 @@ export const dealQueries = {
       limitPrice?: string;
       asset: OrderSizeTypeEnum;
       type?: AddFundsTypeEnum;
+      triggerPrice?: string;
     } & Partial<Bot['settings']>
   ) => {
     const query = `mutation reduceDealFunds($input: addDealFundsInput!) {

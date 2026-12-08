@@ -3,7 +3,10 @@
 // deal), its action bar with inline forms, and the chart price picker; each
 // drawer only wires its own chart to it (see DealDetailActions.tsx).
 import type { DealDetailTrade } from '@/components/trades/TradeDetailContent';
-import { useChartPricePickerHost } from '@/features/bots/shared/runtime/dialogs/chartPricePicker';
+import {
+  fundsTriggerChartLines,
+  useChartPricePickerHost,
+} from '@/features/bots/shared/runtime/dialogs/chartPricePicker';
 import type { DealActionSurfaceId } from '@/features/deals/actions/dealActionRegistry';
 import { dealKindOfTrade, type DealRef } from '@/features/deals/actions/dealRef';
 import { useDealActionHost } from '@/features/deals/actions/useDealActionHost';
@@ -154,7 +157,24 @@ export function useDealDetailView({
     presentation: 'inline',
     ...(onEdit ? { onEdit: () => onEdit() } : {}),
   });
-  const picker = useChartPricePickerHost();
+  const pickerHost = useChartPricePickerHost();
+  // Add / reduce funds waiting for a price, drawn next to the drafts so every
+  // chart that shows this deal shows where they will start.
+  const rawTriggers = (rawDeal as DCADeals | null | undefined)?.fundsTriggers;
+  const long = isLongStrategy(trade.strategy);
+  const triggerLines = useMemo(
+    () => fundsTriggerChartLines(rawTriggers, long),
+    [rawTriggers, long]
+  );
+  // Kept stable while nothing changes: the chart panels are memoized on it.
+  const lines = useMemo(
+    () =>
+      triggerLines.length
+        ? [...pickerHost.lines, ...triggerLines]
+        : pickerHost.lines,
+    [pickerHost.lines, triggerLines]
+  );
+  const picker = { ...pickerHost, lines };
 
   // A view reused for another deal (the bot drawer's) must not keep the
   // previous deal's form open.

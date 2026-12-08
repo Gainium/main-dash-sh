@@ -32,6 +32,7 @@ import {
   StrategyEnum,
   type AddFundsSettings,
   type DCAGrid,
+  type FundsTrigger,
   type PendingAddFundsEntry,
   type TransactionChart,
 } from '../../types';
@@ -95,6 +96,12 @@ interface DealOrdersSectionProps {
   pendingAddFunds?: PendingAddFundsEntry[];
   /** Deal's pending manual "reduce funds" requests (see `pendingAddFunds`). */
   pendingReduceFunds?: PendingFundsEntry[];
+  /**
+   * Add / reduce funds waiting for a price. Nothing is on the exchange, so
+   * they are listed apart from the orders; cancelling one goes through
+   * `cancelPendingAddFundsDealOrder` with the trigger's id.
+   */
+  fundsTriggers?: FundsTrigger[];
   /**
    * When set, the NEXT DCA-order row gets an "Execute now" action that fills
    * that level at market instead of waiting for its price. The parent owns the
@@ -470,8 +477,17 @@ export const DealOrdersSection: React.FC<DealOrdersSectionProps> = ({
   strategy = StrategyEnum.long,
   pendingAddFunds = [],
   pendingReduceFunds = [],
+  fundsTriggers: _fundsTriggers = [],
   baseAsset: baseAssetProp,
 }) => {
+  const [cancelTriggerTarget, setCancelTriggerTarget] =
+    useState<FundsTrigger | null>(null);
+  // Cancelled here, until the deal refresh stops returning them.
+  const [droppedTriggers, setDroppedTriggers] = useState<string[]>([]);
+  const fundsTriggers = useMemo(
+    () => _fundsTriggers.filter((t) => !droppedTriggers.includes(t.id)),
+    [_fundsTriggers, droppedTriggers]
+  );
   const [cancelTarget, setCancelTarget] = useState<OrderRowModel | null>(null);
   const [buyRestOpen, setBuyRestOpen] = useState(false);
   const buyBaseRemainder = useBuyDealBaseRemainder();
@@ -952,6 +968,94 @@ export const DealOrdersSection: React.FC<DealOrdersSectionProps> = ({
     [isOrderCancellable, isCanceling]
   );
 
+  const handleConfirmCancelTrigger = async () => {
+    const t = cancelTriggerTarget;
+    setCancelTriggerTarget(null);
+    if (!t) return;
+    try {
+      await cancelPendingOrder({ dealId, botId, orderId: t.id });
+      setDroppedTriggers((prev) => [...prev, t.id]);
+      toast.success('Trigger cancelled');
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : 'Failed to cancel the trigger'
+      );
+    }
+  };
+
+  const quoteAssetOfDeal =
+    _pendingOrders.find((o) => o.quoteAsset)?.quoteAsset ||
+    _completedOrders.find((o) => o.quoteAsset)?.quoteAsset ||
+    '';
+  const triggersBlock =
+    fundsTriggers.length > 0 ? (
+      <div className="space-y-xs" data-testid="deal-funds-triggers">
+        <div className="flex items-center gap-xs text-sm font-medium">
+          <Clock className="h-4 w-4 text-muted-foreground" />
+          Waiting for price ({fundsTriggers.length})
+        </div>
+        {fundsTriggers.map((t) => {
+          const add = t.kind === 'add';
+          const unit = t.asset === 'base' ? baseAsset : quoteAssetOfDeal;
+          const amount =
+            t.type === 'perc'
+              ? `${t.qty}% of the position`
+              : `${t.qty ?? ''} ${unit}`.trim();
+          const mode =
+            t.executionMode === 'chase'
+              ? 'chasing limit'
+              : t.executionMode === 'split'
+                ? 'split order'
+                : 'market';
+          return (
+            <div
+              key={t.id}
+              className="flex flex-wrap items-center gap-xs rounded-lg border border-dashed border-border/70 bg-muted/10 px-sm py-xs text-sm"
+              data-testid="deal-funds-trigger"
+            >
+              {add ? (
+                <TrendingUp className="h-4 w-4 text-success" />
+              ) : (
+                <TrendingDown className="h-4 w-4 text-destructive" />
+              )}
+              <span className="font-medium">
+                {add ? 'Add funds' : 'Reduce funds'}
+              </span>
+              <span className="text-muted-foreground">{amount}</span>
+              <span className="text-muted-foreground">
+                · {mode} when price {t.direction === 'down' ? '≤' : '≥'}{' '}
+                <span className="font-mono text-foreground">
+                  {formatNumber(t.triggerPrice, true)}
+                </span>
+              </span>
+              <Badge variant="outline" className="text-xs">
+                Not on exchange
+              </Badge>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="ml-auto h-7"
+                disabled={isCanceling}
+                onClick={() => setCancelTriggerTarget(t)}
+              >
+                <XCircle className="mr-1 h-3.5 w-3.5" />
+                Cancel
+              </Button>
+            </div>
+          );
+        })}
+        <ConfirmationDialog
+          open={!!cancelTriggerTarget}
+          onOpenChange={(isOpen) => !isOpen && setCancelTriggerTarget(null)}
+          title="Cancel trigger"
+          description="The bot stops waiting for this price. Nothing was placed on the exchange, so nothing else changes."
+          confirmText="Cancel trigger"
+          cancelText="Keep it"
+          onConfirm={handleConfirmCancelTrigger}
+        />
+      </div>
+    ) : null;
+
   const header = (
     <div className="flex items-center gap-xs flex-wrap">
       <ShoppingCart className="w-5 h-5 text-muted-foreground" />
@@ -1024,6 +1128,7 @@ export const DealOrdersSection: React.FC<DealOrdersSectionProps> = ({
     return (
       <Card className="p-lg">
         <div className="mb-4">{header}</div>
+        {triggersBlock}
         <div className="text-center text-muted-foreground py-8">
           <ShoppingCart className="w-8 h-8 mx-auto mb-2 opacity-50" />
           <p>No orders found for this deal</p>
@@ -1052,6 +1157,7 @@ export const DealOrdersSection: React.FC<DealOrdersSectionProps> = ({
   return (
     <Card className="p-lg">
       {header}
+      {triggersBlock ? <div className="mt-md">{triggersBlock}</div> : null}
 
       <OrderCardContext.Provider value={cardContext}>
         <Tabs

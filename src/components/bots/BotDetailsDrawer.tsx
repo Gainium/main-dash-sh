@@ -2651,6 +2651,9 @@ const BotDetailsDrawerInner: React.FC<BotDetailsDrawerProps> = React.memo(
                         {...(rawDeal?.pendingReduceFunds && {
                           pendingReduceFunds: rawDeal.pendingReduceFunds,
                         })}
+                        {...(rawDeal?.fundsTriggers && {
+                          fundsTriggers: rawDeal.fundsTriggers,
+                        })}
                       />
                     </motion.div>
                     {/* Spacer so the last item clears the floating bottom nav. */}
@@ -2703,6 +2706,9 @@ const BotDetailsDrawerInner: React.FC<BotDetailsDrawerProps> = React.memo(
                         })}
                         {...(rawDeal?.pendingReduceFunds && {
                           pendingReduceFunds: rawDeal.pendingReduceFunds,
+                        })}
+                        {...(rawDeal?.fundsTriggers && {
+                          fundsTriggers: rawDeal.fundsTriggers,
                         })}
                       />
                     </motion.div>

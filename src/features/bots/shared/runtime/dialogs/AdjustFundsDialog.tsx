@@ -11,6 +11,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { InlineError } from '@/components/ui/inline-error';
 import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
 import {
   Select,
   SelectContent,
@@ -201,6 +202,13 @@ const COMBO_REDUCE_SCALE_TOOLTIP =
 
 const COMBO_AMOUNT_TOOLTIP =
   'An amount is spread over every DCA level: what the filled levels cost at today’s price plus what the pending levels will spend.';
+
+const WAIT_FOR_PRICE_TOOLTIPS_NOTE =
+  'Nothing is placed on the exchange and no balance is reserved until then, so your funds stay free. It may fill past the price in a fast move, and fails if the balance was used meanwhile.';
+const WAIT_FOR_PRICE_TOOLTIP: Record<'add' | 'reduce', string> = {
+  add: `The bot waits until price reaches your trigger, then adds the funds with the order type above. ${WAIT_FOR_PRICE_TOOLTIPS_NOTE}`,
+  reduce: `The bot waits until price reaches your trigger, then reduces the funds with the order type above. Nothing is placed on the exchange until then. It may fill past the price in a fast move.`,
+};
 
 const ORDER_TYPE_TOOLTIPS: Record<AdjustFundsDialogMode, string> = {
   add: 'Market fills immediately. Limit waits at your price until it fills. Chasing limit follows the price until it fills. Split order adds a large amount in several smaller orders.',
@@ -441,6 +449,15 @@ export const AdjustFundsDialog: React.FC<AdjustFundsDialogProps> = ({
     defaultSettings?.limitPrice ?? RESET_PAYLOAD.limitPrice
   );
   const limitPrice = limit.limitPrice;
+  // "Wait for a price": the request waits in the bot until price reaches the
+  // trigger, then runs with the chosen order type. Nothing is reserved until
+  // then. Not with a limit (it already waits at its own price), not for
+  // several deals at once (one price cannot fit them), not on Combo deals.
+  const [waitForPrice, setWaitForPrice] = React.useState(false);
+  // No market fallback: an empty trigger is "not set", never "now".
+  const trigger = useLimitPriceInput(open, null, '');
+  const triggerAllowed = !isCombo && !isBulk && execution.mode !== 'limit';
+  const useTrigger = triggerAllowed && waitForPrice;
   const pairLimits = usePairLimits(symbol, exchange, baseAsset, quoteAsset);
 
   // What caps this adjustment, in the unit the user is currently typing in.
@@ -482,7 +499,11 @@ export const AdjustFundsDialog: React.FC<AdjustFundsDialogProps> = ({
 
   // A limit order spends at its own price, so prefer it over the market feed.
   const conversionPrice =
-    useLimitPrice && Number(limitPrice) > 0 ? Number(limitPrice) : marketPrice;
+    useLimitPrice && Number(limitPrice) > 0
+      ? Number(limitPrice)
+      : useTrigger && trigger.value
+        ? trigger.value
+        : marketPrice;
 
   /**
    * `fundingFree` expressed in the unit currently being typed in. Same unit,
@@ -555,6 +576,7 @@ export const AdjustFundsDialog: React.FC<AdjustFundsDialogProps> = ({
       // UI-only, so it has no counterpart in defaultSettings to restore from;
       // a reopened dialog starts on a concrete amount.
       setPercentOfAvailable(false);
+      setWaitForPrice(false);
       setExecution(
         defaultSettings?.useLimitPrice
           ? EXECUTION_MODE_DEFAULTS.limit
@@ -598,6 +620,11 @@ export const AdjustFundsDialog: React.FC<AdjustFundsDialogProps> = ({
       return;
     }
 
+    if (useTrigger && !trigger.value) {
+      setFormError('Enter a trigger price greater than zero.');
+      return;
+    }
+
     if (useLimitPrice) {
       const normalizedLimit = sanitizeQuantity(limitPrice);
       const limitNumber = toNumber(normalizedLimit);
@@ -628,6 +655,9 @@ export const AdjustFundsDialog: React.FC<AdjustFundsDialogProps> = ({
       ...(!isCombo && (execution.mode === 'chase' || execution.mode === 'split')
         ? { execution }
         : {}),
+      ...(useTrigger && trigger.value
+        ? { triggerPrice: normalizeNumberString(trigger.limitPrice) }
+        : {}),
     };
 
     onConfirm(settings /* { settings, scope } */);
@@ -654,8 +684,19 @@ export const AdjustFundsDialog: React.FC<AdjustFundsDialogProps> = ({
         return 'Provide a valid limit price greater than zero.';
       }
     }
+    if (useTrigger && !trigger.value) {
+      return 'Enter a trigger price greater than zero.';
+    }
     return null;
-  }, [limitPrice, quantity, type, useLimitPrice, percentOfAvailable]);
+  }, [
+    limitPrice,
+    quantity,
+    type,
+    useLimitPrice,
+    percentOfAvailable,
+    useTrigger,
+    trigger.value,
+  ]);
 
   const outcome = React.useMemo<FundsOutcome | null>(() => {
     if (isBulk || !percentBasis || !conversionPrice || percentOfAvailable) {
@@ -916,6 +957,9 @@ export const AdjustFundsDialog: React.FC<AdjustFundsDialogProps> = ({
                   onChange={setExecution}
                   disabled={isProcessing}
                   limitPrice={useLimitPrice ? limit.value : undefined}
+                  {...(useTrigger && trigger.value
+                    ? { triggerPrice: trigger.value }
+                    : {})}
                   beforeFields={
                     useLimitPrice ? (
                       <LimitPriceField
@@ -928,6 +972,59 @@ export const AdjustFundsDialog: React.FC<AdjustFundsDialogProps> = ({
                         // Adding to a long buys; reducing it sells.
                         chartSide={(mode === 'reduce') === long ? 'sell' : 'buy'}
                       />
+                    ) : triggerAllowed ? (
+                      <div
+                        className="space-y-xs"
+                        data-testid="adjust-funds-trigger"
+                      >
+                        <div className="flex items-center gap-xs">
+                          <Switch
+                            id="adjust-funds-wait-for-price"
+                            size="sm"
+                            checked={waitForPrice}
+                            onCheckedChange={setWaitForPrice}
+                            disabled={isProcessing}
+                          />
+                          <Label htmlFor="adjust-funds-wait-for-price">
+                            Wait for a price
+                          </Label>
+                          <Tooltip
+                            tooltip={WAIT_FOR_PRICE_TOOLTIP[mode]}
+                            side="right"
+                          >
+                            <InfoIcon />
+                          </Tooltip>
+                        </div>
+                        {waitForPrice ? (
+                          <LimitPriceField
+                            id="adjust-funds-trigger-price"
+                            label="Trigger price"
+                            placeholder="Trigger price"
+                            marketPreset={false}
+                            input={trigger}
+                            marketPrice={marketPrice}
+                            quoteAsset={quoteAsset}
+                            disabled={isProcessing}
+                            chartLabel={
+                              mode === 'reduce'
+                                ? 'Reduce funds trigger'
+                                : 'Add funds trigger'
+                            }
+                            chartSide={
+                              (mode === 'reduce') === long ? 'sell' : 'buy'
+                            }
+                            hint={
+                              trigger.value && marketPrice
+                                ? trigger.value < marketPrice
+                                  ? 'Starts when price falls to this.'
+                                  : trigger.value > marketPrice
+                                    ? 'Starts when price rises to this.'
+                                    : 'This is the current price: it starts at once.'
+                                : undefined
+                            }
+                          />
+                        ) : null}
+                      </div>
                     ) : undefined
                   }
                 />
@@ -953,9 +1050,13 @@ export const AdjustFundsDialog: React.FC<AdjustFundsDialogProps> = ({
                 ) : null}
                 <OutcomeRow
                   label={
-                    buysNow
-                      ? 'Buys now'
-                      : 'Sells now'
+                    useTrigger
+                      ? buysNow
+                        ? 'Buys at trigger'
+                        : 'Sells at trigger'
+                      : buysNow
+                        ? 'Buys now'
+                        : 'Sells now'
                   }
                   {...(outcome.raisedToMinimum
                     ? { tooltip: RAISED_TO_MINIMUM_TOOLTIP }

@@ -38,6 +38,17 @@ interface LimitPriceFieldProps {
   chartLabel?: string;
   /** Side of the order, which colours the draft line. */
   chartSide?: "buy" | "sell";
+  /** Field label. */
+  label?: string;
+  /**
+   * Offer the "Market" preset (follow the live price). Off for a trigger
+   * price, where the current price would mean "now".
+   */
+  marketPreset?: boolean;
+  /** Shown under the field. */
+  hint?: React.ReactNode;
+  /** Shown in the empty box, before the quote asset. Default: "Current price". */
+  placeholder?: string;
 }
 
 /** Price box with Market / ±% quick buttons, shared by the manual-order dialogs. */
@@ -49,6 +60,10 @@ export const LimitPriceField: React.FC<LimitPriceFieldProps> = ({
   disabled,
   chartLabel = "Limit price",
   chartSide = "buy",
+  label = "Limit price",
+  marketPreset = true,
+  hint,
+  placeholder = "Current price",
 }) => {
   // A chart is only reachable while the form is drawn inline beside it; a
   // modal covers the chart, so a pick button there would lead nowhere.
@@ -92,7 +107,9 @@ export const LimitPriceField: React.FC<LimitPriceFieldProps> = ({
     () =>
       marketPrice
         ? [
-            { value: "market", label: "Market", price: `${marketPrice}` },
+            ...(marketPreset
+              ? [{ value: "market", label: "Market", price: `${marketPrice}` }]
+              : []),
             ...LIMIT_PRICE_PERCENTS.map((percent) => ({
               value: `${percent}`,
               label: `${percent > 0 ? "+" : ""}${percent}%`,
@@ -100,7 +117,7 @@ export const LimitPriceField: React.FC<LimitPriceFieldProps> = ({
             })),
           ]
         : [],
-    [marketPrice],
+    [marketPrice, marketPreset],
   );
   // "Market" is active while the price follows the market (untouched).
   const active = input.following
@@ -111,16 +128,14 @@ export const LimitPriceField: React.FC<LimitPriceFieldProps> = ({
 
   return (
     <div className="space-y-xs">
-      <Label htmlFor={id}>Limit price</Label>
+      <Label htmlFor={id}>{label}</Label>
       <div className="flex flex-wrap items-center gap-xs">
         <Input
           id={id}
           className="min-w-[110px] flex-1"
           value={input.limitPrice}
           onChange={(event) => input.setLimitPrice(event.target.value ?? "")}
-          placeholder={
-            quoteAsset ? `Current price (${quoteAsset})` : "Current price"
-          }
+          placeholder={quoteAsset ? `${placeholder} (${quoteAsset})` : placeholder}
           inputMode="decimal"
           disabled={disabled}
           aria-invalid={input.invalid || undefined}
@@ -172,6 +187,9 @@ export const LimitPriceField: React.FC<LimitPriceFieldProps> = ({
       {input.invalid && (
         <p className="text-xs text-destructive">Enter a price above 0.</p>
       )}
+      {hint && !input.invalid ? (
+        <p className="text-xs text-muted-foreground">{hint}</p>
+      ) : null}
     </div>
   );
 };

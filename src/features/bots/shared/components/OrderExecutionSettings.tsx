@@ -199,6 +199,11 @@ export interface OrderExecutionSettingsProps {
   limitPrice?: number;
   /** Extra fields shown right under the mode tabs, above the mode's own fields (manual close). */
   beforeFields?: React.ReactNode;
+  /**
+   * The order waits in the bot until price reaches this, then runs with the
+   * chosen mode (add / reduce funds). Changes the summary's "when".
+   */
+  triggerPrice?: number;
 }
 
 /**
@@ -219,6 +224,7 @@ export const OrderExecutionSettings: React.FC<OrderExecutionSettingsProps> = ({
   bare,
   limitPrice,
   beforeFields,
+  triggerPrice,
 }) => {
   const modes = availableExecutionModes(stage, trigger, modeContext);
   const showTimeout = limitTimeoutSupported(stage, trigger, modeContext);
@@ -430,7 +436,13 @@ export const OrderExecutionSettings: React.FC<OrderExecutionSettingsProps> = ({
       >
         <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         <div className="space-y-1">
-          {summarizeExecution(stage, current, trigger, limitPrice).map((line) => (
+          {summarizeExecution(
+            stage,
+            current,
+            trigger,
+            limitPrice,
+            triggerPrice
+          ).map((line) => (
             <p key={line}>{line}</p>
           ))}
         </div>

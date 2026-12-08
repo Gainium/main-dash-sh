@@ -2,6 +2,7 @@ import {
   BotTypesEnum,
   StrategyEnum,
   type AddFundsSettings,
+  type FundsTrigger,
   type DCAGrid,
   type PendingAddFundsEntry,
   type TransactionChart,
@@ -125,6 +126,7 @@ interface TradeDetailContentProps {
   strategy?: StrategyEnum;
   pendingAddFunds?: PendingAddFundsEntry[];
   pendingReduceFunds?: (AddFundsSettings & { id: string })[];
+  fundsTriggers?: FundsTrigger[];
 }
 
 /** The deal row a deal details view renders. */
@@ -143,6 +145,7 @@ export const TradeDetailContent: React.FC<TradeDetailContentProps> = ({
   strategy,
   pendingAddFunds,
   pendingReduceFunds,
+  fundsTriggers,
 }) => {
   // Execute next DCA — the deal-detail ladder is the one place that shows the
   // level being acted on, so the action is offered inline on that row.
@@ -670,6 +673,7 @@ export const TradeDetailContent: React.FC<TradeDetailContentProps> = ({
           {...(strategy && { strategy })}
           {...(pendingAddFunds && { pendingAddFunds })}
           {...(pendingReduceFunds && { pendingReduceFunds })}
+          {...(fundsTriggers && { fundsTriggers })}
           {...(baseAsset && { baseAsset })}
           {...(canShowExecuteNextDca && {
             onExecuteNextDca: () => setExecuteNextDcaOpen(true),

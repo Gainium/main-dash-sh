@@ -1275,6 +1275,17 @@ fixedSlPrice
                   id
                   type
                 }
+                fundsTriggers {
+                  id
+                  kind
+                  triggerPrice
+                  direction
+                  createdAt
+                  qty
+                  asset
+                  type
+                  executionMode
+                }
                 blockOrders {
                   price
                   qty

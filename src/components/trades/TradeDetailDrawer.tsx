@@ -410,6 +410,9 @@ export const TradeDetailDrawer: React.FC<TradeDetailDrawerProps> = ({
             {...(rawDeal?.pendingReduceFunds && {
               pendingReduceFunds: rawDeal.pendingReduceFunds,
             })}
+            {...(rawDeal?.fundsTriggers && {
+              fundsTriggers: rawDeal.fundsTriggers,
+            })}
           />
         </DetailDrawerBody>
       </DetailDrawerContent>

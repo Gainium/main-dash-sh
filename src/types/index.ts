@@ -3826,6 +3826,8 @@ export type DCADeals = {
   combo?: boolean;
   pendingAddFunds?: PendingAddFundsEntry[];
   pendingReduceFunds?: (AddFundsSettings & { id: string })[];
+  /** Add / reduce funds waiting for a price (nothing on the exchange). */
+  fundsTriggers?: FundsTrigger[] | null;
   /** Ladder levels the bot skipped and will not place by itself. */
   missedLevels?: { level: number; price: number; qty: number }[] | null;
   /**
@@ -3942,6 +3944,26 @@ export type AddFundsSettings = {
   type?: AddFundsTypeEnum;
   /** Add funds only: chasing limit or split (market / limit use the fields above). */
   execution?: OrderExecution;
+  /**
+   * Wait until price reaches this before adding / reducing: nothing goes to
+   * the exchange and no balance is reserved until then. Not with a limit.
+   */
+  triggerPrice?: string;
+};
+/**
+ * An add / reduce funds the bot holds until price reaches `triggerPrice`.
+ * `direction`: `down` fires at or below the price, `up` at or above it.
+ */
+export type FundsTrigger = {
+  id: string;
+  kind: 'add' | 'reduce';
+  triggerPrice: number;
+  direction: 'down' | 'up';
+  createdAt?: number | null;
+  qty?: string | null;
+  asset?: string | null;
+  type?: string | null;
+  executionMode?: string | null;
 };
 /**
  * A deal's pending "add funds" entry as the API returns it. `baseRemainder`
