@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.145.0] - 2026-12-08
+
+### Added
+
+- Self-serve betas: join a beta feature from its page, leave it from Settings → Beta Programs; Signal Bots shown in the menu with a Beta chip
+- Signal Bot form, webhook panel and signal log warn when webhook actions are disabled for the account
+
 ## [2.144.5] - 2026-12-08
 
 ### Added
