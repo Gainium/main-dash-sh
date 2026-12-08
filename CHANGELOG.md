@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.145.6] - 2026-12-08
+
+### Fixed
+
+- Every failure is a test that did not follow a deliberate pro
+
 ## [2.145.5] - 2026-12-08
 
 ### Fixed
