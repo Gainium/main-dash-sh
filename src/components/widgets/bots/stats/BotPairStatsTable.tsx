@@ -59,11 +59,19 @@ const durationCell = (v: number | undefined) =>
 
 type Col = ColumnDef<BotPairStatsRowVM>;
 
+interface Totals {
+  agg: 'sum' | 'average' | 'min' | 'max';
+  footer: (value: number) => React.ReactNode;
+  /** Some pairs carry no value for this metric (footer then shows n/m). */
+  mayLack?: boolean;
+}
+
 /** Numbers right-aligned, undefined ("not available") sorted last. */
 const num = (
   id: keyof BotPairStatsRowVM,
   header: string,
-  cell: (r: BotPairStatsRowVM) => React.ReactNode
+  cell: (r: BotPairStatsRowVM) => React.ReactNode,
+  totals?: Totals
 ): Col => ({
   id,
   accessorFn: (r) => r[id],
@@ -72,7 +80,30 @@ const num = (
   cell: ({ row }) => (
     <div className="text-right tabular-nums">{cell(row.original)}</div>
   ),
+  ...(totals && {
+    meta: {
+      enableTotalsRow: true,
+      totalsDefaultAggregation: totals.agg,
+      ...(totals.mayLack && { totalsMayLackValues: true }),
+    },
+    footerValue: (value: number) => (
+      <span className="font-bold tabular-nums">{totals.footer(value)}</span>
+    ),
+  }),
 });
+
+const usdFooter = (v: number) => (
+  <span
+    className={cn(
+      'font-bold',
+      v > 0 ? 'text-success' : v < 0 ? 'text-destructive' : undefined
+    )}
+  >
+    {formatCurrency(v)}
+  </span>
+);
+const countFooter = (v: number) => Math.round(v).toLocaleString();
+const percFooter = (v: number) => `${v.toFixed(2)}%`;
 
 const columns: Col[] = [
   {
@@ -89,18 +120,40 @@ const columns: Col[] = [
       />
     ),
   },
-  num('closedDeals', 'Deals', (r) => (
-    <>
-      {r.closedDeals}
-      <span className="ml-1 text-xs text-muted-foreground">
-        {r.wins}W / {r.losses}L
-      </span>
-    </>
-  )),
-  num('winRatePerc', 'Win rate', (r) => percCell(r.winRatePerc, false)),
-  num('realizedProfitUsd', 'Realized P&L', (r) => usdCell(r.realizedProfitUsd)),
-  num('roiPerc', 'Return on capital', (r) => percCell(r.roiPerc)),
-  num('avgProfitUsd', 'Avg P&L / deal', (r) => usdCell(r.avgProfitUsd)),
+  num(
+    'closedDeals',
+    'Deals',
+    (r) => (
+      <>
+        {r.closedDeals}
+        <span className="ml-1 text-xs text-muted-foreground">
+          {r.wins}W / {r.losses}L
+        </span>
+      </>
+    ),
+    { agg: 'sum', footer: countFooter }
+  ),
+  num('winRatePerc', 'Win rate', (r) => percCell(r.winRatePerc, false), {
+    agg: 'average',
+    footer: percFooter,
+    mayLack: true,
+  }),
+  num(
+    'realizedProfitUsd',
+    'Realized P&L',
+    (r) => usdCell(r.realizedProfitUsd),
+    { agg: 'sum', footer: usdFooter, mayLack: true }
+  ),
+  num('roiPerc', 'Return on capital', (r) => percCell(r.roiPerc), {
+    agg: 'average',
+    footer: percFooter,
+    mayLack: true,
+  }),
+  num('avgProfitUsd', 'Avg P&L / deal', (r) => usdCell(r.avgProfitUsd), {
+    agg: 'average',
+    footer: usdFooter,
+    mayLack: true,
+  }),
   num('profitFactor', 'Profit factor', (r) =>
     r.profitFactor === undefined
       ? DASH
@@ -108,32 +161,62 @@ const columns: Col[] = [
         ? r.profitFactor.toFixed(2)
         : '∞'
   ),
-  num('maxDrawdownPerc', 'Max drawdown', (r) =>
-    r.maxDrawdownPerc === undefined ? (
-      DASH
-    ) : (
-      <span className={r.maxDrawdownPerc > 0 ? 'text-loss' : undefined}>
-        {r.maxDrawdownPerc > 0 ? '-' : ''}
-        {r.maxDrawdownPerc.toFixed(2)}%
-      </span>
-    )
+  num(
+    'maxDrawdownPerc',
+    'Max drawdown',
+    (r) =>
+      r.maxDrawdownPerc === undefined ? (
+        DASH
+      ) : (
+        <span className={r.maxDrawdownPerc > 0 ? 'text-loss' : undefined}>
+          {r.maxDrawdownPerc > 0 ? '-' : ''}
+          {r.maxDrawdownPerc.toFixed(2)}%
+        </span>
+      ),
+    {
+      agg: 'max',
+      footer: (v) => (
+        <span className={v > 0 ? 'text-destructive' : undefined}>
+          {v > 0 ? '-' : ''}
+          {v.toFixed(2)}%
+        </span>
+      ),
+      mayLack: true,
+    }
   ),
-  num('peakCapitalUsd', 'Peak capital', (r) =>
-    usdCell(r.peakCapitalUsd, false)
-  ),
+  num('peakCapitalUsd', 'Peak capital', (r) => usdCell(r.peakCapitalUsd, false), {
+    agg: 'max',
+    footer: (v) => formatCurrency(v),
+    mayLack: true,
+  }),
   num('feesQuote', 'Fees', (r) =>
     r.feesQuote === undefined
       ? DASH
       : formatQuoteAmount(r.feesQuote, r.quoteAsset, 4)
   ),
-  num('avgDealDuration', 'Avg duration', (r) =>
-    durationCell(r.avgDealDuration)
+  num(
+    'avgDealDuration',
+    'Avg duration',
+    (r) => durationCell(r.avgDealDuration),
+    { agg: 'average', footer: (v) => formatDuration(v), mayLack: true }
   ),
-  num('maxDealDuration', 'Max duration', (r) =>
-    durationCell(r.maxDealDuration)
+  num(
+    'maxDealDuration',
+    'Max duration',
+    (r) => durationCell(r.maxDealDuration),
+    { agg: 'max', footer: (v) => formatDuration(v), mayLack: true }
   ),
-  num('openDeals', 'Open deals', (r) => r.openDeals ?? DASH),
-  num('unrealizedProfitUsd', 'Open P&L', (r) => usdCell(r.unrealizedProfitUsd)),
+  num('openDeals', 'Open deals', (r) => r.openDeals ?? DASH, {
+    agg: 'sum',
+    footer: countFooter,
+    mayLack: true,
+  }),
+  num(
+    'unrealizedProfitUsd',
+    'Open P&L',
+    (r) => usdCell(r.unrealizedProfitUsd),
+    { agg: 'sum', footer: usdFooter, mayLack: true }
+  ),
 ];
 
 const shortDate = (d: Date) =>

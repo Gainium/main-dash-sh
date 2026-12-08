@@ -24,11 +24,15 @@ import EmptyState from '@/components/ui/empty-state';
 import CoinPair from '@/components/widgets/shared/CoinPair';
 import { useAccountTimeZone } from '@/hooks/useAccountTimeZone';
 import { useGraphQL } from '@/hooks/useGraphQL';
+import { useLatestPrices } from '@/hooks/useLatestPrices';
 import { GraphQlQuery } from '@/lib/api';
+import { findUSDRate, type PriceData } from '@/lib/utils/unrealizedPnL';
 import { toast } from '@/lib/toast';
 import { useAuthStore } from '@/stores/authStore';
 import { BotTypesEnum, type OrderSlippageSource } from '@/types';
 import { formatAssetAmount, formatPairPrice } from '@/utils/formatters';
+import { formatUsdAsReporting } from '@/utils/reportingCurrency';
+import { bpsTone, formatPnlBps } from '@/utils/tradingCosts';
 import { getTzDayBounds } from '@/utils/timeUtils';
 
 export type TimelineBotKind =
@@ -256,6 +260,32 @@ export const OrderTimeline: React.FC<OrderTimelineProps> = ({
   );
 
   const hide = (s: string) => (privacyMode ? '***' : s);
+
+  // Rows are in their own pair's quote: footer totals convert each row to USD
+  // at the current rate and leave out rows the feed cannot price (n/m).
+  const prices = useLatestPrices() as PriceData[];
+  const quoteToUsd = useCallback(
+    (row: OrderTimelineRow, amount: number | null): number => {
+      if (amount === null || !Number.isFinite(amount)) return NaN;
+      if (amount === 0) return 0;
+      const rate = findUSDRate(
+        row.quoteAsset,
+        prices,
+        row.exchange as Parameters<typeof findUSDRate>[2],
+      );
+      return rate > 0 && Number.isFinite(rate) ? amount * rate : NaN;
+    },
+    [prices],
+  );
+  const usdFooter = useCallback(
+    (value: number) => (
+      <span className="font-bold">
+        {privacyMode ? '***' : formatUsdAsReporting(value)}
+      </span>
+    ),
+    [privacyMode],
+  );
+
   const columns = useMemo<ColumnDef<OrderTimelineRow>[]>(
     () => [
       {
@@ -403,6 +433,13 @@ export const OrderTimeline: React.FC<OrderTimelineProps> = ({
         accessorKey: 'value',
         header: 'Value',
         enableSorting: false,
+        meta: {
+          enableTotalsRow: true,
+          totalsDefaultAggregation: 'sum',
+          totalsMayLackValues: true,
+          totalsValueFn: (r: OrderTimelineRow) => quoteToUsd(r, r.value),
+        },
+        footerValue: usdFooter,
         cell: ({ row }) => (
           <div className="text-right text-sm whitespace-nowrap">
             {hide(
@@ -419,6 +456,14 @@ export const OrderTimeline: React.FC<OrderTimelineProps> = ({
         accessorKey: 'fee',
         header: 'Fee',
         enableSorting: false,
+        meta: {
+          enableTotalsRow: true,
+          totalsDefaultAggregation: 'sum',
+          // A venue fee in an asset the pair cannot price has no feeQuote.
+          totalsMayLackValues: true,
+          totalsValueFn: (r: OrderTimelineRow) => quoteToUsd(r, r.feeQuote),
+        },
+        footerValue: usdFooter,
         cell: ({ row }) => {
           const r = row.original;
           if (privacyMode && (r.feeQuote !== null || r.fee !== null))
@@ -442,6 +487,27 @@ export const OrderTimeline: React.FC<OrderTimelineProps> = ({
         accessorKey: 'slippageBps',
         header: 'Slippage',
         enableSorting: false,
+        meta: {
+          enableTotalsRow: true,
+          totalsDefaultAggregation: 'average',
+          totalsMayLackValues: true,
+        },
+        footerValue: (value: number) =>
+          privacyMode ? (
+            <span className="font-bold">***</span>
+          ) : (
+            <span
+              className={`font-bold ${
+                bpsTone(value) === 'up'
+                  ? 'text-success'
+                  : bpsTone(value) === 'down'
+                    ? 'text-destructive'
+                    : ''
+              }`}
+            >
+              {formatPnlBps(value)}
+            </span>
+          ),
         cell: ({ row }) =>
           privacyMode && row.original.slippageBps !== null ? (
             <div className="text-right text-sm">***</div>
@@ -466,7 +532,7 @@ export const OrderTimeline: React.FC<OrderTimelineProps> = ({
       },
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [timeZone, privacyMode],
+    [timeZone, privacyMode, quoteToUsd, usdFooter],
   );
 
   const firstLoad = loading && rows.length === 0;

@@ -65,8 +65,10 @@ describe('bot drawer Net P&L on open deals (spec 111)', () => {
         block,
         `${name} must not add realized profit on top of unrealizedProfit`
       ).not.toMatch(/unrealizedPnl\s*\+\s*realizedPnl/);
-      // accessor + cell
-      expect(block.match(/calculateDealNetPnl\(/g)?.length ?? 0).toBe(2);
+      // accessor + cell (+ the totals row on the money column)
+      expect(block.match(/calculateDealNetPnl\(/g)?.length ?? 0).toBe(
+        name === 'netPnlColumn' ? 3 : 2
+      );
     });
   }
 });

@@ -75,7 +75,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { DataTableFooter } from './data-table-footer';
+import { ColumnTotalToggle, DataTableFooter } from './data-table-footer';
 import { singleFilters } from '../../../lib/botList/serverFilters';
 import { downloadCsv } from './exportCsv';
 import { usePinnedHeaderOnPageScroll } from './usePinnedHeaderOnPageScroll';
@@ -1419,6 +1419,8 @@ interface ToolbarButtonRowProps<TData> {
   onClearSelection?: () => void;
   // Reset table handler
   onResetTable?: () => void;
+  /** Persisted-preferences id, for the Columns menu's Totals row switch. */
+  tableId: string;
   // Layout metrics callback: forwarded to ResponsiveButtonRow so the parent
   // toolbar can size the search input based on actual button widths.
   onLayoutMetrics?: (metrics: { requiredFullWidth: number }) => void;
@@ -1459,6 +1461,7 @@ function ToolbarButtonRow<TData>({
   onClearSelection,
   onResetTable,
   onLayoutMetrics,
+  tableId,
 }: ToolbarButtonRowProps<TData>) {
   // Defensive: don't let `table` identity drive the buttonConfigs memo. The
   // selectedRows memo below documents that react-table can hand back a fresh
@@ -1658,7 +1661,14 @@ function ToolbarButtonRow<TData>({
                       e.preventDefault();
                     }}
                   >
-                    {columnMenuLabel(column).text}
+                    <span className="flex-1">{columnMenuLabel(column).text}</span>
+                    {column.columnDef.meta?.enableTotalsRow && (
+                      <ColumnTotalToggle
+                        tableId={tableId}
+                        columnId={column.id}
+                        columnName={columnMenuLabel(column).text}
+                      />
+                    )}
                   </DropdownMenuCheckboxItem>
                 ))}
               <DropdownMenuSeparator />
@@ -1705,7 +1715,14 @@ function ToolbarButtonRow<TData>({
                       e.preventDefault();
                     }}
                   >
-                    {columnMenuLabel(column).text}
+                    <span className="flex-1">{columnMenuLabel(column).text}</span>
+                    {column.columnDef.meta?.enableTotalsRow && (
+                      <ColumnTotalToggle
+                        tableId={tableId}
+                        columnId={column.id}
+                        columnName={columnMenuLabel(column).text}
+                      />
+                    )}
                   </DropdownMenuCheckboxItem>
                 ))}
               <DropdownMenuSeparator />
@@ -2007,6 +2024,7 @@ function ToolbarButtonRow<TData>({
     onClearSelection,
     onResetTable,
     enableQuickFilterBar,
+    tableId,
   ]);
 
   // Build export menu items for overflow
@@ -4346,6 +4364,7 @@ function DataTableComponent<TData, TValue>(
 
           {/* Action buttons using ResponsiveButtonRow */}
           <ToolbarButtonRow
+            tableId={tableId}
             enableColumnFilters={enableColumnFilters}
             enableColumnResizing={enableColumnResizing}
             enableColumnVisibility={enableColumnVisibility}

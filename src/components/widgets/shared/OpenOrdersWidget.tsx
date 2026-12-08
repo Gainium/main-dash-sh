@@ -402,6 +402,13 @@ const mapOpenTradeTypeToBotType = (
   }
 };
 
+/** A quote-denominated amount in USD, NaN when the feed has no rate. */
+const quoteToUsd = (row: DealPositionValue, amount: unknown): number => {
+  const n = Number(amount || 0);
+  if (n === 0) return 0;
+  return row.quoteUsdRate ? n * row.quoteUsdRate : NaN;
+};
+
 export interface OpenTradesWidgetProps {
   // Widget-specific props
   widgetId?: string;
@@ -1692,6 +1699,25 @@ const OpenOrdersWidget: React.FC<OpenTradesWidgetProps> = ({
     }
 
     // Continue with the rest of the columns
+    const countTotalsMeta = {
+      enableTotalsRow: true,
+      totalsDefaultAggregation: 'sum' as const,
+    };
+    // Percentages are averaged, not added; rows without one are left out.
+    const averageTotalsMeta = {
+      enableTotalsRow: true,
+      totalsDefaultAggregation: 'average' as const,
+      totalsMayLackValues: true,
+    };
+    const countFooter = (value: number) => (
+      <span className="font-bold">{Math.round(value)}</span>
+    );
+    const percentFooter = (value: number) =>
+      privacyMode ? (
+        <ProfitLossPercChip value={0} size="sm" textValue="***" />
+      ) : (
+        <ProfitLossPercChip value={value} size="sm" />
+      );
     const rest: ColumnDef<OpenTrade>[] = [
       {
         accessorKey: 'strategy',
@@ -1829,7 +1855,8 @@ const OpenOrdersWidget: React.FC<OpenTradesWidgetProps> = ({
             Number(row.cost || 0)
           ),
         header: 'Realized P&L, %',
-        meta: { filterType: 'number' },
+        meta: { filterType: 'number', ...averageTotalsMeta },
+        footerValue: percentFooter,
         enableHiding: true,
         cell: ({ row }) => {
           if (isDealProfitUnknown(row.original)) return <DealProfitUnknown />;
@@ -1923,7 +1950,8 @@ const OpenOrdersWidget: React.FC<OpenTradesWidgetProps> = ({
           return toSortableMetricValue(percentage);
         },
         header: 'Unrealized P&L, %',
-        meta: { filterType: 'number' },
+        meta: { filterType: 'number', ...averageTotalsMeta },
+        footerValue: percentFooter,
         enableHiding: true,
         cell: ({ row }) => {
           // Closed/canceled deals have no unrealized P&L (legacy parity).
@@ -2027,7 +2055,8 @@ const OpenOrdersWidget: React.FC<OpenTradesWidgetProps> = ({
           return calculatePnlPercentage(netPnl, cost);
         },
         header: 'Net P&L, %',
-        meta: { filterType: 'number' },
+        meta: { filterType: 'number', ...averageTotalsMeta },
+        footerValue: percentFooter,
         enableHiding: true,
         cell: ({ row }) => {
           if (isDealProfitUnknown(row.original)) return <DealProfitUnknown />;
@@ -2085,6 +2114,10 @@ const OpenOrdersWidget: React.FC<OpenTradesWidgetProps> = ({
           filterType: 'number',
           enableTotalsRow: true,
           totalsDefaultAggregation: 'sum',
+          // Each row is in its own quote: total in USD, leaving out rows the
+          // feed cannot convert (the footer says how many it covers).
+          totalsMayLackValues: true,
+          totalsValueFn: (row: OpenTrade) => quoteToUsd(row, row.cost),
         },
         aggregationFn: 'sum',
         cell: ({ row }) => {
@@ -2096,7 +2129,7 @@ const OpenOrdersWidget: React.FC<OpenTradesWidgetProps> = ({
         },
         footerValue: (value: number) => (
           <span className="font-bold">
-            {privacyMode ? '***' : `${formatNumber(value, true)}`}
+            {privacyMode ? '***' : formatUsdAsReporting(value)}
           </span>
         ),
       },
@@ -2107,6 +2140,10 @@ const OpenOrdersWidget: React.FC<OpenTradesWidgetProps> = ({
           filterType: 'number',
           enableTotalsRow: true,
           totalsDefaultAggregation: 'sum',
+          // Each row is in its own quote: total in USD, leaving out rows the
+          // feed cannot convert (the footer says how many it covers).
+          totalsMayLackValues: true,
+          totalsValueFn: (row: OpenTrade) => quoteToUsd(row, row.value),
         },
         aggregationFn: 'sum',
         cell: ({ row }) => {
@@ -2118,7 +2155,7 @@ const OpenOrdersWidget: React.FC<OpenTradesWidgetProps> = ({
         },
         footerValue: (value: number) => (
           <span className="font-bold">
-            {privacyMode ? '***' : `${formatNumber(value, true)}`}
+            {privacyMode ? '***' : formatUsdAsReporting(value)}
           </span>
         ),
       },
@@ -2197,7 +2234,8 @@ const OpenOrdersWidget: React.FC<OpenTradesWidgetProps> = ({
         id: 'orders',
         accessorFn: (row) => row.levels.complete,
         header: 'Orders',
-        meta: { filterType: 'number' },
+        meta: { filterType: 'number', ...countTotalsMeta },
+        footerValue: countFooter,
         enableSorting: true,
         cell: ({ row }) => {
           const levels = row.original.levels;
@@ -2262,7 +2300,8 @@ const OpenOrdersWidget: React.FC<OpenTradesWidgetProps> = ({
       {
         accessorKey: 'drawdown',
         header: 'Drawdown',
-        meta: { filterType: 'number' },
+        meta: { filterType: 'number', ...averageTotalsMeta },
+        footerValue: (value: number) => percentFooter(-Math.abs(value)),
         cell: ({ getValue }) => {
           const value = Number(getValue() || 0);
           if (value === 0)
@@ -2279,7 +2318,8 @@ const OpenOrdersWidget: React.FC<OpenTradesWidgetProps> = ({
       {
         accessorKey: 'runUp',
         header: 'Run Up',
-        meta: { filterType: 'number' },
+        meta: { filterType: 'number', ...averageTotalsMeta },
+        footerValue: percentFooter,
         cell: ({ getValue }) => {
           const value = Number(getValue() || 0);
           if (value === 0)
@@ -2424,7 +2464,28 @@ const OpenOrdersWidget: React.FC<OpenTradesWidgetProps> = ({
       {
         accessorKey: 'gridProfitUsd',
         header: 'Grid Profit',
-        meta: { filterType: 'number', reportingUsd: true },
+        meta: {
+          filterType: 'number',
+          reportingUsd: true,
+          enableTotalsRow: true,
+          totalsDefaultAggregation: 'sum',
+          totalsValueFn: (row: OpenTrade) =>
+            Number((row as { gridProfitUsd?: number }).gridProfitUsd || 0),
+        },
+        aggregationFn: 'sum',
+        footerValue: (value: number) => (
+          <span
+            className={
+              privacyMode
+                ? 'text-muted-foreground font-bold'
+                : value >= 0
+                  ? 'text-success font-bold'
+                  : 'text-destructive font-bold'
+            }
+          >
+            {privacyMode ? '***' : formatUsdAsReporting(value)}
+          </span>
+        ),
         cell: ({ row }) => {
           const type = row.original.type;
           // Only show for Combo and Hedge Combo bots
@@ -2475,7 +2536,8 @@ const OpenOrdersWidget: React.FC<OpenTradesWidgetProps> = ({
       {
         accessorKey: 'transactionsTotal',
         header: 'Transactions',
-        meta: { filterType: 'number' },
+        meta: { filterType: 'number', ...countTotalsMeta },
+        footerValue: countFooter,
         cell: ({ row }) => {
           const type = row.original.type;
           // Only show for Combo and Hedge Combo bots

@@ -109,6 +109,21 @@ import type { CalculatedBotStats } from '../services/metrics/BotMetricsCalculato
 import { useComboDeals } from '../hooks/useComboDeals';
 import { useDealsWithLivePnl } from '../hooks/useLiveDealPnl';
 
+/** Totals-row footer for a P&L percentage column: green/red, hidden in privacy mode. */
+const renderPnlPercFooter = (value: number, privacyMode: boolean) => (
+  <span
+    className={
+      privacyMode
+        ? 'text-muted-foreground font-bold'
+        : value >= 0
+          ? 'text-success font-bold'
+          : 'text-destructive font-bold'
+    }
+  >
+    {privacyMode ? '***' : `${value.toFixed(2)}%`}
+  </span>
+);
+
 const COMBO_BOT_TYPE_ID = 'combo';
 
 type ProfitabilityFilter = 'all' | 'profitable' | 'losing';
@@ -842,11 +857,14 @@ const ComboBots: React.FC = () => {
         meta: {
           filterType: 'number',
           description: BOT_METRIC_DESCRIPTIONS.combo.realizedPnlPerc,
+          enableTotalsRow: true,
+          totalsDefaultAggregation: 'average',
         },
         cell: ({ getValue }) => {
           const profit = getValue() as number;
           return <ProfitLossPercChip value={profit} size="sm" />;
         },
+        footerValue: (value: number) => renderPnlPercFooter(value, privacyMode),
       },
       {
         id: 'unPnl',
@@ -998,6 +1016,11 @@ const ComboBots: React.FC = () => {
         meta: {
           description: BOT_METRIC_DESCRIPTIONS.combo.netPnlPerc,
           filterType: 'number',
+          enableTotalsRow: true,
+          totalsDefaultAggregation: 'average',
+          // Rows without a live unrealized P&L have no net % yet (accessor
+          // returns undefined); the footer shows how many it covers.
+          totalsMayLackValues: true,
         },
         sortUndefined: 'last',
         accessorFn: (row) => {
@@ -1028,6 +1051,7 @@ const ComboBots: React.FC = () => {
             </PendingLiveValue>
           );
         },
+        footerValue: (value: number) => renderPnlPercFooter(value, privacyMode),
       },
       {
         accessorKey: 'annualizedReturn',
@@ -1035,6 +1059,10 @@ const ComboBots: React.FC = () => {
         meta: {
           filterType: 'number',
           description: BOT_METRIC_DESCRIPTIONS.combo.annualizedReturn,
+          enableTotalsRow: true,
+          totalsDefaultAggregation: 'average',
+          totalsValueFn: (row: ReturnType<typeof transformDcaBotToBot>) =>
+            row.annualizedReturn ?? 0,
         },
         cell: ({ row }) => {
           const annualizedReturnPerc = row.original.annualizedReturn ?? 0;
@@ -1049,6 +1077,7 @@ const ComboBots: React.FC = () => {
             />
           );
         },
+        footerValue: (value: number) => renderPnlPercFooter(value, privacyMode),
       },
       {
         accessorKey: 'workingTime',
@@ -1186,6 +1215,8 @@ const ComboBots: React.FC = () => {
         meta: {
           filterType: 'number',
           description: BOT_METRIC_DESCRIPTIONS.combo.usage,
+          enableTotalsRow: true,
+          totalsDefaultAggregation: 'average',
         },
         cell: ({ row }) => (
           <BotUsageCell
@@ -1193,6 +1224,9 @@ const ComboBots: React.FC = () => {
             usageTotal={row.original.usageTotal}
             dealType="combo"
           />
+        ),
+        footerValue: (value: number) => (
+          <span className="font-bold">{`${value.toFixed(0)}%`}</span>
         ),
       },
       {
@@ -1203,6 +1237,8 @@ const ComboBots: React.FC = () => {
         meta: {
           filterType: 'number',
           description: BOT_METRIC_DESCRIPTIONS.combo.deals,
+          enableTotalsRow: true,
+          totalsDefaultAggregation: 'sum',
         },
         cell: ({ row }) => {
           const totalDeals = (row.original as DCABot).dealsInBot.all;
@@ -1214,6 +1250,9 @@ const ComboBots: React.FC = () => {
             </div>
           );
         },
+        footerValue: (value: number) => (
+          <span className="font-bold">{Math.round(value)}</span>
+        ),
       },
       {
         accessorKey: 'cost',
@@ -1223,11 +1262,16 @@ const ComboBots: React.FC = () => {
         meta: {
           filterType: 'number',
           description: BOT_METRIC_DESCRIPTIONS.combo.creditsCost,
+          enableTotalsRow: true,
+          totalsDefaultAggregation: 'sum',
         },
         cell: ({ row }) => {
           const cost = creditsInUse(row.original);
           return cost === undefined ? null : cost.toFixed(2);
         },
+        footerValue: (value: number) => (
+          <span className="font-bold">{value.toFixed(2)}</span>
+        ),
       },
       {
         id: 'botId',

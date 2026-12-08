@@ -582,7 +582,15 @@ const PortfolioBalances: React.FC<PortfolioBalancesProps> = ({
           filterType: 'number',
           enableTotalsRow: true,
           totalsDefaultAggregation: 'sum' as const,
+          // Amounts are in each row's own token: total their value instead.
+          totalsMayLackValues: true,
+          totalsValueFn: (row: BalanceRow) => {
+            const t = getRowTotals(row);
+            if (t.priceUnavailable) return NaN;
+            return holding(String(row.asset), t.locked, t.lockedUsd);
+          },
         },
+        footerValue: (value: number) => formatValueInCurrency(value),
       },
       {
         id: 'free',
@@ -606,7 +614,15 @@ const PortfolioBalances: React.FC<PortfolioBalancesProps> = ({
           filterType: 'number',
           enableTotalsRow: true,
           totalsDefaultAggregation: 'sum' as const,
+          // Amounts are in each row's own token: total their value instead.
+          totalsMayLackValues: true,
+          totalsValueFn: (row: BalanceRow) => {
+            const t = getRowTotals(row);
+            if (t.priceUnavailable) return NaN;
+            return holding(String(row.asset), t.free, t.freeUsd);
+          },
         },
+        footerValue: (value: number) => formatValueInCurrency(value),
       },
       {
         id: 'totalUsd',
@@ -681,6 +697,7 @@ const PortfolioBalances: React.FC<PortfolioBalancesProps> = ({
       },
     ],
     [
+      holding,
       formatValueInCurrency,
       formatTokenAmount,
       getRowTotals,

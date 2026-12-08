@@ -101,9 +101,13 @@ describe('deal Unrealized = open position only (spec 113)', () => {
 
   it('§1.1/§1.2 bot drawer Unrealized columns use the helper', () => {
     const src = read('components/widgets/bots/drawer/DrawerDealsTable.tsx');
-    for (const id of ['unrealizedPnl', 'unrealizedPnlPercentage']) {
+    // accessor + cell, and the totals row for the money column
+    for (const [id, uses] of [
+      ['unrealizedPnl', 3],
+      ['unrealizedPnlPercentage', 2],
+    ] as const) {
       const block = columnSource(src, id);
-      expect(block.match(/calculateDealOpenPnl\(/g)?.length ?? 0).toBe(2);
+      expect(block.match(/calculateDealOpenPnl\(/g)?.length ?? 0).toBe(uses);
     }
   });
 

@@ -19,6 +19,7 @@ import {
   formatUsdAsReporting,
   getReportingCurrency,
 } from '@/utils/reportingCurrency';
+import { formatQuoteAmount } from '@/utils/formatters';
 
 interface GridBacktestTransactionsTabProps {
   backtest: GRIDBacktestingResultHistory;
@@ -28,6 +29,13 @@ const formatUsd = (value: number | undefined | null) => {
   if (value === undefined || value === null) return '-';
   return formatUsdAsReporting(value);
 };
+
+/** A transaction's quote amount (a string on the wire); blank counts as 0. */
+const quoteAmount = (raw: string | number | undefined | null): number =>
+  raw === undefined || raw === null || raw === '' ? 0 : Number(raw);
+
+const quoteDecimals = (v: number): number =>
+  Math.abs(v) >= 1000 ? 2 : Math.abs(v) >= 1 ? 4 : 8;
 
 /**
  * Adapt a grid backtest result into the read-only chart props the per-deal
@@ -96,6 +104,8 @@ export function GridBacktestTransactionsTab({
 
   const chartProps = useMemo(() => gridChartProps(backtest), [backtest]);
 
+  // One backtest = one pair, so quote amounts share a quote and can be summed.
+  const quoteAsset = backtest.quoteAsset ?? '';
   const columns = useMemo<ColumnDef<PreparedTransaction>[]>(
     () => [
       {
@@ -147,7 +157,17 @@ export function GridBacktestTransactionsTab({
       {
         accessorKey: 'amountQuoteBuy',
         header: 'Quote buy',
-        meta: { filterType: 'number' },
+        meta: {
+          filterType: 'number',
+          enableTotalsRow: true,
+          totalsDefaultAggregation: 'sum',
+          totalsValueFn: (t: PreparedTransaction) => quoteAmount(t.amountQuoteBuy),
+        },
+        footerValue: (value: number) => (
+          <span className="font-bold tabular-nums">
+            {formatQuoteAmount(value, quoteAsset, quoteDecimals(value))}
+          </span>
+        ),
         cell: ({ row }) => (
           <div className="text-sm tabular-nums">
             {row.original.amountQuoteBuy || '-'}
@@ -157,7 +177,17 @@ export function GridBacktestTransactionsTab({
       {
         accessorKey: 'amountQuoteSell',
         header: 'Quote sell',
-        meta: { filterType: 'number' },
+        meta: {
+          filterType: 'number',
+          enableTotalsRow: true,
+          totalsDefaultAggregation: 'sum',
+          totalsValueFn: (t: PreparedTransaction) => quoteAmount(t.amountQuoteSell),
+        },
+        footerValue: (value: number) => (
+          <span className="font-bold tabular-nums">
+            {formatQuoteAmount(value, quoteAsset, quoteDecimals(value))}
+          </span>
+        ),
         cell: ({ row }) => (
           <div className="text-sm tabular-nums">
             {row.original.amountQuoteSell || '-'}
@@ -167,7 +197,19 @@ export function GridBacktestTransactionsTab({
       {
         accessorKey: 'profitUsd',
         header: `P&L (${getReportingCurrency().code})`,
-        meta: { filterType: 'number', reportingUsd: true },
+        meta: {
+          filterType: 'number',
+          reportingUsd: true,
+          enableTotalsRow: true,
+          totalsDefaultAggregation: 'sum',
+        },
+        footerValue: (value: number) => (
+          <span
+            className={`font-bold tabular-nums ${value >= 0 ? 'text-success' : 'text-destructive'}`}
+          >
+            {formatUsd(value)}
+          </span>
+        ),
         cell: ({ row }) => {
           const value = row.original.profitUsd;
           return <div className="text-sm tabular-nums">{formatUsd(value)}</div>;
@@ -183,7 +225,7 @@ export function GridBacktestTransactionsTab({
         },
       },
     ],
-    []
+    [quoteAsset]
   );
 
   const rows = backtest.transaction ?? [];

@@ -51,11 +51,27 @@ import { useOrderStore } from '@/stores/live/orderStore';
 import type { ViewOrder } from '@/types/bots';
 import type { SmartViewOrder } from '@/hooks/bots/dca/useDealSmartOrders';
 import { OrderFee, OrderSlippage } from './OrderCostCells';
-import { orderHasFee, orderHasSlippage } from '@/utils/tradingCosts';
+import {
+  costTone,
+  formatCost,
+  isFiniteNumber,
+  orderHasFee,
+  orderHasSlippage,
+} from '@/utils/tradingCosts';
 
 type PendingFundsEntry = AddFundsSettings & { id: string };
 
 type OrderRowModel = ViewOrder & { __smart?: boolean };
+
+// Footer totals cover what actually executed: an unfilled (or projected) row
+// adds nothing. One deal is one pair, so base and quote amounts share a unit.
+const filledQty = (o: OrderRowModel): number =>
+  o.__smart || !(o.filled > 0) ? 0 : o.filled;
+const filledQuote = (o: OrderRowModel): number => filledQty(o) * o.price;
+/** Fee paid in quote; NaN (footer n/m) when an order executed but carries no
+ *  fee figure, so the total never silently undercounts. */
+const paidFeeQuote = (o: OrderRowModel): number =>
+  isFiniteNumber(o.feeQuote) ? o.feeQuote : filledQty(o) > 0 ? NaN : 0;
 
 interface DealOrdersSectionProps {
   dealId: string;
@@ -544,6 +560,10 @@ export const DealOrdersSection: React.FC<DealOrdersSectionProps> = ({
     Number.isFinite(remainderQty) && Number.isFinite(remainderTotal)
       ? Math.max(remainderTotal - remainderQty, 0)
       : NaN;
+  const dealQuoteAsset =
+    _pendingOrders.find((o) => o.quoteAsset)?.quoteAsset ||
+    _completedOrders.find((o) => o.quoteAsset)?.quoteAsset ||
+    '';
   const withBase = (value: string) =>
     baseAsset ? `${value} ${baseAsset}` : value;
   // Mirrors the cancel action: Grid orders are not deal add-funds orders.
@@ -738,6 +758,26 @@ export const DealOrdersSection: React.FC<DealOrdersSectionProps> = ({
               id: 'fee',
               header: 'FEE',
               enableSorting: false,
+              meta: {
+                enableTotalsRow: true,
+                totalsDefaultAggregation: 'sum',
+                totalsMayLackValues: true,
+                totalsValueFn: paidFeeQuote,
+              },
+              footerValue: (value: number) => (
+                <span
+                  className={cn(
+                    'font-bold tabular-nums whitespace-nowrap',
+                    costTone(value, dealQuoteAsset) === 'down'
+                      ? 'text-destructive'
+                      : costTone(value, dealQuoteAsset) === 'up'
+                        ? 'text-success'
+                        : undefined
+                  )}
+                >
+                  {formatCost(value, dealQuoteAsset)}
+                </span>
+              ),
               cell: ({ row }) => <OrderFee order={row.original} />,
             } satisfies ColumnDef<OrderRowModel>,
           ]
@@ -777,6 +817,17 @@ export const DealOrdersSection: React.FC<DealOrdersSectionProps> = ({
         header: 'AMOUNT',
         enableSorting: true,
         sortingFn: 'basic',
+        meta: {
+          enableTotalsRow: true,
+          totalsDefaultAggregation: 'sum',
+          totalsValueFn: filledQty,
+        },
+        footerValue: (value: number) => (
+          <span className="font-bold tabular-nums">
+            {value.toFixed(6)}
+            {baseAsset ? ` ${baseAsset}` : ''}
+          </span>
+        ),
         cell: ({ getValue }) => (
           <span className="text-sm tabular-nums">
             {(getValue() as number).toFixed(6)}
@@ -803,6 +854,16 @@ export const DealOrdersSection: React.FC<DealOrdersSectionProps> = ({
         header: 'TOTAL',
         enableSorting: true,
         sortingFn: 'basic',
+        meta: {
+          enableTotalsRow: true,
+          totalsDefaultAggregation: 'sum',
+          totalsValueFn: filledQuote,
+        },
+        footerValue: (value: number) => (
+          <span className="font-bold tabular-nums">
+            {formatQuoteAmount(value, dealQuoteAsset)}
+          </span>
+        ),
         cell: ({ getValue, row }) => (
           <span className="text-sm font-medium tabular-nums">
             {formatQuoteAmount(getValue() as number, row.original.quoteAsset)}
@@ -877,6 +938,8 @@ export const DealOrdersSection: React.FC<DealOrdersSectionProps> = ({
       onExecuteNextDca,
       showFee,
       showSlippage,
+      dealQuoteAsset,
+      baseAsset,
     ]
   );
 

@@ -207,6 +207,16 @@ const ExchangeCardsGrid: React.FC<{
       {
         accessorKey: 'balance',
         header: 'Balance',
+        meta: {
+          enableTotalsRow: true,
+          totalsDefaultAggregation: 'sum',
+          // A connection without a balance yet stays out (footer: n/m).
+          totalsMayLackValues: true,
+          totalsValueFn: (row: UIExchange) => row.balance ?? NaN,
+        },
+        footerValue: (value: number) => (
+          <span className="font-bold">{formatUsdAsReporting(value)}</span>
+        ),
         cell: ({ getValue }) => {
           const val = getValue() as number | undefined;
           return val != null ? formatUsdAsReporting(val) : '—';

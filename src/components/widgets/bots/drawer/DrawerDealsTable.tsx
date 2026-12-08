@@ -1066,6 +1066,61 @@ export const DrawerDealsTable: React.FC<DrawerDealsTableProps> = ({
       const precision = getPrecision(pair);
       return { base: precision.base, quote: Math.max(precision.quote, 2) };
     };
+    // Totals: quote-denominated columns are converted to USD per row so deals
+    // in different quotes add up; rows without a rate are left out and the
+    // footer says how many it covers.
+    const quoteUsdTotalsMeta = (amountOf: (t: TransformedTrade) => unknown) => ({
+      enableTotalsRow: true,
+      totalsDefaultAggregation: 'sum' as const,
+      totalsMayLackValues: true,
+      totalsValueFn: (t: TransformedTrade) => {
+        const amount = Number(amountOf(t) || 0);
+        if (amount === 0) return 0;
+        return t.quoteUsdRate ? amount * t.quoteUsdRate : NaN;
+      },
+    });
+    const pnlTotalsMeta = (pnlOf: (t: TransformedTrade) => number) => ({
+      enableTotalsRow: true,
+      totalsDefaultAggregation: 'sum' as const,
+      totalsMayLackValues: true,
+      totalsValueFn: pnlOf,
+    });
+    const usdFooter = (value: number) => (
+      <span className="font-bold">{privacyMode ? '***' : formatUsd(value)}</span>
+    );
+    const pnlFooter = (value: number) => (
+      <span
+        className={cn(
+          'font-bold',
+          privacyMode
+            ? 'text-muted-foreground'
+            : value >= 0
+              ? 'text-success'
+              : 'text-destructive'
+        )}
+      >
+        {privacyMode ? '***' : formatUsd(value)}
+      </span>
+    );
+    const countTotalsMeta = {
+      enableTotalsRow: true,
+      totalsDefaultAggregation: 'sum' as const,
+    };
+    // Percentages are averaged, not added; rows without one are left out.
+    const averageTotalsMeta = {
+      enableTotalsRow: true,
+      totalsDefaultAggregation: 'average' as const,
+      totalsMayLackValues: true,
+    };
+    const countFooter = (value: number) => (
+      <span className="font-bold">{Math.round(value)}</span>
+    );
+    const percentFooter = (value: number) =>
+      privacyMode ? (
+        <ProfitLossPercChip value={0} size="sm" textValue="***" />
+      ) : (
+        <ProfitLossPercChip value={value} size="sm" />
+      );
     const baseColumns: ColumnDef<
       ReturnType<typeof transformDealToTradeWrapper>
     >[] = [
@@ -1268,7 +1323,12 @@ export const DrawerDealsTable: React.FC<DrawerDealsTableProps> = ({
         id: 'cost',
         accessorKey: 'cost',
         header: 'Cost',
-        meta: { filterType: 'number' },
+        meta: {
+          filterType: 'number',
+          ...quoteUsdTotalsMeta((trade) => trade.cost),
+        },
+        aggregationFn: 'sum',
+        footerValue: usdFooter,
         cell: ({ row }) => {
           const trade = row.original;
           const cost = trade.cost || 0;
@@ -1342,7 +1402,8 @@ export const DrawerDealsTable: React.FC<DrawerDealsTableProps> = ({
         id: 'orders',
         accessorFn: (row) => row.levels.complete,
         header: 'Orders',
-        meta: { filterType: 'number' },
+        meta: { filterType: 'number', ...countTotalsMeta },
+        footerValue: countFooter,
         cell: ({ row }) => {
           const trade = row.original;
           return (
@@ -1423,7 +1484,12 @@ export const DrawerDealsTable: React.FC<DrawerDealsTableProps> = ({
         id: 'value',
         accessorKey: 'value',
         header: 'Notional Value',
-        meta: { filterType: 'number' },
+        meta: {
+          filterType: 'number',
+          ...quoteUsdTotalsMeta((trade) => trade.value),
+        },
+        aggregationFn: 'sum',
+        footerValue: usdFooter,
         cell: ({ row }) => {
           const trade = row.original;
           const value = trade.value || 0;
@@ -1493,7 +1559,8 @@ export const DrawerDealsTable: React.FC<DrawerDealsTableProps> = ({
         id: 'drawdown',
         accessorKey: 'drawdown',
         header: 'Drawdown',
-        meta: { filterType: 'number' },
+        meta: { filterType: 'number', ...averageTotalsMeta },
+        footerValue: (value: number) => percentFooter(-Math.abs(value)),
         cell: ({ row }) => {
           const trade = row.original;
           const drawdown = trade.drawdown || 0;
@@ -1515,7 +1582,8 @@ export const DrawerDealsTable: React.FC<DrawerDealsTableProps> = ({
         id: 'runUp',
         accessorKey: 'runUp',
         header: 'Run Up',
-        meta: { filterType: 'number' },
+        meta: { filterType: 'number', ...averageTotalsMeta },
+        footerValue: percentFooter,
         cell: ({ row }) => {
           const trade = row.original;
           const runUp = trade.runUp || 0;
@@ -1695,7 +1763,15 @@ export const DrawerDealsTable: React.FC<DrawerDealsTableProps> = ({
         id: 'gridProfit',
         accessorKey: 'gridProfitUsd',
         header: 'Grid Profit',
-        meta: { filterType: 'number', reportingUsd: true },
+        meta: {
+          filterType: 'number',
+          reportingUsd: true,
+          ...pnlTotalsMeta((trade) =>
+            Number((trade as { gridProfitUsd?: number }).gridProfitUsd || 0)
+          ),
+        },
+        aggregationFn: 'sum',
+        footerValue: pnlFooter,
         cell: ({ row }) => {
           const type = row.original.type;
           // Only show for Combo and Hedge Combo bots
@@ -1723,7 +1799,8 @@ export const DrawerDealsTable: React.FC<DrawerDealsTableProps> = ({
         id: 'gridProfitPercentage',
         accessorFn: (row) => dealGridProfitPercentageSortValue(row as never),
         header: 'Grid Profit, %',
-        meta: { filterType: 'number' },
+        meta: { filterType: 'number', ...averageTotalsMeta },
+        footerValue: percentFooter,
         cell: ({ row }) => {
           const type = row.original.type;
           if (type !== 'Combo' && type !== 'Hedge Combo') {
@@ -1745,7 +1822,8 @@ export const DrawerDealsTable: React.FC<DrawerDealsTableProps> = ({
         id: 'transactions',
         accessorKey: 'transactionsTotal',
         header: 'Transactions',
-        meta: { filterType: 'number' },
+        meta: { filterType: 'number', ...countTotalsMeta },
+        footerValue: countFooter,
         cell: ({ row }) => {
           const type = row.original.type;
           // Only show for Combo and Hedge Combo bots
@@ -1935,7 +2013,22 @@ export const DrawerDealsTable: React.FC<DrawerDealsTableProps> = ({
           })
         ),
       header: 'Unrealized P&L',
-      meta: { filterType: 'number' },
+      meta: {
+        filterType: 'number',
+        ...pnlTotalsMeta((trade) =>
+          trade.active
+            ? Number(
+                calculateDealOpenPnl({
+                  active: trade.active,
+                  unrealizedProfit: trade.unrealizedProfit,
+                  realizedProfit: trade.profit?.totalUsd ?? trade.pnl,
+                })
+              )
+            : 0
+        ),
+      },
+      aggregationFn: 'sum',
+      footerValue: pnlFooter,
       cell: ({ row }) => {
         const trade = row.original;
         // Closed/canceled deals have no unrealized P&L (legacy parity).
@@ -1992,7 +2085,8 @@ export const DrawerDealsTable: React.FC<DrawerDealsTableProps> = ({
         return toSortableMetricValue(percentage);
       },
       header: 'Unrealized P&L, %',
-      meta: { filterType: 'number' },
+      meta: { filterType: 'number', ...averageTotalsMeta },
+      footerValue: percentFooter,
       cell: ({ row }) => {
         const trade = row.original;
         // Closed/canceled deals have no unrealized P&L (legacy parity).
@@ -2039,7 +2133,17 @@ export const DrawerDealsTable: React.FC<DrawerDealsTableProps> = ({
       id: 'realizedPnl',
       accessorKey: 'profit.totalUsd',
       header: 'Realized P&L',
-      meta: { filterType: 'number', reportingUsd: true },
+      meta: {
+        filterType: 'number',
+        reportingUsd: true,
+        ...pnlTotalsMeta((trade) =>
+          isDealProfitUnknown(trade)
+            ? NaN
+            : Number(trade.profit?.totalUsd || trade.pnl || 0)
+        ),
+      },
+      aggregationFn: 'sum',
+      footerValue: pnlFooter,
       cell: ({ row }) => {
         const trade = row.original;
         if (isDealProfitUnknown(trade)) return <DealProfitUnknown />;
@@ -2078,7 +2182,8 @@ export const DrawerDealsTable: React.FC<DrawerDealsTableProps> = ({
           Number(row.cost || 0)
         ),
       header: 'Realized P&L, %',
-      meta: { filterType: 'number' },
+      meta: { filterType: 'number', ...averageTotalsMeta },
+      footerValue: percentFooter,
       cell: ({ row }) => {
         const trade = row.original;
         if (isDealProfitUnknown(trade)) return <DealProfitUnknown />;
@@ -2107,7 +2212,20 @@ export const DrawerDealsTable: React.FC<DrawerDealsTableProps> = ({
           realizedProfit: row.profit?.totalUsd ?? row.pnl,
         }),
       header: 'Net P&L',
-      meta: { filterType: 'number' },
+      meta: {
+        filterType: 'number',
+        ...pnlTotalsMeta((trade) =>
+          isDealProfitUnknown(trade)
+            ? NaN
+            : calculateDealNetPnl({
+                active: trade.active,
+                unrealizedProfit: trade.unrealizedProfit,
+                realizedProfit: trade.profit?.totalUsd ?? trade.pnl,
+              })
+        ),
+      },
+      aggregationFn: 'sum',
+      footerValue: pnlFooter,
       cell: ({ row }) => {
         const trade = row.original;
         if (isDealProfitUnknown(trade)) return <DealProfitUnknown />;
@@ -2152,7 +2270,8 @@ export const DrawerDealsTable: React.FC<DrawerDealsTableProps> = ({
         return cost > 0 ? (netPnl / cost) * 100 : 0;
       },
       header: 'Net P&L, %',
-      meta: { filterType: 'number' },
+      meta: { filterType: 'number', ...averageTotalsMeta },
+      footerValue: percentFooter,
       cell: ({ row }) => {
         const trade = row.original;
         if (isDealProfitUnknown(trade)) return <DealProfitUnknown />;

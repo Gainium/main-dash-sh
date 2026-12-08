@@ -20,7 +20,16 @@ export interface DealPositionValue {
   positionValueUsd?: number | undefined;
   /** Priced from the previous session's price snapshot, not a live price. */
   positionValuePending?: boolean | undefined;
+  /**
+   * USD per one unit of the deal's quote asset at the current price, so a
+   * totals row can add up quote-denominated columns (Cost, Notional Value)
+   * across deals in different quotes. `undefined` when the feed has no rate.
+   */
+  quoteUsdRate?: number | undefined;
 }
+
+/** Quotes worth 1 USD without a price feed (see `findUSDRate`). */
+const USD_QUOTES = new Set(['USD', 'USDT', 'USDC', 'SUSD', 'SUSDT']);
 
 /**
  * Rows with the current value of each open deal's position: |size| × the last
@@ -35,7 +44,16 @@ export function useDealPositionValues<T extends object>(
   rows: readonly T[],
   read: (row: T) => DealPositionRef
 ): (T & DealPositionValue)[] {
-  const enabled = useMemo(() => rows.some((r) => read(r).active), [rows, read]);
+  // Prices are needed to value open positions and to convert any quote that
+  // is not a USD stablecoin.
+  const enabled = useMemo(
+    () =>
+      rows.some((r) => {
+        const ref = read(r);
+        return ref.active || !USD_QUOTES.has(ref.quoteAsset);
+      }),
+    [rows, read]
+  );
   const prices = useLatestPrices(enabled) as PriceData[];
   const live = usePricesLive(enabled);
 
@@ -43,26 +61,33 @@ export function useDealPositionValues<T extends object>(
     () =>
       rows.map((row) => {
         const ref = read(row);
+        const rate = findUSDRate(
+          ref.quoteAsset,
+          prices,
+          ref.exchange as Parameters<typeof findUSDRate>[2]
+        );
+        const quoteUsdRate = rate > 0 && Number.isFinite(rate) ? rate : undefined;
         if (!ref.active) {
-          return { ...row, positionValue: 0, positionValueUsd: 0 };
+          return { ...row, positionValue: 0, positionValueUsd: 0, quoteUsdRate };
         }
         const price = prices.length
           ? findPrice(prices, ref.symbol, ref.exchange)
           : undefined;
         if (!price || !(price > 0) || !Number.isFinite(ref.size)) {
-          return { ...row, positionValue: undefined, positionValueUsd: undefined };
+          return {
+            ...row,
+            positionValue: undefined,
+            positionValueUsd: undefined,
+            quoteUsdRate,
+          };
         }
         const positionValue = Math.abs(ref.size) * price;
-        const usdRate = findUSDRate(
-          ref.quoteAsset,
-          prices,
-          ref.exchange as Parameters<typeof findUSDRate>[2]
-        );
         return {
           ...row,
           positionValue,
-          positionValueUsd: usdRate ? positionValue * usdRate : undefined,
+          positionValueUsd: quoteUsdRate ? positionValue * quoteUsdRate : undefined,
           positionValuePending: !live,
+          quoteUsdRate,
         };
       }),
     [rows, read, prices, live]

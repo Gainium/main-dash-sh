@@ -85,7 +85,17 @@ export function mapDealTotals(
   cols: DealTotalsColumns
 ): Record<string, ServerColumnTotal> {
   const out: Record<string, ServerColumnTotal> = {};
-  if (cols.cost && typeof t.cost === 'number') out[cols.cost] = { value: t.cost };
+  // `cost` is each deal's quote amount added up raw across quote currencies;
+  // only the USD figure is a real total. Without it the footer falls back to
+  // the page total, which converts per row.
+  if (cols.cost && typeof t.costUsd === 'number')
+    out[cols.cost] = {
+      value: t.costUsd,
+      coverage:
+        typeof t.costUsdDeals === 'number'
+          ? { covered: t.costUsdDeals, count: t.count }
+          : null,
+    };
   if (cols.realizedProfitUsd && typeof t.realizedProfitUsd === 'number')
     out[cols.realizedProfitUsd] = { value: t.realizedProfitUsd };
   if (cols.unrealizedProfitNet && typeof t.unrealizedProfitNet === 'number')

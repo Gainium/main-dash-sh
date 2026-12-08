@@ -215,7 +215,20 @@ export function buildDcaBacktestColumns(
     {
       accessorKey: 'financial.avgNetDailyPerc',
       header: 'Avg. Net Daily',
-      meta: { filterType: 'number' },
+      // Each row is an alternative run: average, never sum.
+      meta: {
+        filterType: 'number',
+        enableTotalsRow: true,
+        totalsDefaultAggregation: 'average',
+      },
+      footerValue: (value: number) => (
+        <span
+          className={`font-bold ${value >= 0 ? 'text-success' : 'text-destructive'}`}
+        >
+          {value >= 0 ? '+' : ''}
+          {value.toFixed(2)}%
+        </span>
+      ),
       cell: ({ row }) => {
         const none = noDealClosed(row.original);
         if (none) return <NoDealClosedCell {...none} />;
@@ -226,7 +239,21 @@ export function buildDcaBacktestColumns(
     {
       accessorKey: 'financial.annualizedReturn',
       header: 'Annualized Return',
-      meta: { filterType: 'number' },
+      // Each row is an alternative run: average, never sum.
+      meta: {
+        filterType: 'number',
+        enableTotalsRow: true,
+        totalsDefaultAggregation: 'average',
+        totalsMayLackValues: true,
+      },
+      footerValue: (value: number) => (
+        <span
+          className={`font-bold ${value >= 0 ? 'text-success' : 'text-destructive'}`}
+        >
+          {value >= 0 ? '+' : ''}
+          {value.toFixed(2)}%
+        </span>
+      ),
       cell: ({ row }) => {
         const none = noDealClosed(row.original);
         if (none) return <NoDealClosedCell {...none} />;
@@ -240,6 +267,8 @@ export function buildDcaBacktestColumns(
       accessorKey: 'financial.maxDrawDownPerc',
       header: '% Max. Draw Down',
       meta: {
+        enableTotalsRow: true,
+        totalsDefaultAggregation: 'average',
         filterType: 'number',
         // The cell shows drawdown as a negative percent.
         getNumericFilterValue: (row: unknown) => {
@@ -248,6 +277,11 @@ export function buildDcaBacktestColumns(
           return v === null || v === undefined ? null : -Math.abs(v);
         },
       },
+      footerValue: (value: number) => (
+        <span className="font-bold text-destructive">
+          {value ? '-' : ''}{Math.abs(value).toFixed(2)}%
+        </span>
+      ),
       cell: ({ row }) => {
         const value = row.original.financial?.maxDrawDownPerc || 0;
         // Drawdown is always shown as negative
@@ -258,6 +292,9 @@ export function buildDcaBacktestColumns(
       accessorKey: 'financial.maxDrawDownEquityPerc',
       header: '% Max. Equity Draw Down',
       meta: {
+        enableTotalsRow: true,
+        totalsDefaultAggregation: 'average',
+        totalsMayLackValues: true,
         filterType: 'number',
         // The cell shows drawdown as a negative percent.
         getNumericFilterValue: (row: unknown) => {
@@ -266,6 +303,11 @@ export function buildDcaBacktestColumns(
           return v === null || v === undefined ? null : -Math.abs(v);
         },
       },
+      footerValue: (value: number) => (
+        <span className="font-bold text-destructive">
+          {value ? '-' : ''}{Math.abs(value).toFixed(2)}%
+        </span>
+      ),
       cell: ({ row }) => {
         const value = row.original.financial?.maxDrawDownEquityPerc;
         if (value === null || value === undefined)
@@ -277,7 +319,20 @@ export function buildDcaBacktestColumns(
     {
       accessorKey: 'financial.netProfitTotalPerc',
       header: '% Net Profit',
-      meta: { filterType: 'number' },
+      // Each row is an alternative run: average, never sum.
+      meta: {
+        filterType: 'number',
+        enableTotalsRow: true,
+        totalsDefaultAggregation: 'average',
+      },
+      footerValue: (value: number) => (
+        <span
+          className={`font-bold ${value >= 0 ? 'text-success' : 'text-destructive'}`}
+        >
+          {value >= 0 ? '+' : ''}
+          {value.toFixed(2)}%
+        </span>
+      ),
       cell: ({ row }) => {
         const none = noDealClosed(row.original);
         if (none) return <NoDealClosedCell {...none} />;
@@ -464,12 +519,18 @@ export function buildDcaBacktestColumns(
       accessorKey: 'ratios.profitFactor',
       header: 'Profit Factor',
       meta: {
+        enableTotalsRow: true,
+        totalsDefaultAggregation: 'average',
+        totalsMayLackValues: true,
         filterType: 'number',
         // A missing profit factor renders as ∞ (no losing deals).
         getNumericFilterValue: (row: unknown) =>
           (row as DCABacktestingResultHistory).ratios?.profitFactor ??
           Infinity,
       },
+      footerValue: (value: number) => (
+        <span className="font-bold">{value.toFixed(2)}</span>
+      ),
       cell: ({ row }) => {
         const value = row.original.ratios?.profitFactor;
         if (value === null || value === undefined)
@@ -480,7 +541,16 @@ export function buildDcaBacktestColumns(
     {
       accessorKey: 'ratios.sharpe',
       header: 'Sharpe Ratio',
-      meta: { filterType: 'number' },
+      // Each row is an alternative run: average, never sum.
+      meta: {
+        filterType: 'number',
+        enableTotalsRow: true,
+        totalsDefaultAggregation: 'average',
+        totalsMayLackValues: true,
+      },
+      footerValue: (value: number) => (
+        <span className="font-bold">{value.toFixed(3)}</span>
+      ),
       cell: ({ row }) => {
         const value = row.original.ratios?.sharpe;
         if (value === null || value === undefined)
@@ -491,7 +561,16 @@ export function buildDcaBacktestColumns(
     {
       accessorKey: 'ratios.sortino',
       header: 'Sortino Ratio',
-      meta: { filterType: 'number' },
+      // Each row is an alternative run: average, never sum.
+      meta: {
+        filterType: 'number',
+        enableTotalsRow: true,
+        totalsDefaultAggregation: 'average',
+        totalsMayLackValues: true,
+      },
+      footerValue: (value: number) => (
+        <span className="font-bold">{value.toFixed(3)}</span>
+      ),
       cell: ({ row }) => {
         const value = row.original.ratios?.sortino;
         if (value === null || value === undefined)

@@ -110,11 +110,31 @@ describe('mapDealTotals', () => {
       },
       DEALS_TAB_TOTALS_COLUMNS
     );
-    expect(m.cost).toEqual({ value: 5000 });
+    // Cost is totalled in USD; the raw quote sum mixes currencies.
+    expect(m.cost).toEqual({
+      value: 4800,
+      coverage: { covered: 118, count: 120 },
+    });
     expect(m.realizedProfit).toEqual({ value: 321.5 });
     expect(m.unrealizedProfit).toEqual({
       value: -12,
       coverage: { covered: 90, count: 120 },
     });
+  });
+
+  it('gives no server Cost total when the backend has no USD figure', () => {
+    const m = mapDealTotals(
+      {
+        count: 3,
+        cost: 900,
+        costUsd: null,
+        costUsdDeals: null,
+        realizedProfitUsd: null,
+        unrealizedProfitNet: null,
+        unrealizedProfitNetDeals: null,
+      },
+      DEALS_TAB_TOTALS_COLUMNS
+    );
+    expect(m.cost).toBeUndefined();
   });
 });

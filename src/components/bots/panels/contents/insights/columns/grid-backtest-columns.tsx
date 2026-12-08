@@ -189,7 +189,20 @@ export function buildGridBacktestColumns(
     {
       accessorKey: 'financial.avgNetDailyPerc',
       header: 'Avg Net Daily',
-      meta: { filterType: 'number' },
+      // Each row is an alternative run: average, never sum.
+      meta: {
+        filterType: 'number',
+        enableTotalsRow: true,
+        totalsDefaultAggregation: 'average',
+      },
+      footerValue: (value: number) => (
+        <span
+          className={`font-bold ${value >= 0 ? 'text-success' : 'text-destructive'}`}
+        >
+          {value >= 0 ? '+' : ''}
+          {value.toFixed(2)}%
+        </span>
+      ),
       cell: ({ row }) => {
         const value = row.original.financial?.avgNetDailyPerc || 0;
         return <ProfitLossPercChip value={value} size="sm" />;
@@ -208,7 +221,21 @@ export function buildGridBacktestColumns(
     {
       accessorKey: 'financial.annualizedReturn',
       header: 'Annualized Return',
-      meta: { filterType: 'number' },
+      // Each row is an alternative run: average, never sum.
+      meta: {
+        filterType: 'number',
+        enableTotalsRow: true,
+        totalsDefaultAggregation: 'average',
+        totalsMayLackValues: true,
+      },
+      footerValue: (value: number) => (
+        <span
+          className={`font-bold ${value >= 0 ? 'text-success' : 'text-destructive'}`}
+        >
+          {value >= 0 ? '+' : ''}
+          {value.toFixed(2)}%
+        </span>
+      ),
       cell: ({ row }) => {
         const value = row.original.financial?.annualizedReturn;
         if (value === null || value === undefined)
@@ -461,7 +488,16 @@ export function buildGridBacktestColumns(
     {
       accessorKey: 'ratios.sharpe',
       header: 'Sharpe Ratio',
-      meta: { filterType: 'number' },
+      // Each row is an alternative run: average, never sum.
+      meta: {
+        filterType: 'number',
+        enableTotalsRow: true,
+        totalsDefaultAggregation: 'average',
+        totalsMayLackValues: true,
+      },
+      footerValue: (value: number) => (
+        <span className="font-bold">{value.toFixed(3)}</span>
+      ),
       cell: ({ row }) => {
         const value = row.original.ratios?.sharpe;
         if (value === null || value === undefined)
@@ -472,7 +508,16 @@ export function buildGridBacktestColumns(
     {
       accessorKey: 'ratios.sortino',
       header: 'Sortino Ratio',
-      meta: { filterType: 'number' },
+      // Each row is an alternative run: average, never sum.
+      meta: {
+        filterType: 'number',
+        enableTotalsRow: true,
+        totalsDefaultAggregation: 'average',
+        totalsMayLackValues: true,
+      },
+      footerValue: (value: number) => (
+        <span className="font-bold">{value.toFixed(3)}</span>
+      ),
       cell: ({ row }) => {
         const value = row.original.ratios?.sortino;
         if (value === null || value === undefined)

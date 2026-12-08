@@ -105,6 +105,23 @@ import { withServerFields } from '../components/ui/data-table/serverSide';
 import { PartialCount } from '../components/ui/large-account';
 import type { CalculatedBotStats } from '../services/metrics/BotMetricsCalculator';
 
+type DcaBotRow = ReturnType<typeof transformDcaBotToBot>;
+
+/** Totals-row footer for a P&L percentage column: green/red, hidden in privacy mode. */
+const renderPnlPercFooter = (value: number, privacyMode: boolean) => (
+  <span
+    className={
+      privacyMode
+        ? 'text-muted-foreground font-bold'
+        : value >= 0
+          ? 'text-success font-bold'
+          : 'text-destructive font-bold'
+    }
+  >
+    {privacyMode ? '***' : `${value.toFixed(2)}%`}
+  </span>
+);
+
 const TRADING_BOTS_DEFAULT_COLUMN_VISIBILITY = {
   positionValue: false,
   profitPerc: false,
@@ -1048,11 +1065,15 @@ const TradingBots: React.FC = () => {
         meta: {
           description: BOT_METRIC_DESCRIPTIONS.dca.realizedPnlPerc,
           filterType: 'number',
+          enableTotalsRow: true,
+          totalsDefaultAggregation: 'average',
+          totalsValueFn: (row: DcaBotRow) => row.profitPerc ?? 0,
         },
         cell: ({ row }) => {
           const percentage = row.original.profitPerc ?? 0;
           return <ProfitLossPercChip value={percentage} size="sm" />;
         },
+        footerValue: (value: number) => renderPnlPercFooter(value, privacyMode),
       },
       {
         accessorKey: 'unPnl',
@@ -1111,6 +1132,11 @@ const TradingBots: React.FC = () => {
         meta: {
           description: BOT_METRIC_DESCRIPTIONS.dca.unrealizedPnlPerc,
           filterType: 'number',
+          enableTotalsRow: true,
+          totalsDefaultAggregation: 'average',
+          totalsMayLackValues: true,
+          totalsValueFn: (row: DcaBotRow) =>
+            row.unPnl === undefined ? NaN : (row.unPnlPerc ?? 0),
         },
         cell: ({ row }) => {
           if (row.original.unPnl === undefined) {
@@ -1124,6 +1150,7 @@ const TradingBots: React.FC = () => {
           const percentage = row.original.unPnlPerc ?? 0;
           return <ProfitLossPercChip value={percentage} size="sm" />;
         },
+        footerValue: (value: number) => renderPnlPercFooter(value, privacyMode),
       },
       {
         accessorKey: 'avgDaily',
@@ -1168,11 +1195,15 @@ const TradingBots: React.FC = () => {
         meta: {
           description: BOT_METRIC_DESCRIPTIONS.dca.avgDailyPerc,
           filterType: 'number',
+          enableTotalsRow: true,
+          totalsDefaultAggregation: 'average',
+          totalsValueFn: (row: DcaBotRow) => row.avgDailyPerc ?? 0,
         },
         cell: ({ row }) => {
           const percentage = row.original.avgDailyPerc ?? 0;
           return <ProfitLossPercChip value={percentage} size="sm" />;
         },
+        footerValue: (value: number) => renderPnlPercFooter(value, privacyMode),
       },
       {
         id: 'netPnl',
@@ -1236,6 +1267,11 @@ const TradingBots: React.FC = () => {
         meta: {
           description: BOT_METRIC_DESCRIPTIONS.dca.netPnlPerc,
           filterType: 'number',
+          enableTotalsRow: true,
+          totalsDefaultAggregation: 'average',
+          // Rows without a live unrealized P&L have no net % yet (accessor
+          // returns undefined); the footer shows how many it covers.
+          totalsMayLackValues: true,
         },
         sortUndefined: 'last',
         accessorFn: (row) => {
@@ -1266,6 +1302,7 @@ const TradingBots: React.FC = () => {
             </PendingLiveValue>
           );
         },
+        footerValue: (value: number) => renderPnlPercFooter(value, privacyMode),
       },
       {
         accessorKey: 'annualizedReturn',
@@ -1273,6 +1310,9 @@ const TradingBots: React.FC = () => {
         meta: {
           filterType: 'number',
           description: BOT_METRIC_DESCRIPTIONS.dca.annualizedReturn,
+          enableTotalsRow: true,
+          totalsDefaultAggregation: 'average',
+          totalsValueFn: (row: DcaBotRow) => row.annualizedReturn ?? 0,
         },
         cell: ({ row }) => {
           const annualizedReturnPerc = row.original.annualizedReturn ?? 0;
@@ -1287,6 +1327,7 @@ const TradingBots: React.FC = () => {
             />
           );
         },
+        footerValue: (value: number) => renderPnlPercFooter(value, privacyMode),
       },
       {
         accessorKey: 'workingTime',
@@ -1362,6 +1403,8 @@ const TradingBots: React.FC = () => {
         meta: {
           filterType: 'number',
           description: BOT_METRIC_DESCRIPTIONS.dca.usage,
+          enableTotalsRow: true,
+          totalsDefaultAggregation: 'average',
         },
         cell: ({ row }) => (
           <BotUsageCell
@@ -1369,6 +1412,9 @@ const TradingBots: React.FC = () => {
             usageTotal={row.original.usageTotal}
             dealType="dca"
           />
+        ),
+        footerValue: (value: number) => (
+          <span className="font-bold">{`${value.toFixed(0)}%`}</span>
         ),
       },
       {
@@ -1378,6 +1424,8 @@ const TradingBots: React.FC = () => {
         meta: {
           filterType: 'number',
           description: BOT_METRIC_DESCRIPTIONS.dca.deals,
+          enableTotalsRow: true,
+          totalsDefaultAggregation: 'sum',
         },
         cell: ({ row }) => {
           const totalDeals = (row.original as DCABot).dealsInBot.all;
@@ -1389,6 +1437,9 @@ const TradingBots: React.FC = () => {
             </div>
           );
         },
+        footerValue: (value: number) => (
+          <span className="font-bold">{Math.round(value)}</span>
+        ),
       },
       {
         accessorKey: 'cost',
@@ -1398,11 +1449,16 @@ const TradingBots: React.FC = () => {
         meta: {
           filterType: 'number',
           description: BOT_METRIC_DESCRIPTIONS.dca.creditsCost,
+          enableTotalsRow: true,
+          totalsDefaultAggregation: 'sum',
         },
         cell: ({ row }) => {
           const cost = creditsInUse(row.original);
           return cost === undefined ? null : cost.toFixed(2);
         },
+        footerValue: (value: number) => (
+          <span className="font-bold">{value.toFixed(2)}</span>
+        ),
       },
       {
         id: 'botId',

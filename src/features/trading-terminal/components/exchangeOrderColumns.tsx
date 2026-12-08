@@ -19,7 +19,10 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { getLocalPrices } from '@/helper/price';
 import { math } from '@/lib/utils/math';
+import { findUSDRate, type PriceData } from '@/lib/utils/unrealizedPnL';
+import { formatUsdAsReporting } from '@/utils/reportingCurrency';
 import { isCoinmExchange } from '@/utils/exchangeUtils';
 import {
   Popover,
@@ -557,6 +560,23 @@ export function buildOrderColumns(
   ];
 }
 
+/**
+ * A position's unrealized P&L in USD for the footer total: rows are in their
+ * own quote, so each converts at the rate from the same price snapshot the
+ * mark prices come from. NaN (left out, footer n/m) without P&L or a rate.
+ */
+function positionPnlUsd(row: RowPosition): number {
+  if (!row.pnl) return NaN;
+  if (row.pnl.pnlQuote === 0) return 0;
+  if (!row.quoteAssetName) return NaN;
+  const rate = findUSDRate(
+    row.quoteAssetName,
+    getLocalPrices() as PriceData[],
+    row.exchange as Parameters<typeof findUSDRate>[2]
+  );
+  return rate > 0 && Number.isFinite(rate) ? row.pnl.pnlQuote * rate : NaN;
+}
+
 export function buildPositionColumns(
   actions: PositionColumnActions
 ): ColumnDef<RowPosition>[] {
@@ -623,7 +643,20 @@ export function buildPositionColumns(
       id: 'unrealizedPnl',
       accessorFn: (r) => r.pnl?.pnlQuote ?? null,
       header: 'Unrealized P&L',
-      meta: { filterType: 'number' },
+      meta: {
+        filterType: 'number',
+        enableTotalsRow: true,
+        totalsDefaultAggregation: 'sum',
+        totalsMayLackValues: true,
+        totalsValueFn: positionPnlUsd,
+      },
+      footerValue: (value: number) => (
+        <span
+          className={`font-bold ${value >= 0 ? 'text-success' : 'text-destructive'}`}
+        >
+          {formatUsdAsReporting(value)}
+        </span>
+      ),
       cell: ({ row }) => {
         const b = row.original;
         const { pnl } = b;

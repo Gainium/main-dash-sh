@@ -104,6 +104,21 @@ import { SignalLegProblemChip } from '@/features/bots/bot-types/signal/SignalSta
 import { SIGNAL_TOOLTIPS } from '@/features/bots/bot-types/signal/signalTooltips';
 import type { SignalListBot } from '@/types/signalBot';
 
+/** Totals-row footer for a P&L percentage column: green/red, hidden in privacy mode. */
+const renderPnlPercFooter = (value: number, privacyMode: boolean) => (
+  <span
+    className={
+      privacyMode
+        ? 'text-sm text-muted-foreground font-bold'
+        : value >= 0
+          ? 'text-sm text-success font-bold'
+          : 'text-sm text-destructive font-bold'
+    }
+  >
+    {privacyMode ? '***' : `${value.toFixed(2)}%`}
+  </span>
+);
+
 const HEDGE_BOTS_WIDGET_MOTION = {
   initial: { opacity: 0, y: 20 },
   animate: { opacity: 1, y: 0 },
@@ -854,7 +869,19 @@ export const HedgeDcaBotsList = ({
         meta: {
           filterType: 'number' as const,
           description: BOT_METRIC_DESCRIPTIONS.hedge.deals,
+          enableTotalsRow: true,
+          totalsDefaultAggregation: 'sum',
+          // Total deals across legs (the cell's "/ all" figure), as on the
+          // DCA and Combo lists; the accessor is the active count for sorting.
+          totalsValueFn: (row: EnrichedHedgeBot) =>
+            (row.bots ?? []).reduce(
+              (acc, l) => acc + (l.dealsInBot?.all ?? 0),
+              0
+            ),
         },
+        footerValue: (value: number) => (
+          <span className="text-sm font-bold">{Math.round(value)}</span>
+        ),
       },
       {
         id: 'currentCost',
@@ -956,7 +983,12 @@ export const HedgeDcaBotsList = ({
         meta: {
           filterType: 'number' as const,
           description: BOT_METRIC_DESCRIPTIONS.hedge.usage,
+          enableTotalsRow: true,
+          totalsDefaultAggregation: 'average',
         },
+        footerValue: (value: number) => (
+          <span className="text-sm font-bold">{`${value.toFixed(0)}%`}</span>
+        ),
         cell: ({ row }) => {
           const current = row.original.__currentCost ?? 0;
           const max = row.original.__maxCost ?? 0;
@@ -1154,7 +1186,10 @@ export const HedgeDcaBotsList = ({
         meta: {
           filterType: 'number' as const,
           description: BOT_METRIC_DESCRIPTIONS.hedge.annualizedReturn,
+          enableTotalsRow: true,
+          totalsDefaultAggregation: 'average',
         },
+        footerValue: (value: number) => renderPnlPercFooter(value, privacyMode),
       },
       {
         id: 'created',

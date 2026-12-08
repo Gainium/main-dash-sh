@@ -76,6 +76,21 @@ import { withServerFields } from '../components/ui/data-table/serverSide';
 import { PartialCount } from '../components/ui/large-account';
 import { useAuthStore } from '../stores/authStore';
 
+/** Totals-row footer for a P&L percentage column: green/red, hidden in privacy mode. */
+const renderPnlPercFooter = (value: number, privacyMode: boolean) => (
+  <span
+    className={
+      privacyMode
+        ? 'text-muted-foreground font-bold'
+        : value >= 0
+          ? 'text-success font-bold'
+          : 'text-destructive font-bold'
+    }
+  >
+    {privacyMode ? '***' : `${value.toFixed(2)}%`}
+  </span>
+);
+
 const GRID_BOT_TYPE_ID = 'grid';
 
 type ProfitabilityFilter = 'all' | 'profitable' | 'losing';
@@ -649,6 +664,10 @@ const GridBots: React.FC = () => {
           meta: {
             filterType: 'number',
             description: BOT_METRIC_DESCRIPTIONS.grid.annualizedReturn,
+            enableTotalsRow: true,
+            totalsDefaultAggregation: 'average',
+            totalsValueFn: (row: ReturnType<typeof transformGridBotToBot>) =>
+              row.annualizedReturn ?? 0,
           },
           cell: ({ row }) => {
             const annualizedReturnPerc = row.original.annualizedReturn ?? 0;
@@ -664,6 +683,8 @@ const GridBots: React.FC = () => {
               />
             );
           },
+          footerValue: (value: number) =>
+            renderPnlPercFooter(value, privacyMode),
         },
         {
           id: 'totalProfit',
@@ -720,6 +741,8 @@ const GridBots: React.FC = () => {
           meta: {
             filterType: 'number',
             description: BOT_METRIC_DESCRIPTIONS.grid.transactions,
+            enableTotalsRow: true,
+            totalsDefaultAggregation: 'sum',
           },
           cell: ({ row }) => {
             const bot = row.original;
@@ -728,6 +751,9 @@ const GridBots: React.FC = () => {
             const total = buyCount + sellCount;
             return `${total}`;
           },
+          footerValue: (value: number) => (
+            <span className="font-bold">{Math.round(value)}</span>
+          ),
         },
         {
           accessorKey: 'created',
@@ -877,6 +903,8 @@ const GridBots: React.FC = () => {
           meta: {
             filterType: 'number',
             description: BOT_METRIC_DESCRIPTIONS.grid.drawdown,
+            enableTotalsRow: true,
+            totalsDefaultAggregation: 'average',
           },
           cell: ({ row }) => {
             const bot = row.original;
@@ -889,6 +917,20 @@ const GridBots: React.FC = () => {
               />
             );
           },
+          // Values are positive magnitudes; shown as a loss like the cell.
+          footerValue: (value: number) => (
+            <span
+              className={
+                privacyMode
+                  ? 'text-muted-foreground font-bold'
+                  : value > 0
+                    ? 'text-destructive font-bold'
+                    : 'font-bold'
+              }
+            >
+              {privacyMode ? '***' : `${value.toFixed(2)}%`}
+            </span>
+          ),
         },
         {
           id: 'runUp',
@@ -897,6 +939,8 @@ const GridBots: React.FC = () => {
           meta: {
             filterType: 'number',
             description: BOT_METRIC_DESCRIPTIONS.grid.runUp,
+            enableTotalsRow: true,
+            totalsDefaultAggregation: 'average',
           },
           cell: ({ row }) => {
             const bot = row.original;
@@ -905,6 +949,8 @@ const GridBots: React.FC = () => {
               <ProfitLossPercChip value={runUpPerc * 100} size="sm" showSign />
             );
           },
+          footerValue: (value: number) =>
+            renderPnlPercFooter(value, privacyMode),
         },
         {
           id: 'timeInLoss',
@@ -962,11 +1008,16 @@ const GridBots: React.FC = () => {
           meta: {
             filterType: 'number',
             description: BOT_METRIC_DESCRIPTIONS.grid.creditsCost,
+            enableTotalsRow: true,
+            totalsDefaultAggregation: 'sum',
           },
           cell: ({ row }) => {
             const cost = creditsInUse(row.original);
             return cost === undefined ? null : cost.toFixed(2);
           },
+          footerValue: (value: number) => (
+            <span className="font-bold">{value.toFixed(2)}</span>
+          ),
         },
         {
           id: 'botId',

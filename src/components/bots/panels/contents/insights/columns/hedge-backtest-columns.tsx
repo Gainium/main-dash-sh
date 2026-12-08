@@ -206,7 +206,20 @@ export function buildHedgeBacktestColumns(
     {
       id: 'financial.avgNetDailyPerc',
       header: 'Avg. Net Daily',
-      meta: { filterType: 'number' },
+      // Each row is an alternative run: average, never sum.
+      meta: {
+        filterType: 'number',
+        enableTotalsRow: true,
+        totalsDefaultAggregation: 'average',
+      },
+      footerValue: (value: number) => (
+        <span
+          className={`font-bold ${value >= 0 ? 'text-success' : 'text-destructive'}`}
+        >
+          {value >= 0 ? '+' : ''}
+          {value.toFixed(2)}%
+        </span>
+      ),
       accessorFn: (row) => row.hedgeResult.financial?.avgNetDailyPerc ?? 0,
       cell: ({ getValue }) => (
         <ProfitLossPercChip value={(getValue() as number) ?? 0} size="sm" />
@@ -215,7 +228,21 @@ export function buildHedgeBacktestColumns(
     {
       id: 'financial.annualizedReturn',
       header: 'Annualized Return',
-      meta: { filterType: 'number' },
+      // Each row is an alternative run: average, never sum.
+      meta: {
+        filterType: 'number',
+        enableTotalsRow: true,
+        totalsDefaultAggregation: 'average',
+        totalsMayLackValues: true,
+      },
+      footerValue: (value: number) => (
+        <span
+          className={`font-bold ${value >= 0 ? 'text-success' : 'text-destructive'}`}
+        >
+          {value >= 0 ? '+' : ''}
+          {value.toFixed(2)}%
+        </span>
+      ),
       accessorFn: (row) => row.hedgeResult.financial?.annualizedReturn ?? null,
       cell: ({ getValue }) => {
         const value = getValue() as number | null;
@@ -228,6 +255,8 @@ export function buildHedgeBacktestColumns(
       id: 'financial.maxDrawDownPerc',
       header: '% Max. Draw Down',
       meta: {
+        enableTotalsRow: true,
+        totalsDefaultAggregation: 'average',
         filterType: 'number',
         // The cell shows drawdown as a negative percent.
         getNumericFilterValue: (row: unknown) => {
@@ -236,6 +265,11 @@ export function buildHedgeBacktestColumns(
           return v === null || v === undefined ? null : -Math.abs(v);
         },
       },
+      footerValue: (value: number) => (
+        <span className="font-bold text-destructive">
+          {value ? '-' : ''}{Math.abs(value).toFixed(2)}%
+        </span>
+      ),
       accessorFn: (row) => row.hedgeResult.financial?.maxDrawDownPerc ?? 0,
       cell: ({ getValue }) => {
         const value = (getValue() as number) ?? 0;
@@ -247,6 +281,9 @@ export function buildHedgeBacktestColumns(
       id: 'financial.maxDrawDownEquityPerc',
       header: '% Max. Equity Draw Down',
       meta: {
+        enableTotalsRow: true,
+        totalsDefaultAggregation: 'average',
+        totalsMayLackValues: true,
         filterType: 'number',
         // The cell shows drawdown as a negative percent.
         getNumericFilterValue: (row: unknown) => {
@@ -255,6 +292,11 @@ export function buildHedgeBacktestColumns(
           return v === null || v === undefined ? null : -Math.abs(v);
         },
       },
+      footerValue: (value: number) => (
+        <span className="font-bold text-destructive">
+          {value ? '-' : ''}{Math.abs(value).toFixed(2)}%
+        </span>
+      ),
       accessorFn: (row) =>
         row.hedgeResult.financial?.maxDrawDownEquityPerc ?? null,
       cell: ({ getValue }) => {
@@ -267,7 +309,20 @@ export function buildHedgeBacktestColumns(
     {
       id: 'financial.netProfitTotalPerc',
       header: '% Net Profit',
-      meta: { filterType: 'number' },
+      // Each row is an alternative run: average, never sum.
+      meta: {
+        filterType: 'number',
+        enableTotalsRow: true,
+        totalsDefaultAggregation: 'average',
+      },
+      footerValue: (value: number) => (
+        <span
+          className={`font-bold ${value >= 0 ? 'text-success' : 'text-destructive'}`}
+        >
+          {value >= 0 ? '+' : ''}
+          {value.toFixed(2)}%
+        </span>
+      ),
       accessorFn: (row) => row.hedgeResult.financial?.netProfitTotalPerc ?? 0,
       cell: ({ getValue }) => (
         <ProfitLossPercChip
@@ -458,12 +513,18 @@ export function buildHedgeBacktestColumns(
       id: 'ratios.profitFactor',
       header: 'Profit Factor',
       meta: {
+        enableTotalsRow: true,
+        totalsDefaultAggregation: 'average',
+        totalsMayLackValues: true,
         filterType: 'number',
         // A missing profit factor renders as ∞ (no losing deals).
         getNumericFilterValue: (row: unknown) =>
           (row as HedgeBacktestHistoryItem).hedgeResult.ratios
             ?.profitFactor ?? Infinity,
       },
+      footerValue: (value: number) => (
+        <span className="font-bold">{value.toFixed(2)}</span>
+      ),
       accessorFn: (row) => row.hedgeResult.ratios?.profitFactor ?? null,
       cell: ({ getValue }) => {
         const value = getValue() as number | null;
@@ -475,7 +536,16 @@ export function buildHedgeBacktestColumns(
     {
       id: 'ratios.sharpe',
       header: 'Sharpe Ratio',
-      meta: { filterType: 'number' },
+      // Each row is an alternative run: average, never sum.
+      meta: {
+        filterType: 'number',
+        enableTotalsRow: true,
+        totalsDefaultAggregation: 'average',
+        totalsMayLackValues: true,
+      },
+      footerValue: (value: number) => (
+        <span className="font-bold">{value.toFixed(3)}</span>
+      ),
       accessorFn: (row) => row.hedgeResult.ratios?.sharpe ?? null,
       cell: ({ getValue }) => {
         const value = getValue() as number | null;
@@ -487,7 +557,16 @@ export function buildHedgeBacktestColumns(
     {
       id: 'ratios.sortino',
       header: 'Sortino Ratio',
-      meta: { filterType: 'number' },
+      // Each row is an alternative run: average, never sum.
+      meta: {
+        filterType: 'number',
+        enableTotalsRow: true,
+        totalsDefaultAggregation: 'average',
+        totalsMayLackValues: true,
+      },
+      footerValue: (value: number) => (
+        <span className="font-bold">{value.toFixed(3)}</span>
+      ),
       accessorFn: (row) => row.hedgeResult.ratios?.sortino ?? null,
       cell: ({ getValue }) => {
         const value = getValue() as number | null;

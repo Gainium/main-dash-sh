@@ -368,7 +368,20 @@ const Backtests: React.FC<BacktestsProps> = ({
     {
       accessorKey: 'annualizedReturn',
       header: 'Annual Return',
-      meta: { filterType: 'number' },
+      // Each row is an alternative run: average, never sum.
+      meta: {
+        filterType: 'number',
+        enableTotalsRow: true,
+        totalsDefaultAggregation: 'average',
+      },
+      footerValue: (value: number) => (
+        <span
+          className={`font-bold ${value >= 0 ? 'text-success' : 'text-destructive'}`}
+        >
+          {value >= 0 ? '+' : ''}
+          {value.toFixed(1)}%
+        </span>
+      ),
       cell: ({ row }) => (
         <div
           className={`font-medium ${
@@ -385,7 +398,17 @@ const Backtests: React.FC<BacktestsProps> = ({
     {
       accessorKey: 'maxDrawDown',
       header: 'Max Drawdown',
-      meta: { filterType: 'number' },
+      // Each row is an alternative run: average, never sum.
+      meta: {
+        filterType: 'number',
+        enableTotalsRow: true,
+        totalsDefaultAggregation: 'average',
+      },
+      footerValue: (value: number) => (
+        <span className="font-bold text-destructive">
+          {value.toFixed(1)}%
+        </span>
+      ),
       cell: ({ row }) => (
         <div className="font-medium text-red-600">
           {row.original.maxDrawDown.toFixed(1)}%
@@ -403,7 +426,15 @@ const Backtests: React.FC<BacktestsProps> = ({
     {
       accessorKey: 'profitFactor',
       header: 'Profit Factor',
-      meta: { filterType: 'number' },
+      // Each row is an alternative run: average, never sum.
+      meta: {
+        filterType: 'number',
+        enableTotalsRow: true,
+        totalsDefaultAggregation: 'average',
+      },
+      footerValue: (value: number) => (
+        <span className="font-bold">{value.toFixed(2)}</span>
+      ),
       cell: ({ row }) => (
         <div
           className={`font-medium ${

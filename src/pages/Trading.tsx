@@ -1561,7 +1561,18 @@ const Trading: React.FC = () => {
       {
         accessorKey: 'profit',
         header: 'Profit',
-        meta: { filterType: 'number' },
+        meta: {
+          filterType: 'number',
+          enableTotalsRow: true,
+          totalsDefaultAggregation: 'sum',
+        },
+        footerValue: (value: number) => (
+          <span
+            className={`font-bold ${value >= 0 ? 'text-success' : 'text-destructive'}`}
+          >
+            {privacyMode ? '***' : formatCurrency(value, 2)}
+          </span>
+        ),
         cell: ({ row }) => {
           const profit = row.getValue('profit') as number;
           return (
@@ -1578,7 +1589,19 @@ const Trading: React.FC = () => {
       {
         accessorKey: 'value',
         header: 'Value',
-        meta: { filterType: 'number' },
+        meta: {
+          filterType: 'number',
+          enableTotalsRow: true,
+          totalsDefaultAggregation: 'sum',
+          // A bot with no live value stays out of the total (footer: n/m).
+          totalsMayLackValues: true,
+          totalsValueFn: (row: BotTableRow) => row.value ?? NaN,
+        },
+        footerValue: (value: number) => (
+          <span className="font-bold">
+            {privacyMode ? '***' : formatCurrency(value, 2)}
+          </span>
+        ),
         sortUndefined: 'last',
         cell: ({ row }) => {
           const value = row.original.value;

@@ -741,7 +741,20 @@ const BacktestDataPage: React.FC = () => {
     {
       accessorKey: 'displayReturn',
       header: 'Annual Return',
-      meta: { filterType: 'number' },
+      // Each row is an alternative run: the footer averages, never sums.
+      meta: {
+        filterType: 'number',
+        enableTotalsRow: true,
+        totalsDefaultAggregation: 'average',
+      },
+      footerValue: (value: number) => (
+        <span
+          className={`font-bold ${value >= 0 ? 'text-success' : 'text-destructive'}`}
+        >
+          {value >= 0 ? '+' : ''}
+          {value.toFixed(1)}%
+        </span>
+      ),
       cell: ({ row }) => {
         const returnValue = row.original.displayReturn;
         return (
