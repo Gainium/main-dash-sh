@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.144.5] - 2026-12-08
+
+### Added
+
+- Footer totals on more columns: deal P&L, cost, notional value, orders and grid profit; bot list percentages, deals and usage; pair stats, order timeline, positions, exchanges and backtest averages
+- Tables: a Σ next to each column in the Columns menu turns that column's total on or off, and the footer's total menu gains None
+
+### Fixed
+
+- Deal tables added up Cost and Notional Value across different quote currencies; these totals are now in USD, with rows that cannot be converted left out and counted
+- Portfolio Balances added up Locked and Free token amounts across different tokens; they now total their value
+
 ## [2.144.4] - 2026-12-08
 
 ### Fixed
