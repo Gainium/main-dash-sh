@@ -55,6 +55,8 @@ import {
 import { PendingLiveValue } from '../ui/pending-live-value';
 import { Tooltip as HelpTooltip } from '../ui/tooltip';
 import { DealStartBlockedNotice } from '../deals/DealStartBlockedNotice';
+import { DealOrderBlockedNotice } from '../deals/DealOrderBlockedNotice';
+import { activeDealOrderBlock } from '@/lib/utils/dealOrderBlocked';
 import CoinPair from '../widgets/shared/CoinPair';
 import { TradeDetailDrawer } from './TradeDetailDrawer';
 import {
@@ -1687,6 +1689,7 @@ export const TradeCard: React.FC<TradeCardProps> = React.memo((props) => {
     () => getBotTypeForChip(trade.type),
     [getBotTypeForChip, trade.type]
   );
+  const orderBlocked = activeDealOrderBlock(trade);
   const cardContent = useMemo(
     () => (
       <>
@@ -1694,6 +1697,10 @@ export const TradeCard: React.FC<TradeCardProps> = React.memo((props) => {
             are all zero and the reason is the only thing worth reading. */}
         <DealStartBlockedNotice
           startBlocked={trade.startBlocked}
+          className="mb-2"
+        />
+        <DealOrderBlockedNotice
+          orderBlocked={orderBlocked}
           className="mb-2"
         />
         {enableEnhancedView ? (
@@ -1729,6 +1736,7 @@ export const TradeCard: React.FC<TradeCardProps> = React.memo((props) => {
     ),
     [
       trade.startBlocked,
+      orderBlocked,
       enableEnhancedView,
       props,
       tradingPair,

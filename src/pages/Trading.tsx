@@ -535,6 +535,7 @@ const Trading: React.FC = () => {
           trades.push({
             id: actualDealId || `dca-${index}`,
             type: deal.type === DCATypeEnum.signal ? 'Signal' : 'DCA',
+            orderBlocked: deal.orderBlocked,
             ...(deal.type === DCATypeEnum.signal ? { hedge: true } : {}),
             symbol: deal.symbol?.symbol || 'Unknown',
             ...(() => {
@@ -666,6 +667,7 @@ const Trading: React.FC = () => {
           trades.push({
             id: (actualDealId as string | undefined) || `combo-${index}`,
             type: 'Combo',
+            orderBlocked: deal.orderBlocked,
             symbol: deal.symbol?.symbol || 'Unknown',
             ...(() => {
               const basis = percentBasisFromDeal(deal as never);

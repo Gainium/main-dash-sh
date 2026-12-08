@@ -1038,6 +1038,16 @@ comboSmartGridsCount
 `;
 
 const dcaDealFragment = `
+orderBlocked {
+  reason
+  subType
+  orderType
+  side
+  price
+  since
+  lastAttempt
+  attempts
+}
 startBlocked {
   reason
   subType
@@ -1308,6 +1318,16 @@ fixedSlPrice
             `;
 
 const comboDealFragment = `
+orderBlocked {
+  reason
+  subType
+  orderType
+  side
+  price
+  since
+  lastAttempt
+  attempts
+}
 startBlocked {
   reason
   subType

@@ -29,6 +29,7 @@ import {
   type ComboDeals,
   type DCADeals,
   type DealStartBlock,
+  type DealOrderBlock,
   type Prices,
 } from '.';
 import type { DrawerBot } from './bots/drawer';
@@ -227,6 +228,8 @@ export type TransformedTrade = DealPositionValue & {
    * order. Absent on every normal deal.
    */
   startBlocked?: DealStartBlock;
+  /** An order of this open deal the exchange refuses (the bot's error). */
+  orderBlocked?: DealOrderBlock;
 };
 
 /**
@@ -529,6 +532,7 @@ export const transformDealToTrade = (
     closeTrigger: deal.closeTrigger,
     flags: deal.flags,
     startBlocked: deal.startBlocked,
+    orderBlocked: deal.orderBlocked,
     closePrice: deal.lastPrice,
     gridProfit: deal.profit?.gridProfit,
     gridProfitUsd: deal.profit?.gridProfitUsd,

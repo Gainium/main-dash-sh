@@ -2,11 +2,16 @@
 // Usage: bot details drawer deals table (active/closed tabs) rendered via DrawerWidgetRenderer.
 // Not used by the Trading page or the Trading Terminal; those use OpenOrdersWidget.
 import { dealStartBlockedSummary } from '@/lib/utils/dealStartBlocked';
+import {
+  activeDealOrderBlock,
+  dealOrderBlockedSummary,
+} from '@/lib/utils/dealOrderBlocked';
 import { useAccountTimeZone } from '@/hooks/useAccountTimeZone';
 import { Tooltip as HelpTooltip } from '@/components/ui/tooltip';
 import type { DrawerBot } from '@/types/bots/drawer';
 import type { ColumnDef } from '@tanstack/react-table';
 import {
+    AlertCircle,
     Handshake,
     MoreHorizontal,
     PauseCircle,
@@ -1151,6 +1156,22 @@ export const DrawerDealsTable: React.FC<DrawerDealsTableProps> = ({
                 >
                   {chip}
                   <PauseCircle className="size-3 text-amber-500" />
+                </span>
+              </HelpTooltip>
+            );
+          }
+          // The deal the bot's error is about: one of its orders the exchange
+          // keeps refusing. Spec 396.
+          const orderBlocked = activeDealOrderBlock(trade);
+          if (orderBlocked) {
+            chip = (
+              <HelpTooltip tooltip={dealOrderBlockedSummary(orderBlocked)}>
+                <span
+                  className="relative inline-flex items-center gap-0.5"
+                  data-testid="deal-order-blocked-dot"
+                >
+                  {chip}
+                  <AlertCircle className="size-3 text-destructive" />
                 </span>
               </HelpTooltip>
             );

@@ -1,5 +1,5 @@
 import type { OpenTrade } from '@/components/widgets/shared/OpenOrdersWidget';
-import type { DCADeals } from '@/types';
+import type { DCADeals, DealOrderBlock } from '@/types';
 import { tpSLConfig } from '@/utils/bots/dca/tpSlConfig';
 import { tradeProfitFace } from '@/utils/bots/reportingProfit';
 import { formatDuration } from '@/utils/formatters';
@@ -24,6 +24,8 @@ export interface TradeItem {
     | 'Signal';
   /** A Signal Bot deal: its actions run as hedge DCA deal actions. */
   hedge?: boolean;
+  /** An order of this open deal the exchange refuses (spec 396). */
+  orderBlocked?: DealOrderBlock;
   symbol: string;
   baseAsset: string;
   quoteAsset: string;
@@ -180,6 +182,7 @@ export const transformTradeItemToOpenTrade = (trade: TradeItem): OpenTrade => {
   );
 
   return {
+    orderBlocked: trade.orderBlocked,
     baseAsset: trade.baseAsset || '',
     quoteAsset: trade.quoteAsset || '',
     active: !isClosedTrade,

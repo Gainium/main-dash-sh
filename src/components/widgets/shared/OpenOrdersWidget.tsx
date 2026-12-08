@@ -2,6 +2,10 @@
 // the Trading dashboard Open Orders widget wrapper, and the Trading Terminal panel.
 // Not used in the bot drawer (see DrawerDealsTable for drawer deals UI).
 import { dealStartBlockedSummary } from '@/lib/utils/dealStartBlocked';
+import {
+  activeDealOrderBlock,
+  dealOrderBlockedSummary,
+} from '@/lib/utils/dealOrderBlocked';
 import { EditedDealIcon } from '@/components/trades/EditedDealIcon';
 import { useAccountTimeZone } from '@/hooks/useAccountTimeZone';
 import InlineNoteCell from '@/components/ui/InlineNoteCell';
@@ -68,6 +72,7 @@ import {
     DCADealStatusEnum,
     type DCADeals,
     type DealStartBlock,
+    type DealOrderBlock,
     type GetLatestPricesResult,
 } from '@/types';
 import type { TransformedTrade } from '@/types/dcaDeal';
@@ -87,6 +92,7 @@ import { SYMBOL_COLUMN_FILTER_META } from '@/components/widgets/shared/symbolCol
 import { calculateExecutionsSummary } from '@/utils/tradeJournalMetrics';
 import { type ColumnDef } from '@tanstack/react-table';
 import {
+    AlertCircle,
     Copy,
     ExternalLink,
     MoreHorizontal,
@@ -220,6 +226,8 @@ export interface GetDCADealsData {
 // Interface for transformed trade data
 export interface OpenTrade extends DealPositionValue {
   id: string;
+  /** An order of this open deal the exchange refuses (spec 396). */
+  orderBlocked?: DealOrderBlock;
   dealId?: string;
   active: boolean;
   type: 'DCA' | 'Combo' | 'Hedge DCA' | 'Hedge Combo' | 'Grid' | 'Terminal' | 'Signal';
@@ -1756,6 +1764,24 @@ const OpenOrdersWidget: React.FC<OpenTradesWidgetProps> = ({
           // simply waiting: same status, no orders, all-zero numbers. This is
           // the list a user scans when a signal produced nothing, so the reason
           // has to be reachable from the row itself.
+          // The deal the bot's error is about: one of its orders the exchange
+          // keeps refusing. Spec 396.
+          const orderBlocked = activeDealOrderBlock(
+            row.original as { status?: string; orderBlocked?: DealOrderBlock }
+          );
+          if (orderBlocked) {
+            chip = (
+              <HelpTooltip tooltip={dealOrderBlockedSummary(orderBlocked)}>
+                <span
+                  className="relative inline-flex items-center gap-0.5"
+                  data-testid="deal-order-blocked-dot"
+                >
+                  {chip}
+                  <AlertCircle className="size-3 text-destructive" />
+                </span>
+              </HelpTooltip>
+            );
+          }
           const startBlocked = (
             row.original as { startBlocked?: DealStartBlock }
           ).startBlocked;

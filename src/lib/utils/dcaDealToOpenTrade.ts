@@ -194,6 +194,7 @@ export function dcaDealToOpenTrade(deal: DCADeals) {
     currentBalances: deal.currentBalances,
     closeTrigger: deal.closeTrigger,
     flags: deal.flags,
+    orderBlocked: deal.orderBlocked,
     closePrice: deal.lastPrice,
     gridProfit: deal.profit?.gridProfit,
     gridProfitUsd: deal.profit?.gridProfitUsd,

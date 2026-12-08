@@ -148,6 +148,16 @@ export const dealQueries = {
             data {
                 result {
                     _id
+                    orderBlocked {
+                        reason
+                        subType
+                        orderType
+                        side
+                        price
+                        since
+                        lastAttempt
+                        attempts
+                    }
                     botName
                     dcaBot{
                         exchange
@@ -234,6 +244,16 @@ export const dealQueries = {
             data {
                 result {
                     _id
+                    orderBlocked {
+                        reason
+                        subType
+                        orderType
+                        side
+                        price
+                        since
+                        lastAttempt
+                        attempts
+                    }
                     botId
                     botName
                     dcaBot{

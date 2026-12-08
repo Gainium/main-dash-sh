@@ -3854,6 +3854,8 @@ export type DCADeals = {
   parentBotId?: string;
   /** Why a created deal has never opened. See {@link DealStartBlock}. */
   startBlocked?: DealStartBlock;
+  /** An order of this open deal the exchange refuses. See {@link DealOrderBlock}. */
+  orderBlocked?: DealOrderBlock;
 };
 
 /**
@@ -3883,6 +3885,28 @@ export type DealStartBlock = {
   scope?: string;
   /** Restriction level where the venue grades one (Binance QR 1 | 2 | 3). */
   level?: number;
+};
+
+/**
+ * An order of an OPEN deal the exchange keeps refusing (for funds, or a grid
+ * order that cannot be placed); the bot keeps retrying it. This is the deal
+ * the bot's error is about. Cleared once the order is accepted or no longer
+ * needed. The deal's own status does not change.
+ */
+export type DealOrderBlock = {
+  /** The bot message for the most recent refusal. */
+  reason?: string;
+  /** Bot-error subType, e.g. `Not enough balance`. */
+  subType?: string;
+  /** The refused order's role: `DCA`, `grid`, `take profit`. */
+  orderType?: string;
+  side?: string;
+  price?: number;
+  /** ms epoch of the first refusal. */
+  since?: number;
+  /** ms epoch of the most recent refusal. */
+  lastAttempt?: number;
+  attempts?: number;
 };
 
 export enum DCACloseTriggerEnum {
