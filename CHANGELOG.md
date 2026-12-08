@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.144.4] - 2026-12-08
+
+### Fixed
+
+- The balance refresh button in the Add funds dialog now reads the balance from the exchange instead of re-showing the last saved value, so a fresh deposit appears straight away.
+
 ## [2.144.3] - 2026-12-07
 
 ### Changed
