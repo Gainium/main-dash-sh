@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.145.3] - 2026-12-08
+
+### Fixed
+
+- A deal whose order the exchange refuses shows a red status dot with the reason, and the notice text is readable
+
 ## [2.145.2] - 2026-12-08
 
 ### Added
