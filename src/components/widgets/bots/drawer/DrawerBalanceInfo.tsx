@@ -76,26 +76,52 @@ const extractAssets = (
   return {};
 };
 
-/** Extract required base/quote amounts regardless of bot type */
+type AssetAmounts = Array<{ key: string; value: number }> | number | undefined;
+
+/**
+ * Funds the bot still needs, per asset — the same figure the legacy dashboard
+ * showed: the bot's `assets.required`. For DCA and Combo bots that is what the
+ * unfilled DCA orders and pending fund additions of the open deals still draw
+ * (plus base held for a resting take profit), so capital already spent on
+ * filled orders is not counted again. `usage.max` is the whole budget,
+ * including that spent capital, and must not be shown here.
+ */
 const extractRequired = (
   bot: Bot | DCABot | ComboBot,
-  isGrid: boolean
-): { requiredBase: number; requiredQuote: number } => {
-  if (isGrid) {
-    const assets = (bot as Bot).assets;
-    return {
-      requiredBase:
-        (assets?.required as { base: number; quote: number })?.base ?? 0,
-      requiredQuote:
-        (assets?.required as { base: number; quote: number })?.quote ?? 0,
-    };
-  }
-  // DCA / Combo: use usage.max which aggregates across all pairs
-  const usage = (bot as DCABot | ComboBot).usage;
-  return {
-    requiredBase: usage?.max?.base ?? 0,
-    requiredQuote: usage?.max?.quote ?? 0,
+  isGrid: boolean,
+  baseAsset: string,
+  quoteAsset: string
+): Map<string, number> => {
+  const required = new Map<string, number>();
+  const add = (fallbackAsset: string, amounts: AssetAmounts) => {
+    if (Array.isArray(amounts)) {
+      for (const { key, value } of amounts) {
+        const v = Number(value);
+        required.set(
+          key,
+          (required.get(key) ?? 0) + (Number.isFinite(v) ? v : 0)
+        );
+      }
+    } else {
+      const v = Number(amounts ?? 0);
+      required.set(
+        fallbackAsset,
+        (required.get(fallbackAsset) ?? 0) + (Number.isFinite(v) ? v : 0)
+      );
+    }
   };
+  const assets = (bot as Bot).assets as
+    | { required?: { base?: AssetAmounts; quote?: AssetAmounts } }
+    | undefined;
+  add(baseAsset, assets?.required?.base);
+  add(quoteAsset, assets?.required?.quote);
+  // Rows with nothing required are left out, except the funding currency,
+  // whose available balance is what the user checks against the bot.
+  for (const [asset, value] of required) {
+    if (!(value > 0) && asset !== quoteAsset && !isGrid) required.delete(asset);
+  }
+  if (!required.has(quoteAsset)) required.set(quoteAsset, 0);
+  return required;
 };
 
 const DRAWER_SECTION_PROPS = {
@@ -140,13 +166,12 @@ export const DrawerBalanceInfo: React.FC<DrawerBalanceInfoProps> = ({
     const { baseAsset, quoteAsset } = extractAssets(bot as Bot);
     if (!baseAsset || !quoteAsset) return [];
 
-    const { requiredBase, requiredQuote } = extractRequired(bot as Bot, isGrid);
-
-    const requiredMap = new Map<string, number>();
-    if (requiredBase > 0) requiredMap.set(baseAsset, requiredBase);
-    if (requiredQuote > 0) requiredMap.set(quoteAsset, requiredQuote);
-
-    if (requiredMap.size === 0) return [];
+    const requiredMap = extractRequired(
+      bot as Bot,
+      isGrid,
+      baseAsset,
+      quoteAsset
+    );
 
     // Get raw balances from GraphQL response
     const rawBalances: RawBalance[] = (() => {
