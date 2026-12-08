@@ -13,7 +13,10 @@ import type { TransformedTrade } from '@/types/dcaDeal';
 import { buildBotViewRoute } from '@/utils/bots/navigation';
 import { formatNumber } from '@/utils/numberFormatter';
 import { useReportingCurrency } from '@/hooks/useReportingCurrency';
-import { calculateDealOpenPnl } from '@/lib/utils/tradingMetrics';
+import {
+  calculateDealNetPnl,
+  calculateDealOpenPnl,
+} from '@/lib/utils/tradingMetrics';
 import { formatPairPrice } from '@/utils/formatters';
 import { extractPairAssets, findTradingPair } from '@/utils/pairs';
 import { useTradingPairsDataStore } from '@/stores/tradingPairsDataStore';
@@ -174,7 +177,8 @@ const MARKER_LABEL_INSET = 26;
  * saying which end is which or where the dot sits (forum #4951).
  */
 const PnlRangeTrack: React.FC<{
-  /** Current P/L as a percentage (unrealized or realized ROI). */
+  /** Current deal-wide P/L as a percentage (banked + open; realized ROI once
+   *  closed) — the same measure the drawdown / run-up ends are tracked on. */
   current: number;
   /** Worst drawdown magnitude (positive %). */
   drawdown: number;
@@ -651,6 +655,39 @@ const EnhancedCard = React.memo(
     const pnlBoxRoi = isClosedDeal ? realizedRoi : unrealizedRoi;
     const pnlBoxLabel = isClosedDeal ? 'Realized' : 'Unrealized';
     const pnlPending = !isClosedDeal && !!trade.unrealizedPending;
+    // The range bar's Worst/Best are main-app's `stats.drawdownPercent` /
+    // `runUpPercent`, tracked on the WHOLE deal marked to market — what it has
+    // banked (a combo's grid sells, Reduce Funds, partial TP) plus the open
+    // position. The headline "Unrealized" is the open position alone, so using
+    // it as the marker put the dot on a different scale from its own ends: a
+    // combo deal with banked grid profit plotted below its own "Worst". Place
+    // the marker on the deal-wide value instead, the one the ends are built on.
+    const rangeRoi = useMemo(() => {
+      if (isClosedDeal) return realizedRoi;
+      const base = investedAmount || 0;
+      if (base <= 0) return 0;
+      return (
+        (calculateDealNetPnl({
+          active: trade.active,
+          unrealizedProfit: trade.unrealizedProfit,
+          realizedProfit: trade.profit?.totalUsd,
+        }) /
+          base) *
+        100
+      );
+    }, [
+      isClosedDeal,
+      realizedRoi,
+      investedAmount,
+      trade.active,
+      trade.unrealizedProfit,
+      trade.profit?.totalUsd,
+    ]);
+    // On that scale zero is where the whole deal breaks even, which is no
+    // longer the average buy price once something was banked, so only name the
+    // price on the break-even tick while nothing has been.
+    const hasBankedProfit =
+      !isClosedDeal && Math.abs(Number(trade.profit?.totalUsd) || 0) > 0;
     const symbolString = useMemo(
       () =>
         typeof trade.symbol === 'string' ? trade.symbol : trade.symbol.symbol,
@@ -889,10 +926,12 @@ const EnhancedCard = React.memo(
                           pending={pnlPending}
                         />
                         <PnlRangeTrack
-                          current={pnlBoxRoi}
+                          current={rangeRoi}
                           drawdown={trade.drawdown || 0}
                           runUp={trade.runUp || 0}
-                          avgPriceDisplay={avgPriceDisplay}
+                          avgPriceDisplay={
+                            hasBankedProfit ? undefined : avgPriceDisplay
+                          }
                         />
                       </>
                     )}
