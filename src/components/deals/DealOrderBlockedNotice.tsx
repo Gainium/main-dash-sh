@@ -26,11 +26,11 @@ export const DealOrderBlockedNotice: React.FC<{
   return (
     <Alert
       variant="destructive"
-      className={cn('p-2 md:p-2.5', className)}
+      className={cn('bg-destructive/10 p-2 md:p-2.5', className)}
       data-testid="deal-order-blocked"
     >
       <AlertCircle className="size-4" />
-      <AlertTitle className="flex items-center gap-1 text-sm">
+      <AlertTitle className="flex items-center gap-1 text-sm font-medium leading-snug text-foreground">
         {dealOrderBlockedTitle(orderBlocked)}
         {orderBlocked.subType ? ` - ${orderBlocked.subType}` : ''}
         <Tooltip tooltip={dealOrderBlockedSummary(orderBlocked)}>

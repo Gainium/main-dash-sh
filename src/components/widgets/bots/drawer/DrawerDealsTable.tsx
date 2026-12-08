@@ -11,7 +11,6 @@ import { Tooltip as HelpTooltip } from '@/components/ui/tooltip';
 import type { DrawerBot } from '@/types/bots/drawer';
 import type { ColumnDef } from '@tanstack/react-table';
 import {
-    AlertCircle,
     Handshake,
     MoreHorizontal,
     PauseCircle,
@@ -1164,16 +1163,16 @@ export const DrawerDealsTable: React.FC<DrawerDealsTableProps> = ({
           // keeps refusing. Spec 396.
           const orderBlocked = activeDealOrderBlock(trade);
           if (orderBlocked) {
+            // Red, with the refusal in its tooltip: the deal is not healthy
+            // while the exchange refuses one of its orders (spec 396 §4.8).
             chip = (
-              <HelpTooltip tooltip={dealOrderBlockedSummary(orderBlocked)}>
-                <span
-                  className="relative inline-flex items-center gap-0.5"
-                  data-testid="deal-order-blocked-dot"
-                >
-                  {chip}
-                  <AlertCircle className="size-3 text-destructive" />
-                </span>
-              </HelpTooltip>
+              <span data-testid="deal-order-blocked-dot">
+                <StatusChip
+                  status="error"
+                  size="sm" dotOnly={true}
+                  tooltip={dealOrderBlockedSummary(orderBlocked)}
+                />
+              </span>
             );
           }
           // Trailing is invisible otherwise: the dot only says open/closed, and

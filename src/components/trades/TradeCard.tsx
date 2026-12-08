@@ -56,7 +56,11 @@ import { PendingLiveValue } from '../ui/pending-live-value';
 import { Tooltip as HelpTooltip } from '../ui/tooltip';
 import { DealStartBlockedNotice } from '../deals/DealStartBlockedNotice';
 import { DealOrderBlockedNotice } from '../deals/DealOrderBlockedNotice';
-import { activeDealOrderBlock } from '@/lib/utils/dealOrderBlocked';
+import {
+  activeDealOrderBlock,
+  dealDisplayStatus,
+  dealOrderBlockedTooltip,
+} from '@/lib/utils/dealOrderBlocked';
 import CoinPair from '../widgets/shared/CoinPair';
 import { TradeDetailDrawer } from './TradeDetailDrawer';
 import {
@@ -740,7 +744,12 @@ const EnhancedCard = React.memo(
               {/* Status + trailing stack: an armed trailing exit replaces the
                   deal's TP/SL, so the dot alone hides what will close it. */}
               <div className="flex flex-col items-start gap-0.5">
-                <StatusChip status={trade.status} size="sm" dotOnly={true} />
+                <StatusChip
+                  status={dealDisplayStatus(trade) ?? trade.status}
+                  tooltip={dealOrderBlockedTooltip(trade)}
+                  size="sm"
+                  dotOnly={true}
+                />
                 <TrailingBadge
                   mode={trade.trailingMode}
                   level={trade.trailingLevel}
@@ -1340,7 +1349,12 @@ const SimpleCard = React.memo(
                 className="text-2xl font-bold"
               />
               <div className="flex flex-col items-start gap-0.5">
-                <StatusChip status={trade.status} size="sm" dotOnly={true} />
+                <StatusChip
+                  status={dealDisplayStatus(trade) ?? trade.status}
+                  tooltip={dealOrderBlockedTooltip(trade)}
+                  size="sm"
+                  dotOnly={true}
+                />
                 <TrailingBadge
                   mode={trade.trailingMode}
                   level={trade.trailingLevel}

@@ -92,7 +92,6 @@ import { SYMBOL_COLUMN_FILTER_META } from '@/components/widgets/shared/symbolCol
 import { calculateExecutionsSummary } from '@/utils/tradeJournalMetrics';
 import { type ColumnDef } from '@tanstack/react-table';
 import {
-    AlertCircle,
     Copy,
     ExternalLink,
     MoreHorizontal,
@@ -1770,16 +1769,16 @@ const OpenOrdersWidget: React.FC<OpenTradesWidgetProps> = ({
             row.original as { status?: string; orderBlocked?: DealOrderBlock }
           );
           if (orderBlocked) {
+            // Red, with the refusal in its tooltip: the deal is not healthy
+            // while the exchange refuses one of its orders (spec 396 §4.8).
             chip = (
-              <HelpTooltip tooltip={dealOrderBlockedSummary(orderBlocked)}>
-                <span
-                  className="relative inline-flex items-center gap-0.5"
-                  data-testid="deal-order-blocked-dot"
-                >
-                  {chip}
-                  <AlertCircle className="size-3 text-destructive" />
-                </span>
-              </HelpTooltip>
+              <span data-testid="deal-order-blocked-dot">
+                <StatusChip
+                  status="error"
+                  size="xs"
+                  tooltip={dealOrderBlockedSummary(orderBlocked)}
+                />
+              </span>
             );
           }
           const startBlocked = (

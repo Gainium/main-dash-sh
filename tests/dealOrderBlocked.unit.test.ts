@@ -2,6 +2,8 @@ import { test, expect } from '@playwright/test';
 
 import {
   activeDealOrderBlock,
+  dealDisplayStatus,
+  dealOrderBlockedTooltip,
   dealOrderBlockedSummary,
   dealOrderBlockedTitle,
 } from '@/lib/utils/dealOrderBlocked';
@@ -45,5 +47,21 @@ test.describe('dealOrderBlocked', () => {
     expect(activeDealOrderBlock({ status: 'open', orderBlocked: block })).toBe(block);
     expect(activeDealOrderBlock({ status: 'closed', orderBlocked: block })).toBeUndefined();
     expect(activeDealOrderBlock({ status: 'open' })).toBeUndefined();
+  });
+
+  test('a deal with a refused order shows a red dot with the reason', () => {
+    expect(dealDisplayStatus({ status: 'open', orderBlocked: block })).toBe(
+      'error'
+    );
+    expect(
+      dealOrderBlockedTooltip({ status: 'open', orderBlocked: block })
+    ).toContain('Exchange refuses the grid buy at 108.37');
+    // No refusal, or a deal that is no longer open: its own status, no tooltip.
+    expect(dealDisplayStatus({ status: 'open' })).toBe('open');
+    expect(dealDisplayStatus({ status: 'closed', orderBlocked: block })).toBe(
+      'closed'
+    );
+    expect(dealOrderBlockedTooltip({ status: 'closed', orderBlocked: block }))
+      .toBeUndefined();
   });
 });
