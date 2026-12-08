@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.145.1] - 2026-12-08
+
+### Fixed
+
+- Bot Balances card: Required shows the funds the bot still needs, not its whole budget including capital already spent in open deals
+
 ## [2.145.0] - 2026-12-08
 
 ### Added
