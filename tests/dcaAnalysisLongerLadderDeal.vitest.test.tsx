@@ -45,6 +45,7 @@ vi.mock('@/hooks/bots/dca/useBotDcaProjection', () => ({
 
 vi.mock('@/utils/bots/dca/deal-summary', () => ({
   formatTotalFunds: () => '0',
+  fundsTiles: () => [],
 }));
 
 vi.mock('@/components/widgets/bots/drawer/DrawerSection', () => ({

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { act, createElement, useEffect } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 /**
  * A combo deal projects two kinds of not-yet-placed levels, each behind its
@@ -103,12 +104,21 @@ function Harness({ settings }: { settings: Partial<DCABotSettings> }) {
   return null;
 }
 
+// The hooks under test issue react-query requests; the app provides the
+// client at its root, the test provides a fresh one per render.
+const withQueryClient = (node: ReturnType<typeof createElement>) =>
+  createElement(
+    QueryClientProvider,
+    { client: new QueryClient({ defaultOptions: { queries: { retry: false } } }) },
+    node
+  );
+
 let root: Root;
 let host: HTMLDivElement;
 
 const renderWith = async (settings: Partial<DCABotSettings>) => {
   await act(async () => {
-    root.render(createElement(Harness, { settings }));
+    root.render(withQueryClient(createElement(Harness, { settings })));
   });
   // Let the async ladder compute settle.
   for (let i = 0; i < 5; i++) {

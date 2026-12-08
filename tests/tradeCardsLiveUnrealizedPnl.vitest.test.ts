@@ -25,9 +25,17 @@ const pageSource = readFileSync(
   'utf8'
 );
 
-/** The source of the `forEach` block that transforms one deal list. */
+/**
+ * The source of the `forEach` block that transforms one deal list into cards.
+ * Since 92c5160a (closed trades list) the cards are built from `tradeDcaDeals`
+ * / `tradeTerminalDeals` (the open hooks, or the closed page), and an earlier
+ * `tradeTerminalDeals.forEach((deal) =>` only collects ids, so the transform is
+ * the one that also takes the row `index`.
+ */
 const transformBlock = (list: string): string => {
-  const start = pageSource.indexOf(`${list}.forEach(`);
+  const start = pageSource.search(
+    new RegExp(`${list}\\.forEach\\(\\(deal[^,)]*, index`)
+  );
   expect(start, `${list} transform must exist in Trading.tsx`).toBeGreaterThan(
     -1
   );
@@ -73,7 +81,7 @@ describe('trade cards price unrealized P&L live (spec 112)', () => {
     );
   });
 
-  it.each(['dcaDealsOnly', 'terminalDeals'])(
+  it.each(['tradeDcaDeals', 'tradeTerminalDeals'])(
     '§1.1/§1.2 the %s cards prefer the live value, then the stored one',
     (list) => {
       const block = transformBlock(list);

@@ -16,6 +16,7 @@
 import { describe, expect, it, vi, afterEach } from 'vitest';
 import { act, createElement, useEffect } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import {
   BotTypesEnum,
@@ -234,6 +235,15 @@ const VARS_MOVED: BotVars = {
   paths: [{ path: 'baseOrderSize', variable: 'aaaaaaaaaaaaaaaaaaaaaaaa' }],
 };
 
+// The hooks under test issue react-query requests; the app provides the
+// client at its root, the test provides a fresh one per render.
+const withQueryClient = (node: ReturnType<typeof createElement>) =>
+  createElement(
+    QueryClientProvider,
+    { client: new QueryClient({ defaultOptions: { queries: { retry: false } } }) },
+    node
+  );
+
 let root: Root | null = null;
 let host: HTMLElement | null = null;
 
@@ -261,7 +271,7 @@ async function runHook(vars: BotVars | null): Promise<DCAGrid[]> {
   const r = createRoot(el);
   root = r;
   await act(async () => {
-    r.render(createElement(Probe));
+    r.render(withQueryClient(createElement(Probe)));
   });
   // The ladder compute is async (it awaits the variable store).
   await act(async () => {

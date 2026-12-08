@@ -184,9 +184,11 @@ const pushOverlays = (
 
 const expectAllDrawn = (state: FakeChartState, price: number) => {
   expect([...state.lines].sort()).toEqual([price - 10, price].sort());
-  // one trade marker, one past-order segment, one signal icon
-  expect(state.shapes.size).toBe(3);
+  // one trade marker (two icons since f7547d22: a value-sized ring and a
+  // fixed triangle), one past-order segment, one signal icon
+  expect(state.shapes.size).toBe(4);
   expect(shapeCount(state, 'trend_line')).toBe(1);
+  expect(shapeCount(state, 'icon')).toBe(3);
 };
 
 let root: Root;

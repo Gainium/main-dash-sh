@@ -19,6 +19,7 @@
 import { describe, expect, it, afterEach, vi } from 'vitest';
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import {
   DCAConditionEnum,
@@ -178,6 +179,15 @@ const TRADE = {
   usage: { current: { base: 0.016429, quote: 0 } },
 };
 
+// The hooks under test issue react-query requests; the app provides the
+// client at its root, the test provides a fresh one per render.
+const withQueryClient = (node: ReturnType<typeof createElement>) =>
+  createElement(
+    QueryClientProvider,
+    { client: new QueryClient({ defaultOptions: { queries: { retry: false } } }) },
+    node
+  );
+
 let root: Root | null = null;
 let host: HTMLElement | null = null;
 
@@ -202,13 +212,15 @@ async function renderRows(vars: BotVars | null): Promise<Record<string, string>>
   root = r;
   await act(async () => {
     r.render(
-      createElement(ExecuteNextDcaDialog, {
-        open: true,
-        onOpenChange: () => undefined,
-        trade: TRADE as never,
-        currentPrice: MARKET,
-        onConfirm: () => undefined,
-      })
+      withQueryClient(
+        createElement(ExecuteNextDcaDialog, {
+          open: true,
+          onOpenChange: () => undefined,
+          trade: TRADE as never,
+          currentPrice: MARKET,
+          onConfirm: () => undefined,
+        })
+      )
     );
   });
   await act(async () => {

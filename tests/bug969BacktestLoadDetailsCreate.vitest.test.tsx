@@ -11,6 +11,7 @@ import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest';
 import { act, createElement, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 const captured = vi.hoisted(() => ({
   ctx: null as null | { onLoadDetails: (bt: unknown) => Promise<void> | void },
@@ -133,8 +134,13 @@ describe('bug 969: "Load Details" opens the backtest results (specs/060)', () =>
   for (const mode of ['create', 'edit'] as const) {
     it(`§3 ${mode} page: Load Details opens the results modal and keeps the backtests tab`, async () => {
       await act(async () => {
+        // The panel's rename action reaches the react-query client.
         root.render(
-          createElement(MemoryRouter, null, createElement(Page, { mode }))
+          createElement(
+            QueryClientProvider,
+            { client: new QueryClient() },
+            createElement(MemoryRouter, null, createElement(Page, { mode }))
+          )
         );
       });
       expect(container.textContent).not.toContain('RESULTS-MODAL');

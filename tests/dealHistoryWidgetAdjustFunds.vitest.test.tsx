@@ -116,6 +116,16 @@ const OPEN_DEAL = {
   levels: { complete: 1, all: 3 },
 };
 
+// The funds dialog reads the pair's limits from the exchange data context,
+// which the app provides at its root.
+vi.mock('@/contexts/ExchangeDataContext', async (importOriginal) => ({
+  ...((await importOriginal()) as Record<string, unknown>),
+  useExchangeDataContext: () => ({}),
+  useTradingPairsFromContext: () => ({ pairsByExchange: {} }),
+  useExchangesFromContext: () => ({ exchanges: [] }),
+  useTransformedExchangesFromContext: () => ({ exchanges: [] }),
+}));
+
 vi.mock('../src/hooks/useBotSpecificDeals', () => ({
   useBotSpecificDeals: ({ status }: { status: string }) => ({
     deals: status === 'open' ? [OPEN_DEAL] : [],
@@ -337,14 +347,16 @@ describe('Deal History widget — per-row deal actions', () => {
     expect(byTitle('Edit deal').length).toBe(0);
   });
 
-  // §5.2 — the combo gate (#909's rule): addDealFunds/reduceDealFunds resolve
-  // the bot out of the DCA bots only, so on a combo bot the control can only
-  // fail. The widget's deal rows carry no bot type of their own — `deal.type`
-  // is 'active'/'completed' here — so the gate must read the WIDGET's botType.
-  it('offers no funds buttons on a combo bot', async () => {
+  // §5.2 — the combo gate. It used to hide funds on combo bots (#909: the
+  // funds mutations resolved DCA bots only). ce3c9b9d ("add/reduce funds on
+  // combo deals") taught the engine to scale combo deals, and the registry now
+  // excludes hedge combo legs only. The widget's deal rows carry no bot type of
+  // their own — `deal.type` is 'active'/'completed' here — so the gate must
+  // still read the WIDGET's botType.
+  it('offers funds buttons on a combo bot', async () => {
     await mount(BotTypesEnum.combo);
-    expect(byTitle('Add Funds').length).toBe(0);
-    expect(byTitle('Reduce Funds').length).toBe(0);
+    expect(byTitle('Add Funds').length).toBe(1);
+    expect(byTitle('Reduce Funds').length).toBe(1);
   });
 
   // Spec 048 §5.1/§5.2 — bug #911. Cancel used to fire `closeDeal` on the
@@ -381,10 +393,11 @@ describe('Deal History widget — per-row deal actions', () => {
     expect(document.body.querySelector('[role="dialog"]')).toBeNull();
   });
 
-  // Spec 048 §5.4/§5.5 — Close opens the shared close-options dialog, and its
-  // default still sends exactly what the one-click button used to: a market
-  // close.
-  it('asks before closing a deal, and closes at market by default', async () => {
+  // Spec 048 §5.4/§5.5 — Close opens the shared close dialog and sends
+  // nothing until confirmed. Since spec 249 (eb571ea9, "Close deal opens on the
+  // execution block") the dialog is the order execution block and its default
+  // is a chasing limit, which the action host sends as `closeByLimit`.
+  it('asks before closing a deal, and closes with a chasing limit by default', async () => {
     await mount(BotTypesEnum.dca);
 
     const closeButtons = byTitle('Close deal');
@@ -393,7 +406,37 @@ describe('Deal History widget — per-row deal actions', () => {
 
     expect(captured.closed.length).toBe(0);
     const dialog = document.body.querySelector('[role="dialog"]');
-    expect(dialog?.textContent).toContain('Close deal options');
+    expect(dialog?.textContent).toContain('How to close');
+
+    await click(enabledButton('Close deal'));
+
+    expect(captured.closed).toEqual([
+      {
+        dealId: 'deal-1',
+        botId: 'bot-1',
+        type: CloseDCATypeEnum.closeByLimit,
+      },
+    ]);
+  });
+
+  // The market close the one-click button used to send stays one choice away.
+  it('closes at market when Market is chosen in the close dialog', async () => {
+    await mount(BotTypesEnum.dca);
+
+    await click(byTitle('Close deal')[0]);
+    const dialog = document.body.querySelector('[role="dialog"]');
+    const marketTab = Array.from(
+      dialog?.querySelectorAll<HTMLElement>('[role="tab"]') ?? []
+    ).find((t) => t.textContent?.trim() === 'Market');
+    if (!marketTab) {
+      throw new Error('no Market tab in the close dialog');
+    }
+    // Radix Tabs select on mousedown, not click.
+    await act(async () => {
+      marketTab.dispatchEvent(
+        new MouseEvent('mousedown', { bubbles: true, button: 0 })
+      );
+    });
 
     await click(enabledButton('Close deal'));
 

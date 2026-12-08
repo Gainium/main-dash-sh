@@ -25,6 +25,8 @@ const signalBots = vi.hoisted(() => ({
 vi.mock('@/hooks/useSignalBots', () => ({
   useSignalBots: () => signalBots,
   useCanUseSignalBots: () => true,
+  useSignalBotsNavVisible: () => true,
+  useSignalBotsNavBadge: () => undefined,
 }));
 
 vi.mock('@/components/widgets/shared/CoinPair', () => ({

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { MemoryRouter } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   afterEach,
   beforeAll,
@@ -853,14 +854,17 @@ describe('indicator editors', () => {
   const openRow = (
     onApplyEdgeSetting?: React.ComponentProps<typeof IndicatorList>['onApplyEdgeSetting']
   ) => {
+    // IndicatorList reads bound variable values through react-query.
     render(
-      <MemoryRouter>
-        <IndicatorList
-          indicators={[rsiRow]}
-          renderExtras={() => <div>inline editor</div>}
-          {...(onApplyEdgeSetting ? { onApplyEdgeSetting } : {})}
-        />
-      </MemoryRouter>
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <IndicatorList
+            indicators={[rsiRow]}
+            renderExtras={() => <div>inline editor</div>}
+            {...(onApplyEdgeSetting ? { onApplyEdgeSetting } : {})}
+          />
+        </MemoryRouter>
+      </QueryClientProvider>
     );
     fireEvent.click(screen.getByRole('button', { name: /Edit/ }));
   };

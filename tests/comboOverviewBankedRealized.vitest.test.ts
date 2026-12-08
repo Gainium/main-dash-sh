@@ -1,7 +1,13 @@
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 
 import { transformDcaBotToBot } from '@/types/dcaBot';
 import { calculateDealOpenPnl } from '@/lib/utils/tradingMetrics';
+
+// These cases exercise the self-hosted liveStats / stored-value fallback.
+// 7c9e1ffb deliberately shows no saved unrealized P&L for unpriced bots on
+// the cloud build (covered by cloudNoLiveStatsFallback.vitest.test.tsx), so
+// pin the build mode instead of inheriting VITE_MODE from a local .env file.
+vi.mock('@/config/mode', () => ({ IS_CLOUD: false, IS_SH: true, MODE: 'sh' }));
 
 /**
  * A combo bot's Overview must split P&L the same way its deal cards do.
