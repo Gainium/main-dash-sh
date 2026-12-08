@@ -4,6 +4,7 @@ import {
 } from '@/lib/utils/dealUnrealizedPnl';
 import { tradeProfitFace } from '@/utils/bots/reportingProfit';
 import {
+  calculateComboRangeBasis,
   calculateDealCost,
   calculateDealSize,
   calculateDealValue,
@@ -172,6 +173,9 @@ export type TransformedTrade = DealPositionValue & {
   entryPrice?: number;
   pnl?: number;
   cost?: number;
+  /** Combo deals: the denominator of main-app's drawdown / run-up %, when it
+   * differs from `cost` (max usage on the full TP basis). */
+  rangeBasis?: number;
   value?: number;
   size?: number;
   usagePercentage?: number;
@@ -452,6 +456,22 @@ export const transformDealToTrade = (
     initialPrice: deal.initialPrice || 0,
     entryPrice: deal.initialPrice || deal.avgPrice || 0,
     pnl: profit.totalUsd || 0,
+    rangeBasis: combo
+      ? calculateComboRangeBasis(
+          {
+            strategy: deal.strategy,
+            status: deal.status,
+            avgPrice: deal.avgPrice,
+            usage: { current: { base: 0, quote: 0 } },
+            futures,
+            coinm,
+            leverage,
+            marginType,
+          },
+          usage.max,
+          deal.settings.comboTpBase
+        )
+      : undefined,
     cost: calculateDealCost({
       strategy: deal.strategy,
       status: deal.status,

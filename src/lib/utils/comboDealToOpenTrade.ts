@@ -12,6 +12,7 @@
 import { tpSLConfig } from '@/utils/bots/dca/tpSlConfig';
 import { computeCompoundBreakdown } from '@/lib/utils/compoundBreakdown';
 import {
+  calculateComboRangeBasis,
   calculateDealCost,
   calculateDealSize,
   calculateDealValue,
@@ -70,6 +71,11 @@ export function comboDealToOpenTrade(
     marginType: deal.settings?.marginType,
   };
   const cost = calculateDealCost(metricsInput);
+  const rangeBasis = calculateComboRangeBasis(
+    metricsInput,
+    deal.usage?.max,
+    deal.settings?.comboTpBase
+  );
   const createdTime = deal.createTime ? new Date(deal.createTime) : new Date();
   // Closed/canceled deals stop at their close instead of counting on to now —
   // see `dealWorkingMs` (V1 parity, bug #567). Formatted through the shared
@@ -148,6 +154,7 @@ export function comboDealToOpenTrade(
     initialPrice: deal.initialPrice,
     pnl: deal.profit?.totalUsd || 0,
     cost,
+    rangeBasis,
     // Notional = the position's value, not cost + profit.
     value: calculateDealValue(metricsInput),
     size: calculateDealSize(metricsInput),

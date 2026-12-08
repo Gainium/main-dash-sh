@@ -662,9 +662,11 @@ const EnhancedCard = React.memo(
     // it as the marker put the dot on a different scale from its own ends: a
     // combo deal with banked grid profit plotted below its own "Worst". Place
     // the marker on the deal-wide value instead, the one the ends are built on.
+    // A combo's ends are divided by its max usage unless its TP basis is
+    // `filled`; `rangeBasis` carries that denominator.
     const rangeRoi = useMemo(() => {
       if (isClosedDeal) return realizedRoi;
-      const base = investedAmount || 0;
+      const base = trade.rangeBasis || investedAmount || 0;
       if (base <= 0) return 0;
       return (
         (calculateDealNetPnl({
@@ -678,6 +680,7 @@ const EnhancedCard = React.memo(
     }, [
       isClosedDeal,
       realizedRoi,
+      trade.rangeBasis,
       investedAmount,
       trade.active,
       trade.unrealizedProfit,

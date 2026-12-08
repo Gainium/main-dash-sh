@@ -88,6 +88,29 @@ export const calculateDealCost = (input: DealMetricsInput): number => {
 };
 
 /**
+ * Denominator main-app uses for a combo deal's `drawdownPercent` /
+ * `runUpPercent`: its MAX usage, unless the TP basis is `filled` (then it is
+ * the current usage, which `calculateDealCost` already gives). Returns
+ * undefined for the filled basis so callers keep their current-cost value.
+ */
+export const calculateComboRangeBasis = (
+  input: DealMetricsInput,
+  max: { base?: number; quote?: number } | undefined,
+  comboTpBase?: string
+): number | undefined => {
+  if (comboTpBase === 'filled' || !max) return undefined;
+  return calculateDealCost({
+    ...input,
+    usage: {
+      current: {
+        base: toFiniteNumber(max.base),
+        quote: toFiniteNumber(max.quote),
+      },
+    },
+  });
+};
+
+/**
  * Calculate the SIZE of a deal in base-asset terms.
  *
  * Legacy formula:
