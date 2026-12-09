@@ -537,14 +537,22 @@ const BotDetailsDrawerInner: React.FC<BotDetailsDrawerProps> = React.memo(
     const errorWarning = useMemo<{
       severity: 'error' | 'warning';
       targets: { id: string; type: BotTypesEnum }[];
+      pastErrors: boolean;
     } | null>(() => {
       const flags: (DrawerBot['showErrorWarning'] | undefined)[] = [];
       const targets: { id: string; type: BotTypesEnum }[] = [];
+      // The flag is sticky until dismissed, but red means a live error: a bot
+      // that has left `error` shows a past error as a warning, so the banner
+      // never reads red next to a green status dot (spec 396 §4.9).
+      const live = (
+        flag: DrawerBot['showErrorWarning'] | undefined,
+        status: string | undefined
+      ) => (flag === 'error' && status !== 'error' ? 'warning' : flag);
       if (isHedge && hedge) {
         const legType = hedge.isCombo ? BotTypesEnum.combo : BotTypesEnum.dca;
         for (const leg of [hedge.longBot, hedge.shortBot]) {
           if (!leg) continue;
-          flags.push(leg.showErrorWarning);
+          flags.push(live(leg.showErrorWarning, leg.status));
           if (
             leg.showErrorWarning === 'error' ||
             leg.showErrorWarning === 'warning'
@@ -553,7 +561,7 @@ const BotDetailsDrawerInner: React.FC<BotDetailsDrawerProps> = React.memo(
           }
         }
       } else {
-        flags.push(bot.showErrorWarning);
+        flags.push(live(bot.showErrorWarning, bot.status));
         if (
           bot.showErrorWarning === 'error' ||
           bot.showErrorWarning === 'warning'
@@ -562,9 +570,14 @@ const BotDetailsDrawerInner: React.FC<BotDetailsDrawerProps> = React.memo(
         }
       }
       if (!targets.length) return null;
+      const severity = flags.includes('error') ? 'error' : 'warning';
+      const raw = isHedge && hedge
+        ? [hedge.longBot?.showErrorWarning, hedge.shortBot?.showErrorWarning]
+        : [bot.showErrorWarning];
       return {
-        severity: flags.includes('error') ? 'error' : 'warning',
+        severity,
         targets,
+        pastErrors: severity === 'warning' && raw.includes('error'),
       };
     }, [isHedge, hedge, bot, type]);
 
@@ -572,20 +585,26 @@ const BotDetailsDrawerInner: React.FC<BotDetailsDrawerProps> = React.memo(
     // pre-filtered to the alert's severity (the events widget consumes
     // `eventsType`). Works from the Events tab too, re-applying the filter.
     const errorWarningSeverity = errorWarning?.severity;
+    const errorWarningPastErrors = !!errorWarning?.pastErrors;
     const goToEvents = useCallback(() => {
       setSearchParams(
         (prev) => {
           const next = new URLSearchParams(prev);
           next.set('tab', 'events');
-          next.set(
-            'eventsType',
-            errorWarningSeverity === 'warning' ? 'warnings' : 'errors'
-          );
+          if (errorWarningPastErrors) {
+            // A past error shown as a warning: list both.
+            next.set('eventsType', 'errors,warnings');
+          } else {
+            next.set(
+              'eventsType',
+              errorWarningSeverity === 'warning' ? 'warnings' : 'errors'
+            );
+          }
           return next;
         },
         { replace: false }
       );
-    }, [setSearchParams, errorWarningSeverity]);
+    }, [setSearchParams, errorWarningSeverity, errorWarningPastErrors]);
 
     // Combined hedge deals (both legs of THIS hedge bot). Fetched only while
     // the Deals tab is active, via the dedicated hedge query that keeps its
