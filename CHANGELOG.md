@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.147.3] - 2026-12-09
+
+### Fixed
+
+- The bot error banner turns red only while the bot is in error; a past error shows as a warning
+
 ## [2.147.2] - 2026-12-09
 
 ### Changed
