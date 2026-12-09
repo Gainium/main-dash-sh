@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.147.0] - 2026-12-09
+
+### Added
+
+- Coin lists page (beta): your own lists with an optional quote, built-in lists, and one list as your blacklist; blacklisted coins are greyed out in the pair picker
+- Bot form: Add from list copies a list's coins as pairs, or follows a list so the bot's pairs change when you save a list change
+
 ## [2.146.0] - 2026-12-09
 
 ### Added
