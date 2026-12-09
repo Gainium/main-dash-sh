@@ -32,8 +32,8 @@ import React, {
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { BotCard } from '../components/bots/BotCard';
 import {
-  BotListFilterButtons,
-  useBotListFilters,
+  botListColumnsHiddenByDefault,
+  useBotListColumns,
 } from '@/lib/extensions/botListExtensions';
 import { BotUsageCell } from '../components/bots/BotUsageCell';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -152,9 +152,11 @@ const ComboBots: React.FC = () => {
 
 
   const [showArchived, setShowArchived] = useState(false);
-  // Host-registered list filters (see botListExtensions).
-  const { apply: applyExtensionFilters, toggles: extensionFilterToggles } =
-    useBotListFilters(BotTypesEnum.combo);
+  // Host-registered list columns (see botListExtensions).
+  const extensionColumns = useBotListColumns<{ id: string }>(
+    BotTypesEnum.combo,
+    (bot) => bot.id
+  );
   const [activeFilters] = useState<ComboActiveFilters>({
     status: [],
     exchange: [],
@@ -1305,10 +1307,16 @@ const ComboBots: React.FC = () => {
     [privacyMode, botDataMap, accountTimeZone, formatUsd, currency]
   );
   // Server mode only honours sorts/filters with a server field.
-  const serverColumns = useMemo(
-    () => withServerFields(columns, COMBO_BOT_SERVER_FIELDS),
-    [columns]
-  );
+  const serverColumns = useMemo(() => {
+    // Registered columns go just before Actions.
+    const at = columns.findIndex((c) => c.id === 'actions');
+    const all = [
+      ...columns.slice(0, at),
+      ...(extensionColumns as typeof columns),
+      ...columns.slice(at),
+    ];
+    return withServerFields(all, COMBO_BOT_SERVER_FIELDS);
+  }, [columns, extensionColumns]);
 
   // archived/active counts are intentionally not shown in header anymore
 
@@ -1349,8 +1357,8 @@ const ComboBots: React.FC = () => {
       );
     }
 
-    return applyExtensionFilters(data, (bot) => bot.id);
-  }, [transformedBots, activeFilters, applyExtensionFilters]);
+    return data;
+  }, [transformedBots, activeFilters]);
   // Put starred bots first in the list (subscribe to starred ids for reactivity)
   const starredBotIds = useStarredBotsStore((s) => s.starredBotIds);
   const orderedFilteredData = useMemo(() => {
@@ -1686,6 +1694,7 @@ const ComboBots: React.FC = () => {
                       enableSorting={true}
                       enableColumnVisibility={true}
                       defaultColumnVisibility={{
+                        ...botListColumnsHiddenByDefault(BotTypesEnum.combo),
                         positionValue: false,
                         netPnl: false,
                         netPnlPercentage: false,
@@ -1776,9 +1785,6 @@ const ComboBots: React.FC = () => {
                       bulkActions={bulk.bulkActions}
                       customToolbarActions={
                         <>
-                          <BotListFilterButtons
-                            toggles={extensionFilterToggles}
-                          />
                           <Button
                             variant={showArchived ? 'default' : 'ghost'}
                             size="sm"
@@ -1797,10 +1803,6 @@ const ComboBots: React.FC = () => {
                       }
                       customToolbarActionsCompact={
                         <>
-                          <BotListFilterButtons
-                            toggles={extensionFilterToggles}
-                            compact
-                          />
                           <Button
                             variant={showArchived ? 'default' : 'ghost'}
                             size="icon"

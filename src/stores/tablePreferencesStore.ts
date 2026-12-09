@@ -442,7 +442,12 @@ export const useTablePreferences = (
   const result = useMemo(
     () => ({
       columnOrder: tablePreferences?.columnOrder ?? defOrder,
-      columnVisibility: tablePreferences?.columnVisibility ?? defVisibility,
+      // Defaults under the saved state: a column added later with a hidden
+      // default stays hidden for users who saved visibility before it existed
+      // (a missing key would otherwise mean visible). Saved choices win.
+      columnVisibility: tablePreferences?.columnVisibility
+        ? { ...defVisibility, ...tablePreferences.columnVisibility }
+        : defVisibility,
       columnWidths: tablePreferences?.columnWidths ?? defColumnWidth,
       pinnedColumns: mergedPinnedColumns,
       pagination: tablePreferences?.pagination ?? defPagination,

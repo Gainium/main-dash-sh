@@ -34,8 +34,8 @@ import BotsSkeleton from '../components/ui/BotsPageSkeleton';
 import { Button } from '../components/ui/button';
 import { DataTable } from '../components/ui/data-table/data-table';
 import {
-  BotListFilterButtons,
-  useBotListFilters,
+  botListColumnsHiddenByDefault,
+  useBotListColumns,
 } from '@/lib/extensions/botListExtensions';
 import { MotionButton } from '../components/ui/MotionWrapper';
 import Widget from '../components/ui/widget';
@@ -323,9 +323,11 @@ const TradingBots: React.FC = () => {
   });
 
   const [showArchived, setShowArchived] = useState(false);
-  // Host-registered list filters (see botListExtensions).
-  const { apply: applyExtensionFilters, toggles: extensionFilterToggles } =
-    useBotListFilters(BotTypesEnum.dca);
+  // Host-registered list columns (see botListExtensions).
+  const extensionColumns = useBotListColumns<{ id: string }>(
+    BotTypesEnum.dca,
+    (bot) => bot.id
+  );
   const [currentViewMode, setCurrentViewMode] = useState<'table' | 'cards'>(
     'cards'
   );
@@ -1492,10 +1494,16 @@ const TradingBots: React.FC = () => {
     [botDataMap, privacyMode, accountTimeZone, formatUsd, currency]
   );
   // Server mode only honours sorts/filters with a server field.
-  const serverColumns = useMemo(
-    () => withServerFields(columns, DCA_BOT_SERVER_FIELDS),
-    [columns]
-  );
+  const serverColumns = useMemo(() => {
+    // Registered columns go just before Actions.
+    const at = columns.findIndex((c) => c.id === 'actions');
+    const all = [
+      ...columns.slice(0, at),
+      ...(extensionColumns as typeof columns),
+      ...columns.slice(at),
+    ];
+    return withServerFields(all, DCA_BOT_SERVER_FIELDS);
+  }, [columns, extensionColumns]);
 
   // Apply advanced filtering with archive support
   const filteredData = useMemo(() => {
@@ -1535,8 +1543,8 @@ const TradingBots: React.FC = () => {
       filtered = filtered.filter((bot) => bot.totalProfitUsd < 0);
     }
 
-    return applyExtensionFilters(filtered, (bot) => bot.id);
-  }, [transformedBots, activeFilters, applyExtensionFilters]);
+    return filtered;
+  }, [transformedBots, activeFilters]);
 
   // Put starred bots first (subscribe to starred ids for reactivity)
   const starredBotIds = useStarredBotsStore((s) => s.starredBotIds);
@@ -1677,7 +1685,6 @@ const TradingBots: React.FC = () => {
   const customToolbarActions = useMemo(
     () => (
       <>
-        <BotListFilterButtons toggles={extensionFilterToggles} />
         <Button
           variant={showArchived ? 'default' : 'ghost'}
           size="sm"
@@ -1690,12 +1697,11 @@ const TradingBots: React.FC = () => {
         </Button>
       </>
     ),
-    [showArchived, toggleArchived, extensionFilterToggles]
+    [showArchived, toggleArchived]
   );
   const customToolbarActionsCompact = useMemo(
     () => (
       <>
-        <BotListFilterButtons toggles={extensionFilterToggles} compact />
         <Button
           variant={showArchived ? 'default' : 'ghost'}
           size="icon"
@@ -1708,7 +1714,7 @@ const TradingBots: React.FC = () => {
         </Button>
       </>
     ),
-    [showArchived, toggleArchived, extensionFilterToggles]
+    [showArchived, toggleArchived]
   );
 
   // ----- Deals tab -----
@@ -2019,9 +2025,10 @@ const TradingBots: React.FC = () => {
                           enableColumnFilters={true}
                           enableSorting={true}
                           enableColumnVisibility={true}
-                          defaultColumnVisibility={
-                            TRADING_BOTS_DEFAULT_COLUMN_VISIBILITY
-                          }
+                          defaultColumnVisibility={{
+                            ...TRADING_BOTS_DEFAULT_COLUMN_VISIBILITY,
+                            ...botListColumnsHiddenByDefault(BotTypesEnum.dca),
+                          }}
                           enableGrouping={true}
                           enableCardView={true}
                           defaultView="cards"

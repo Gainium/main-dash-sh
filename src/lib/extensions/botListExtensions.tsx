@@ -1,11 +1,11 @@
 /* eslint-disable react-refresh/only-export-components */
-import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { Button } from '@/components/ui/button';
+import React, { useMemo } from 'react';
+import type { ColumnDef } from '@tanstack/react-table';
 import type { BotTypesEnum } from '@/types';
 
-// Bot list extensions — name-cell badges and extra list filters for the bot
-// tables. Unregistered (the default) ⇒ nothing renders and no rows are
-// filtered.
+// Bot list extensions — name-cell badges and extra columns for the bot
+// tables. Unregistered (the default) ⇒ nothing renders and no column is
+// added.
 
 // ---------------------------------------------------------------------
 // Name badges
@@ -44,144 +44,99 @@ export const BotNameBadges: React.FC<BotNameBadgeProps> = (props) => {
 };
 
 // ---------------------------------------------------------------------
-// Filters
+// Columns
 // ---------------------------------------------------------------------
 
-export interface BotListFilter {
-  key: string;
-  /** Accessible name and tooltip. */
-  label: string;
-  /** Visible text on the toggle; defaults to `label`. */
-  shortLabel?: string;
-  icon?: React.ComponentType<{ className?: string }>;
-  /** Bot types whose list shows this filter. */
+export interface BotListColumn {
+  /** Column id; also its key in the table's saved visibility. */
+  id: string;
+  /** Header text (upper case, like the built-in columns). */
+  header: string;
+  /** Header tooltip. */
+  description?: string;
+  /** Bot types whose list offers this column. */
   botTypes: readonly BotTypesEnum[];
   /**
-   * Hook returning a row predicate, or `null` while unavailable (the toggle
-   * is then hidden). Registered once at boot and called on every render of
-   * every list page, so it must obey the rules of hooks.
+   * Hook returning the cell value for a bot id, or `null` while the column
+   * is unavailable (it is then left out). Registered once at boot and called
+   * on every render of every list page, so it must obey the rules of hooks.
+   * The value is what the column's filter lists and matches.
    */
-  useMatcher: (botType: BotTypesEnum) => ((botId: string) => boolean) | null;
+  useValue: (botType: BotTypesEnum) => ((botId: string) => string) | null;
+  /** Cell renderer; defaults to the value as text. */
+  Cell?: React.ComponentType<{ value: string; botId: string }>;
+  size?: number;
 }
 
-const filters: BotListFilter[] = [];
+const columns: BotListColumn[] = [];
 
-const functionIds = new WeakMap<object, number>();
-let nextFunctionId = 1;
-function functionId(fn: object): number {
-  let id = functionIds.get(fn);
-  if (id === undefined) {
-    id = nextFunctionId++;
-    functionIds.set(fn, id);
-  }
-  return id;
+/** Register (or replace, by `id`) a bot list column. Call at boot. */
+export function registerBotListColumn(column: BotListColumn): void {
+  const index = columns.findIndex((c) => c.id === column.id);
+  if (index >= 0) columns[index] = column;
+  else columns.push(column);
 }
 
-/** Register (or replace, by `key`) a bot list filter. Call at boot. */
-export function registerBotListFilter(filter: BotListFilter): void {
-  const index = filters.findIndex((f) => f.key === filter.key);
-  if (index >= 0) filters[index] = filter;
-  else filters.push(filter);
-}
-
-export interface BotListFilterToggle {
-  key: string;
-  label: string;
-  shortLabel?: string | undefined;
-  icon?: React.ComponentType<{ className?: string }> | undefined;
-  active: boolean;
-  toggle: () => void;
-}
-
-export interface BotListFiltersResult {
-  /** Toggles for the filters available on this list. */
-  toggles: BotListFilterToggle[];
-  /** Narrows `rows` to those every active filter accepts. */
-  apply: <T>(rows: T[], getId: (row: T) => string) => T[];
-}
-
-/** Filter state + matchers for one bot list page. */
-export function useBotListFilters(botType: BotTypesEnum): BotListFiltersResult {
-  const [activeKeys, setActiveKeys] = useState<ReadonlySet<string>>(
-    () => new Set()
+/**
+ * Visibility defaults for the registered columns: every one starts hidden
+ * (the user turns it on from the Columns menu).
+ */
+export function botListColumnsHiddenByDefault(
+  botType: BotTypesEnum
+): Record<string, boolean> {
+  return Object.fromEntries(
+    columns.filter((c) => c.botTypes.includes(botType)).map((c) => [c.id, false])
   );
-  const matchers = filters.map((filter) =>
+}
+
+/**
+ * Column definitions for the registered columns available on this list,
+ * filterable as a value list. `getId` reads the bot id of a row.
+ */
+export function useBotListColumns<T>(
+  botType: BotTypesEnum,
+  getId: (row: T) => string
+): ColumnDef<T>[] {
+  const getters = columns.map((column) =>
     // Registered once at boot — stable order, so a fixed hook list.
-    filter.useMatcher(botType)
+    column.useValue(botType)
   );
-
-  const toggleKey = useCallback((key: string) => {
-    setActiveKeys((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
-  }, []);
-
-  const available = filters
-    .map((filter, i) => ({ filter, matcher: matchers[i] }))
-    .filter(
-      ({ filter, matcher }) => matcher && filter.botTypes.includes(botType)
-    );
-
-  const toggles: BotListFilterToggle[] = available.map(({ filter }) => ({
-    key: filter.key,
-    label: filter.label,
-    shortLabel: filter.shortLabel,
-    icon: filter.icon,
-    active: activeKeys.has(filter.key),
-    toggle: () => toggleKey(filter.key),
-  }));
-
-  const activeMatchers = available
-    .filter(({ filter }) => activeKeys.has(filter.key))
-    .map(({ matcher }) => matcher as (botId: string) => boolean);
-  // Identity signature of the active matchers: a matcher is a new function
-  // whenever its data changes, so this changes exactly when `apply` must.
-  const signature = activeMatchers.map(functionId).join(',');
-  const matchersRef = useRef(activeMatchers);
-  matchersRef.current = activeMatchers;
-
-  const apply = useMemo(
+  const getIdRef = React.useRef(getId);
+  getIdRef.current = getId;
+  return useMemo(
     () =>
-      signature === ''
-        ? <T,>(rows: T[]): T[] => rows
-        : <T,>(rows: T[], getId: (row: T) => string): T[] => {
-            const current = matchersRef.current;
-            return rows.filter((row) => current.every((m) => m(getId(row))));
+      columns.flatMap((column, i): ColumnDef<T>[] => {
+        const value = getters[i];
+        if (!value || !column.botTypes.includes(botType)) return [];
+        const read = (row: T) => value(getIdRef.current(row));
+        const Cell = column.Cell;
+        return [
+          {
+            id: column.id,
+            accessorFn: read,
+            header: column.header,
+            ...(column.size ? { size: column.size } : {}),
+            meta: {
+              filterType: 'array',
+              getFilterValue: (row: unknown) => read(row as T),
+              ...(column.description
+                ? { description: column.description }
+                : {}),
+            },
+            cell: ({ row }) => {
+              const v = read(row.original);
+              return Cell ? (
+                <Cell value={v} botId={getIdRef.current(row.original)} />
+              ) : (
+                <span>{v}</span>
+              );
+            },
+            getGroupingValue: read,
           },
-    [signature]
+        ];
+      }),
+    // The getters change identity exactly when their data changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [botType, ...getters]
   );
-
-  return { toggles, apply };
 }
-
-interface BotListFilterButtonsProps {
-  toggles: BotListFilterToggle[];
-  compact?: boolean;
-}
-
-/** Toolbar toggle buttons for `useBotListFilters().toggles`. */
-export const BotListFilterButtons: React.FC<BotListFilterButtonsProps> = ({
-  toggles,
-  compact = false,
-}) => (
-  <>
-    {toggles.map(({ key, label, shortLabel, icon: Icon, active, toggle }) => (
-      <Button
-        key={key}
-        variant={active ? 'default' : 'ghost'}
-        size={compact && Icon ? 'icon' : 'sm'}
-        onClick={toggle}
-        className={compact && Icon ? 'h-9 w-9' : 'h-9 gap-2 px-3'}
-        title={active ? `Show all bots` : `Show only: ${label}`}
-        aria-pressed={active}
-        aria-label={label}
-      >
-        {Icon && <Icon className="h-4 w-4" />}
-        {!(compact && Icon) && <span>{shortLabel ?? label}</span>}
-      </Button>
-    ))}
-  </>
-);
