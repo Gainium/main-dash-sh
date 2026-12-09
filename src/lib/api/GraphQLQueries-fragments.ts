@@ -1802,6 +1802,7 @@ const dcaBotFragment = `
             shareId
             exchangeUnassigned
             vars {${varsFragment}}
+            pairSource { listId syncedVersion skipped }
             hodlIgnoreAt
             stats ${statsFragment}
             symbolStats ${symbolsStatsFragment}
@@ -1938,6 +1939,7 @@ const comboBotFragment = `
             shareId
             exchangeUnassigned
             vars {${varsFragment}}
+            pairSource { listId syncedVersion skipped }
             useAssets
             dealsStatsForBot {
               dealId

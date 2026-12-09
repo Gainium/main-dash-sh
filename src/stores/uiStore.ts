@@ -207,6 +207,7 @@ export const defaultNavigationItemsEnabled: Record<string, boolean> = {
   'trade-journal': false,
   reports: false,
   'global-variables': false,
+  'coin-lists': false,
   // Help & Resources items live in the fixed compact bottom strip; they
   // are not part of the toggleable nav list.
 };

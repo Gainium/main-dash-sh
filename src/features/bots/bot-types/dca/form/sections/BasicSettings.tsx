@@ -5,6 +5,9 @@ import { MasonryLayout } from '@/components/ui/MasonryLayout';
 import { Switch } from '@/components/ui/switch';
 import CoinPair from '@/components/widgets/shared/CoinPair';
 import { CoinFilter } from '@/components/widgets/shared/CoinSelect';
+import AddFromListMenu from '@/components/coin-lists/AddFromListMenu';
+import FollowedListChip from '@/components/coin-lists/FollowedListChip';
+import { coinKey, useBlacklistedCoins } from '@/hooks/useCoinLists';
 import SettingsRow from '@/components/widgets/shared/SettingsRow';
 import {
   useBotFormActions,
@@ -81,12 +84,10 @@ export const BasicSettings: React.FC<BasicSettingsProps> = ({
     formattedMissingPairs,
     missingPairsExchangeLabel,
     splitPair,
-    activeQuickSelectOption,
     pairSelectionFilter,
     handleCoinToggle,
     handleReplacePair,
     handlePairsPaste,
-    handleSelectAllMatching,
     handleClearPairs,
     handleCopyPairs,
     handleRemovePair,
@@ -163,9 +164,47 @@ export const BasicSettings: React.FC<BasicSettingsProps> = ({
 
   // A hedge combo's legs each trade one pair. A standalone combo can trade
   // many.
+  // Spec 404: pairs already on the bot whose coin is now blacklisted.
+  const blacklisted = useBlacklistedCoins();
+  const blacklistedSelected = useMemo(
+    () =>
+      blacklisted.size
+        ? selectedPairSymbols.filter((sym) => {
+            const [base] = splitPair(sym);
+            return !!base && blacklisted.has(coinKey(base));
+          })
+        : [],
+    [blacklisted, selectedPairSymbols, splitPair]
+  );
+
   const isSinglePairOnly = useMemo(
     () => formType === BotTypesEnum.combo && Boolean(isNestedLeg),
     [formType, isNestedLeg]
+  );
+  const showAddFromList =
+    !isSinglePairOnly && pairSelectionFilter?.dimension !== 'base';
+
+  // Spec 406: a DCA/Combo bot (not a hedge leg) may follow a coin list.
+  const pairSource = useBotFormTopLevelSelector('pairSource');
+  const hedgeForm = useHedgeBotFormOptional();
+  const canFollow =
+    showAddFromList && !hedgeForm && formType !== BotTypesEnum.grid;
+  const following = canFollow && pairSource?.listId ? pairSource : null;
+  const handleFollow = useCallback(
+    (listId: string, symbols: string[]) => {
+      const capped =
+        planMaxPairs && planMaxPairs > 0
+          ? symbols.slice(0, planMaxPairs)
+          : symbols;
+      updateFormData('useMulti', true);
+      updateFormData('pair', capped);
+      updateFormData('pairSource', { listId, skipped: [] });
+    },
+    [planMaxPairs, updateFormData]
+  );
+  const handleUnlink = useCallback(
+    () => updateFormData('pairSource', null),
+    [updateFormData]
   );
 
   // Hedge legs: copy the opposite leg's pairs. Each leg keeps its own
@@ -300,7 +339,13 @@ export const BasicSettings: React.FC<BasicSettingsProps> = ({
                 {multiToggleMessage}
               </p>
             )}
-            {pairLockState.locked ? (
+            {following ? (
+              <FollowedListChip
+                source={following}
+                pairCount={pairs.length}
+                onUnlink={pairLockState.locked ? undefined : handleUnlink}
+              />
+            ) : pairLockState.locked ? (
               <div className="space-y-sm">
                 {pairs.length > 0 ? (
                   <>
@@ -408,44 +453,44 @@ export const BasicSettings: React.FC<BasicSettingsProps> = ({
                   onAddPairs={handleAddPairs}
                   onRemovePairs={handleRemovePairs}
                 />
-                {useMulti && (
-                  <div className="space-y-1">
-                    <div className="flex flex-wrap items-center gap-xs text-xs text-muted-foreground">
-                      <button
-                        type="button"
-                        onClick={handleSelectAllMatching}
-                        className="underline transition-colors hover:text-foreground disabled:cursor-not-allowed disabled:opacity-60"
-                        disabled={!activeQuickSelectOption}
-                      >
-                        {activeQuickSelectOption
-                          ? activeQuickSelectOption.label
-                          : 'Select all matching pairs'}
-                      </button>
-                      {activeQuickSelectOption && (
-                        <span
-                          aria-hidden="true"
-                          className="text-muted-foreground/60"
-                        >
-                          •
-                        </span>
-                      )}
+                {(showAddFromList || (useMulti && pairs.length > 0)) && (
+                  <div className="flex flex-wrap items-center gap-xs text-xs text-muted-foreground">
+                    {showAddFromList && (
+                      <AddFromListMenu
+                        selected={selectedPairSymbols}
+                        anchorQuote={
+                          pairSelectionFilter?.dimension === 'quote'
+                            ? pairSelectionFilter.anchor
+                            : undefined
+                        }
+                        onAdd={handleAddPairs}
+                        onFollow={canFollow ? handleFollow : undefined}
+                      />
+                    )}
+                    {showAddFromList && useMulti && pairs.length > 0 && (
+                      <span aria-hidden="true" className="text-muted-foreground/60">
+                        •
+                      </span>
+                    )}
+                    {useMulti && pairs.length > 0 && (
                       <button
                         type="button"
                         onClick={handleClearPairs}
-                        className="underline transition-colors hover:text-foreground disabled:cursor-not-allowed disabled:opacity-60"
-                        disabled={!pairs.length}
+                        className="underline transition-colors hover:text-foreground"
                       >
                         Clear
                       </button>
-                    </div>
-                    <p className="text-xs text-muted-foreground/70">
-                      {activeQuickSelectOption
-                        ? `${activeQuickSelectOption.description} Shortcut: ${activeQuickSelectOption.token}.`
-                        : 'Add a seed pair to enable quick-select helpers or paste multiple pairs at once.'}
-                    </p>
+                    )}
                   </div>
                 )}
-
+                {blacklistedSelected.length > 0 && (
+                  <p className="text-xs text-destructive">
+                    Blacklisted, no new deals:{' '}
+                    {blacklistedSelected
+                      .map((sym) => splitPair(sym).filter(Boolean).join('/'))
+                      .join(', ')}
+                  </p>
+                )}
                 {planLimitMessage && (
                   <p
                     className={`text-xs ${

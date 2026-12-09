@@ -127,6 +127,7 @@ export type BotFormUpdateValue =
   | BotFormData['pair']
   | BotFormData['favoriteIndicators']
   | BotFormData['name']
+  | BotFormData['pairSource']
   | BotFormData['dca'][keyof BotFormData['dca']]
   | BotFormData['combo'][keyof BotFormData['combo']]
   | BotFormData['grid'][keyof BotFormData['grid']]

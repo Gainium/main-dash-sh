@@ -1,3 +1,4 @@
+import type { BotPairSource } from '@/types/coinLists';
 import type { Fields } from '@/features/bots';
 import type { PrecisionGuard } from '@/features/bots/shared/utils/order-guard';
 import type { VarBindingPath } from '@/hooks/bots/global-variables/useBotVarBinding';
@@ -116,6 +117,11 @@ export interface BotFormData {
   pairPrecisionMap: Record<string, PairPrecisionInfo>;
   favoriteIndicators: IndicatorEnum[];
   pair: string | string[];
+  /**
+   * Spec 406: the coin list the bot follows (its pairs come from the list);
+   * null = fixed pairs.
+   */
+  pairSource?: BotPairSource | null;
   name: string;
   orderSizeReference?: 'notional' | 'cost';
   initialPrice?: string;

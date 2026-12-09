@@ -1,4 +1,5 @@
 import { useTradingPairsFromContext } from '@/contexts/ExchangeDataContext';
+import { coinKey, useBlacklistedCoins } from '@/hooks/useCoinLists';
 import {
   useOptionalBotFormContext,
   useOptionalBotFormPick,
@@ -343,10 +344,25 @@ export const CoinFilter: React.FC<CoinFilterProps> = ({
       allowedPairs ? new Set(allowedPairs.map((p) => normalizePairKey(p))) : null,
     [allowedPairs]
   );
+  // Spec 404: in a bot form (or the terminal) a coin on the user's blacklist
+  // cannot be picked — the engine would refuse every deal on it. Other
+  // pickers (filters, reports) are not bot forms and leave it alone.
+  const blacklisted = useBlacklistedCoins();
   const filteredPairItems = useMemo(() => {
-    const offered = allowedKeys
+    const allowed = allowedKeys
       ? pairItems.filter((item) => allowedKeys.has(normalizePairKey(item.symbol)))
       : pairItems;
+    const offered =
+      botFormQuery && blacklisted.size
+        ? allowed.map((item) =>
+            item.baseAsset && blacklisted.has(coinKey(item.baseAsset))
+              ? {
+                  ...item,
+                  disabledReason: `${coinKey(item.baseAsset)} is on your blacklist`,
+                }
+              : item
+          )
+        : allowed;
     if (!pairFilter || !filterActive) {
       return offered;
     }
@@ -358,11 +374,18 @@ export const CoinFilter: React.FC<CoinFilterProps> = ({
     return offered.map((item) => {
       const asset =
         pairFilter.dimension === 'base' ? item.baseAsset : item.quoteAsset;
-      return asset?.toUpperCase() === anchor
+      return asset?.toUpperCase() === anchor || item.disabledReason
         ? item
         : { ...item, disabledReason: reason };
     });
-  }, [pairItems, pairFilter, filterActive, allowedKeys]);
+  }, [
+    pairItems,
+    pairFilter,
+    filterActive,
+    allowedKeys,
+    botFormQuery,
+    blacklisted,
+  ]);
 
   const modalItems = useMemo(() => {
     if (isPairsMode) {

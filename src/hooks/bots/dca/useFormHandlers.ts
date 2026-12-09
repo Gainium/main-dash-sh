@@ -53,6 +53,29 @@ import { mapDcaErrorMessageToField } from '@/utils/bots/dca/validation';
 import { useCallback } from 'react';
 import type { VarBindingPath } from '../global-variables/useBotVarBinding';
 
+/** Spec 406: the list a DCA/Combo form follows, if any. */
+const followListId = (formData: BotFormData): string | undefined =>
+  formData.pairSource?.listId || undefined;
+
+/**
+ * Spec 406: an edit save sends `pairSource` beside the settings: the list to
+ * follow, or null to stop following. A bot that never followed sends nothing.
+ */
+const applyPairSourceToUpdate = (
+  upb: UpdateDCABotPayload,
+  formData: BotFormData,
+  bot: Bot
+) => {
+  const listId = followListId(formData);
+  const stored = (bot as { pairSource?: { listId?: string } | null })
+    .pairSource?.listId;
+  if (listId) {
+    (upb as Record<string, unknown>)['pairSource'] = { listId };
+  } else if (stored) {
+    (upb as Record<string, unknown>)['pairSource'] = null;
+  }
+};
+
 interface Bot {
   _id: string;
   settings?: unknown;
@@ -386,7 +409,11 @@ export const useFormHandlers = (
         const createdBot = await options.createMutation.mutateAsync({
           ...createPayload,
           vars: normalizedBotVars,
-        });
+          // Spec 406: the server fills the pairs from the followed list.
+          ...(followListId(formData) && formData.type !== BotTypesEnum.grid
+            ? { pairSource: { listId: followListId(formData) } }
+            : {}),
+        } as CreateDCABotPayload);
 
         // Track bot creation event
         const isComboBot = formData.type === BotTypesEnum.combo;
@@ -484,6 +511,7 @@ export const useFormHandlers = (
         if (extra?.adoptOpenDeals) {
           (upb as Record<string, unknown>)['adoptOpenDeals'] = true;
         }
+        applyPairSourceToUpdate(upb, formData, bot);
         sentSettings = upb as Record<string, unknown>;
         await updateMutation.mutateAsync({
           id: bot._id,
@@ -514,6 +542,7 @@ export const useFormHandlers = (
               ),
           }
         ) as UpdateDCABotPayload;
+        applyPairSourceToUpdate(upb, formData, bot);
         sentSettings = upb as Record<string, unknown>;
         await updateMutation.mutateAsync({
           id: bot._id,

@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import type { BotPairSource } from './coinLists';
 import type { PrecisionGuard } from '@/features/bots/shared/utils/order-guard';
 import type { AssetClass } from '@/hooks/useTradingPairs';
 import type { VarBindingPath } from '@/hooks/bots/global-variables/useBotVarBinding';
@@ -1473,6 +1474,8 @@ export interface MainBot<T = BaseSettings> {
   paperContext?: boolean;
   parentBotId?: string;
   vars?: BotVars | null;
+  /** Spec 406: set while the bot follows a coin list. */
+  pairSource?: BotPairSource | null;
   shareId?: string;
   share?: boolean;
   cost?: number;
@@ -2720,6 +2723,8 @@ export type CreateHedgeComboBotInput = Omit<
   exchange: ExchangeEnum;
   exchangeUUID: string;
   vars?: BotVars | null;
+  /** Spec 406: set while the bot follows a coin list. */
+  pairSource?: BotPairSource | null;
 };
 export interface DCABot extends MainBot<DCABotSettings> {
   dealsReduceForBot?: {

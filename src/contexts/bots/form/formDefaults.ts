@@ -41,6 +41,7 @@ export const SHARED_FORM_DEFAULTS: Readonly<
   userFee: null,
   favoriteIndicators: [],
   pair: ['BTCUSDT'],
+  pairSource: null,
   name: 'New Bot',
   orderSizeReference: 'notional',
   initialPrice: '',

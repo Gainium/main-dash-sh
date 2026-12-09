@@ -1,3 +1,4 @@
+import type { BotPairSource } from '@/types/coinLists';
 import { botQueries } from '@/lib/api/GraphQLQueries-bot-queries';
 import {
   botFragment,
@@ -878,6 +879,72 @@ export function useBotClone() {
 }
 
 /**
+ * Spec 406: after a save that linked or unlinked a coin list, put the
+ * server's `pairSource` and pairs (resolved from the list) into the caches;
+ * the optimistic update only knew the form's preview.
+ */
+const applyServerPairSource = (
+  queryClient: ReturnType<typeof useQueryClient>,
+  type: BotTypesEnum,
+  id: string,
+  data: unknown
+) => {
+  const server = data as
+    | { pairSource?: BotPairSource | null; settings?: { pair?: string[] } }
+    | null
+    | undefined;
+  if (!server) return;
+  const patch = <T extends object>(b: T): T => ({
+    ...b,
+    pairSource: server.pairSource ?? null,
+    settings: {
+      ...((b as { settings?: Record<string, unknown> }).settings ?? {}),
+      ...(server.settings?.pair ? { pair: server.settings.pair } : {}),
+    },
+  });
+  const listKey =
+    type === BotTypesEnum.dca
+      ? 'dcaBotList'
+      : type === BotTypesEnum.combo
+        ? 'comboBotList'
+        : 'botList';
+  const botKeys =
+    type === BotTypesEnum.dca
+      ? [`getDCABotSettings_${id}`, `getDCABot_${id}`]
+      : [`getComboBotSettings_${id}`, `getComboBot_${id}`];
+  queryClient.setQueriesData(
+    { predicate: (q) => (q.queryKey as unknown[])[0] === listKey },
+    (old: DcaBotsQueryData | undefined) =>
+      old?.data?.result
+        ? {
+            ...old,
+            data: {
+              ...old.data,
+              result: old.data.result.map((b: DCABot) =>
+                b._id === id ? patch(b) : b
+              ),
+            },
+          }
+        : old
+  );
+  queryClient.setQueriesData(
+    {
+      predicate: (q) =>
+        botKeys.includes((q.queryKey as unknown[])[0] as string),
+    },
+    (old: unknown) => {
+      const o = old as Record<string, unknown> | undefined;
+      if (!o) return old;
+      const inner = o['data'] as Record<string, unknown> | undefined;
+      if (inner && typeof inner === 'object' && 'settings' in inner) {
+        return { ...o, data: patch(inner) };
+      }
+      return 'settings' in o ? patch(o) : old;
+    }
+  );
+};
+
+/**
  * Hook for updating bot settings
  * Implements optimistic updates for immediate UI response
  */
@@ -982,7 +1049,13 @@ export function useBotUpdate(type: BotTypesEnum) {
       }
       throw new Error(`Unsupported bot type for update: ${type}`);
     },
-    onMutate: async ({ id, settings }) => {
+    onMutate: async ({ id, settings: payload }) => {
+      // Spec 406: `pairSource` is top-level on the bot, not a setting, and
+      // the server picks the pairs of a followed list (see onSuccess).
+      const { pairSource: _pairSource, ...settings } = payload as Record<
+        string,
+        unknown
+      >;
       const key =
         type === BotTypesEnum.dca
           ? 'dcaBotList'
@@ -1185,8 +1258,11 @@ export function useBotUpdate(type: BotTypesEnum) {
         queryClient.setQueryData(context.botCacheKey, context.previousBot);
       }
     },
-    onSuccess: (data, { id }) => {
+    onSuccess: (data, { id, settings }) => {
       logger.info(`[BotMutations] Successfully updated bot ${id}`);
+      if ('pairSource' in (settings as Record<string, unknown>)) {
+        applyServerPairSource(queryClient, type, id, data);
+      }
       // Deal-based bots apply a settings save to NEW deals only — deals that
       // are already running keep the settings they opened with, and keep their
       // resting orders. Say so on every save, because the old behaviour was the

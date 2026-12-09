@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect } from 'react';
+import { BetaFeatureGuard } from '@/components/beta/BetaGate';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import OnboardingGate from './components/auth/OnboardingGate';
 import ProtectedRoute from './components/auth/ProtectedRoute';
@@ -29,6 +30,7 @@ import Dashboard from './pages/Dashboard';
 import DualArcProgressGaugeTest from './pages/DualArcProgressGaugeTest';
 import Exchanges from './pages/Exchanges';
 import GlobalVariables from './pages/GlobalVariables';
+import CoinLists from './pages/CoinLists';
 import Notifications from './pages/Notifications';
 import DiscordCallback from './pages/DiscordCallback';
 import Login from './pages/Login';
@@ -214,6 +216,20 @@ function App() {
           element={
             <ProtectedRoute>
               <GlobalVariables />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/coin-lists"
+          element={
+            <ProtectedRoute>
+              <BetaFeatureGuard
+                featureKey="coinLists"
+                pageTitle="Coin lists"
+                activePage="coin-lists"
+              >
+                <CoinLists />
+              </BetaFeatureGuard>
             </ProtectedRoute>
           }
         />

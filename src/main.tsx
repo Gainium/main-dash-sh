@@ -22,6 +22,7 @@ import { useShEntitlements } from './lib/entitlements/impl/sh';
 import { registerLicenseProvider } from './lib/license';
 import { useShLicense } from './lib/license/impl/sh';
 import { initThemeManager } from './lib/themeManager';
+import { registerCoinLists } from './components/coin-lists/registerCoinLists';
 import { registerSignalBots } from './features/bots/bot-types/signal/registerSignalBots';
 import { migrateThemeFromDashboardStore } from './utils/migrationUtils';
 
@@ -58,6 +59,7 @@ registerEntitlementsProvider(useShEntitlements);
 
 // Signal Bots (spec 347): sidebar entries, ungated on self-hosted.
 registerSignalBots();
+registerCoinLists();
 
 // Register the auth provider with a pass-through env wrapper (no
 // Google OAuth) and capabilities flagged for first-install

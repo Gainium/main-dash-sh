@@ -1,3 +1,4 @@
+import type { BotPairSource } from '@/types/coinLists';
 import { useEffect, useRef } from 'react';
 
 import {
@@ -119,6 +120,7 @@ const hydrationVersionKey = (
     exchange?: unknown;
     exchangeUUID?: unknown;
     initialPrice?: unknown;
+    pairSource?: unknown;
   };
   try {
     return `${sourceKey}|${JSON.stringify([
@@ -128,6 +130,7 @@ const hydrationVersionKey = (
       b.exchange ?? null,
       b.exchangeUUID ?? null,
       b.initialPrice ?? null,
+      b.pairSource ?? null,
     ])}`;
   } catch {
     // Unserialisable payload: never treat it as already hydrated.
@@ -246,6 +249,14 @@ export const useBotFormInitialization = (
         if (!mappingResult.formData.userFee) {
           nextFormState.userFee = previous.userFee;
         }
+
+        // Spec 406: top-level on the bot, beside `vars`.
+        nextFormState.pairSource =
+          (botSettings as { pairSource?: BotPairSource | null } | undefined)
+            ?.pairSource ??
+          (bot as { pairSource?: BotPairSource | null } | undefined)
+            ?.pairSource ??
+          null;
 
         nextFormState.originalBot =
           nextFormState.type === BotTypesEnum.dca
