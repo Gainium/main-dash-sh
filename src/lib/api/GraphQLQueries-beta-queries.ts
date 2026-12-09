@@ -5,7 +5,13 @@ const programSelection = `
     key
     label
     status
+    startDate
     selfServe
+    paperOnly
+    description
+    docsUrl
+    tryUrl
+    tryLabel
     access
     liveAllowed
     via

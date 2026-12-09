@@ -16,7 +16,13 @@ export type BetaFeatureState = {
   key: string;
   label: string;
   status: 'beta' | 'released' | string;
+  startDate: string | null;
   selfServe: boolean;
+  paperOnly: boolean;
+  description: string;
+  docsUrl: string | null;
+  tryUrl: string | null;
+  tryLabel: string | null;
   access: boolean;
   liveAllowed: boolean;
   via: 'released' | 'alpha' | 'tag' | null;
@@ -40,7 +46,7 @@ export function useBetaProgram(): {
 } {
   const tokens = useAuthStore((s) => s.tokens);
   const userId = useAuthStore((s) => s.user?.id);
-  const { data, isLoading } = useQuery<BetaProgram | null>({
+  const { data, isFetched } = useQuery<BetaProgram | null>({
     queryKey: [BETA_PROGRAM_KEY, userId ?? 'anonymous'],
     enabled: IS_CLOUD && !!tokens?.accessToken,
     // Access gate: never served from the persisted cache, and as fresh as
@@ -59,9 +65,11 @@ export function useBetaProgram(): {
       }
     },
   });
+  // Loading until the first answer: before the auth store hands over the
+  // token the query is disabled, and a gate must not read that as "no access".
   return {
     program: data ?? null,
-    isLoading: IS_CLOUD && !!tokens?.accessToken && isLoading,
+    isLoading: IS_CLOUD && !isFetched,
   };
 }
 
@@ -69,7 +77,13 @@ const RELEASED = (key: string): BetaFeatureState => ({
   key,
   label: key,
   status: 'released',
+  startDate: null,
   selfServe: false,
+  paperOnly: false,
+  description: '',
+  docsUrl: null,
+  tryUrl: null,
+  tryLabel: null,
   access: true,
   liveAllowed: true,
   via: 'released',
@@ -87,6 +101,41 @@ export function useBetaFeature(key: string): {
     isLoading,
   };
 }
+
+/**
+ * Settings → Beta programs shows while a beta is open to join, or while the
+ * user is in one (so they can leave it). Never on self-hosted.
+ */
+export function useBetaProgramsTabVisible(): boolean {
+  const { program } = useBetaProgram();
+  if (!IS_CLOUD || !program) return false;
+  return (
+    program.alpha ||
+    program.features.some(
+      (f) => f.status === 'beta' && (f.selfServe || f.via === 'tag')
+    )
+  );
+}
+
+/**
+ * Access to a beta feature's pages: the page, the Join page while the beta
+ * is self-serve, or nothing (redirect). Null while loading.
+ */
+export function useBetaFeatureGate(
+  key: string
+): 'allowed' | 'join' | 'denied' | null {
+  const { feature, isLoading } = useBetaFeature(key);
+  if (isLoading) return null;
+  if (feature?.access) return 'allowed';
+  if (feature?.status === 'beta' && feature.selfServe) return 'join';
+  return 'denied';
+}
+
+/** Nav visibility for a beta feature: users with access, plus everyone while self-serve. */
+export const useBetaNavVisible = (key: string): boolean => {
+  const gate = useBetaFeatureGate(key);
+  return gate === 'allowed' || gate === 'join';
+};
 
 /** The "Beta" nav chip while the feature is in beta. */
 export const betaBadge = (feature: BetaFeatureState | null) =>

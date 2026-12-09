@@ -1,83 +1,185 @@
 /**
- * Settings → Beta programs (main-app spec 395): the betas the user is in, each
- * with Leave. Leaving the beta group (Alpha) cannot be undone by the user.
+ * Settings → Beta programs (main-app spec 395): every beta the user can see,
+ * with what it does, its docs, a button to try it, and Join / Leave. Hidden
+ * betas only reach this list for users already in them (the server filters).
+ * Leaving the beta group (Alpha) cannot be undone by the user.
  */
-import { FlaskConical } from 'lucide-react';
+import { AlertTriangle, ExternalLink, FlaskConical } from 'lucide-react';
 import React from 'react';
+import { useNavigate } from 'react-router-dom';
 
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ConfirmationDialog } from '@/components/ui/confirmation-dialog';
 import EmptyState from '@/components/ui/empty-state';
 import { InfoIcon, Tooltip } from '@/components/ui/tooltip';
-import { useBetaProgram, useLeaveBeta } from '@/hooks/useBetaProgram';
+import {
+  useBetaProgram,
+  useJoinBeta,
+  useLeaveBeta,
+  type BetaFeatureState,
+} from '@/hooks/useBetaProgram';
+import { usePaperContext } from '@/hooks/usePaperContext';
 import { toast } from '@/lib/toast';
 
-type Row = { key: string; label: string; tooltip: string };
+/** Feature access queries a join or leave must refresh. */
+const REFRESH_KEYS = ['signalBotsAccess'];
+
+type LeaveTarget = { key: string; label: string };
+
+const FeatureRow: React.FC<{
+  feature: BetaFeatureState;
+  busy: boolean;
+  onJoin: (f: BetaFeatureState) => void;
+  onLeave: (t: LeaveTarget) => void;
+  onTry: (f: BetaFeatureState) => void;
+}> = ({ feature: f, busy, onJoin, onLeave, onTry }) => (
+  <div
+    className="flex flex-col gap-sm border-b border-border py-md last:border-b-0 md:flex-row md:items-start md:justify-between"
+    data-testid={`beta-row-${f.key}`}
+  >
+    <div className="min-w-0 space-y-1">
+      <div className="flex flex-wrap items-center gap-xs text-sm font-medium">
+        {f.label}
+        {f.via === 'tag' && <Badge variant="success">Joined</Badge>}
+        {f.via === 'alpha' && (
+          <Tooltip tooltip="Included with your beta group, live trading included.">
+            <Badge variant="secondary">Beta group</Badge>
+          </Tooltip>
+        )}
+        {f.paperOnly && f.via !== 'alpha' && (
+          <Tooltip tooltip="During the beta it runs in paper trading only.">
+            <Badge variant="outline">Paper only</Badge>
+          </Tooltip>
+        )}
+      </div>
+      {f.description && (
+        <p className="text-sm text-muted-foreground">{f.description}</p>
+      )}
+    </div>
+    <div className="flex shrink-0 flex-wrap items-center gap-xs">
+      {f.docsUrl && (
+        <Button variant="ghost" size="sm" asChild>
+          <a href={f.docsUrl} target="_blank" rel="noopener noreferrer">
+            Docs
+            <ExternalLink className="h-3.5 w-3.5" />
+          </a>
+        </Button>
+      )}
+      {f.access && f.tryUrl && (
+        <Button size="sm" onClick={() => onTry(f)}>
+          {f.tryLabel || 'Try it'}
+        </Button>
+      )}
+      {!f.access && f.selfServe && (
+        <Button size="sm" disabled={busy} onClick={() => onJoin(f)}>
+          Join beta
+        </Button>
+      )}
+      {f.via === 'tag' && (
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={busy}
+          onClick={() => onLeave({ key: f.key, label: f.label })}
+        >
+          Leave
+        </Button>
+      )}
+    </div>
+  </div>
+);
 
 export const BetaProgramsSettings: React.FC = () => {
   const { program } = useBetaProgram();
-  const leave = useLeaveBeta(['signalBotsAccess']);
-  const [confirm, setConfirm] = React.useState<Row | null>(null);
+  const join = useJoinBeta(REFRESH_KEYS);
+  const leave = useLeaveBeta(REFRESH_KEYS);
+  const navigate = useNavigate();
+  const { isLiveTrading, setLiveTrading } = usePaperContext();
+  const [confirm, setConfirm] = React.useState<LeaveTarget | null>(null);
 
-  const rows: Row[] = [
-    ...(program?.alpha
-      ? [
-          {
-            key: 'alpha',
-            label: 'Beta group',
-            tooltip:
-              'Early access to every new feature in beta, live trading included. Once you leave, only the Gainium team can add you back.',
-          },
-        ]
-      : []),
-    ...(program?.features ?? [])
-      .filter((f) => f.status === 'beta' && f.via === 'tag')
-      .map((f) => ({
-        key: f.key,
-        label: f.label,
-        tooltip: f.liveAllowed
-          ? `You are testing ${f.label}.`
-          : `You are testing ${f.label} in paper trading. You can join again from the feature's page.`,
-      })),
-  ];
-  if (rows.length === 0) {
-    return program ? (
+  if (!program) return null;
+  const features = program.features.filter((f) => f.status === 'beta');
+  if (features.length === 0 && !program.alpha) {
+    return (
       <EmptyState
         icon={<FlaskConical className="h-8 w-8" />}
-        title="You are not in any beta program"
+        title="No beta programs open right now"
       />
-    ) : null;
+    );
   }
+
+  // A paper-only tester trying the feature from live lands in paper.
+  const toPaperIfNeeded = (f: BetaFeatureState) => {
+    if (isLiveTrading && f.paperOnly && f.via !== 'alpha') setLiveTrading(false);
+  };
+
+  const onTry = (f: BetaFeatureState) => {
+    toPaperIfNeeded(f);
+    if (f.tryUrl) navigate(f.tryUrl);
+  };
+
+  const onJoin = (f: BetaFeatureState) =>
+    join.mutate(f.key, {
+      onSuccess: () => {
+        toPaperIfNeeded(f);
+        toast.success(`You joined the ${f.label} beta`);
+      },
+      onError: (e) => toast.error((e as Error).message),
+    });
+
+  const busy = join.isPending || leave.isPending;
 
   return (
     <Card>
       <CardHeader>
         <CardTitle>Beta programs</CardTitle>
       </CardHeader>
-      <CardContent className="space-y-sm">
-        {rows.map((r) => (
+      <CardContent className="space-y-md">
+        <div
+          role="note"
+          className="flex items-center gap-sm rounded-lg border border-warning/50 bg-warning/10 p-sm text-sm"
+        >
+          <AlertTriangle className="h-4 w-4 shrink-0 text-warning" />
+          <span>
+            Beta features are not fully tested. Use caution and try them in
+            paper trading first.
+          </span>
+        </div>
+        <div>
+          {features.map((f) => (
+            <FeatureRow
+              key={f.key}
+              feature={f}
+              busy={busy}
+              onJoin={onJoin}
+              onLeave={setConfirm}
+              onTry={onTry}
+            />
+          ))}
+        </div>
+        {program.alpha && (
           <div
-            key={r.key}
-            className="flex items-center justify-between gap-md"
-            data-testid={`beta-row-${r.key}`}
+            className="flex items-center justify-between gap-md border-t border-border pt-md"
+            data-testid="beta-row-alpha"
           >
-            <div className="flex items-center gap-xs text-sm">
-              {r.label}
-              <Tooltip tooltip={r.tooltip}>
+            <div className="flex items-center gap-xs text-sm font-medium">
+              Beta group
+              <Tooltip tooltip="Early access to every new feature in beta, live trading included. Once you leave, only the Gainium team can add you back.">
                 <InfoIcon />
               </Tooltip>
             </div>
             <Button
               variant="outline"
               size="sm"
-              disabled={leave.isPending}
-              onClick={() => setConfirm(r)}
+              disabled={busy}
+              onClick={() => setConfirm({ key: 'alpha', label: 'the beta group' })}
             >
               Leave
             </Button>
           </div>
-        ))}
+        )}
       </CardContent>
       <ConfirmationDialog
         open={!!confirm}

@@ -3,6 +3,7 @@ import { InlineError } from '@/components/ui/inline-error';
 import { useIsReadOnly } from '@/lib/demoMode';
 import { Slot } from '@/lib/extensions';
 import BetaProgramsSettings from '@/components/beta/BetaProgramsSettings';
+import { useBetaProgramsTabVisible } from '@/hooks/useBetaProgram';
 import { useIsCompactSpacing } from '@/hooks/useSpacing';
 import {
   AlertTriangle,
@@ -293,6 +294,10 @@ const Settings: React.FC = () => {
   const navigate = useNavigate();
   const isReadOnly = useIsReadOnly();
   const [activeSection, setActiveSection] = useState('personal-data');
+  const betaTabVisible = useBetaProgramsTabVisible();
+  const visibleSections = settingsSections.filter(
+    (s) => s.id !== 'beta-programs' || betaTabVisible
+  );
   const location = useLocation();
 
   // Page-rhythm spacing — match Overview's xs↔md mode toggle so density
@@ -715,7 +720,7 @@ const Settings: React.FC = () => {
       <div className="bg-card rounded-xl md:sticky md:top-4 overflow-y-auto md:max-h-[calc(100vh-2rem)]">
         <div className="p-sm">
           <nav className={`grid grid-cols-2 md:grid-cols-1 ${pageGap}`}>
-            {settingsSections.map((section) => (
+            {visibleSections.map((section) => (
               <div key={section.id}>
                 <button
                   onClick={() => toggleSection(section.id)}
