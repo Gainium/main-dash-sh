@@ -92,7 +92,7 @@ const comboTabConfig: TabDescriptorInput[] = [
     label: 'Advanced',
     icon: Cog,
     Component: AdvancedSettingsTab,
-    description: 'Automation, safety toggles, and experimental combo features.',
+    description: 'Automation, safety toggles, and advanced combo options.',
   },
 ];
 

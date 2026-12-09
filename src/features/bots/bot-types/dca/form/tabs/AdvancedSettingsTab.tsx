@@ -9,7 +9,7 @@ export const AdvancedSettingsTab = React.memo<BotFormTabComponentProps>(() => {
         Advanced settings have been moved to separate tabs:
         <ul className="mt-2 ml-4 list-disc space-y-1">
           <li>Bot Controller settings are now in the "Bot Controller" tab</li>
-          <li>Experimental features are now in the "Experimental" tab</li>
+          <li>Reduce Dust, Auto Rebalancing and Adaptive Close are in the "Advanced" tab</li>
         </ul>
       </div>
     </div>

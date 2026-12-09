@@ -136,7 +136,7 @@ export const ExperimentalFeaturesTab = React.memo<BotFormTabComponentProps>(({
 
   const sectionDisabledReason = useMemo(() => {
     if (mode && mode !== 'edit' && mode !== 'create') {
-      return 'Experimental settings are read-only in the current mode.';
+      return 'Advanced settings are read-only in the current mode.';
     }
 
     return undefined;

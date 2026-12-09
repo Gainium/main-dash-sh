@@ -122,7 +122,7 @@ const KUCOIN_ACTIVE_TOGGLE_REASON =
 const KUCOIN_LONG_REASON = 'Not supported on KuCoin long bots.';
 const ACTIVE_DEALS_REASON = 'Disable active deals before changing this option.';
 const DEFAULT_SECTION_LOCK_REASON =
-  'Experimental settings are locked for this bot.';
+  'Advanced settings are locked for this bot.';
 
 export const computeExperimentalSectionState = (
   params: ExperimentalSectionStateParams

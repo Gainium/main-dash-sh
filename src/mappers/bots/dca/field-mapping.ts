@@ -3833,7 +3833,7 @@ export const mapExperimentalFields = (
       data: experimentalFields,
       warnings,
       debugInfo: {
-        category: 'Experimental Fields',
+        category: 'Advanced Fields',
         fieldsProcessed,
         fieldsMapped,
         fieldsSkipped,
@@ -3844,7 +3844,7 @@ export const mapExperimentalFields = (
       success: false,
       errors: [`Experimental fields mapping failed: ${error}`],
       debugInfo: {
-        category: 'Experimental Fields',
+        category: 'Advanced Fields',
         fieldsProcessed,
         fieldsMapped,
         fieldsSkipped,
@@ -4596,7 +4596,7 @@ export const mapFormDataToBackend = (
     { name: 'Futures', mapper: mapFuturesFields },
     { name: 'Filters', mapper: mapFilterFields },
     { name: 'Advanced (Bot Controller)', mapper: mapBotControllerFields },
-    { name: 'Advanced (Experimental)', mapper: mapExperimentalFields },
+    { name: 'Advanced', mapper: mapExperimentalFields },
     { name: 'Start Indicators', mapper: mapStartFields },
     { name: 'Indicator Groups', mapper: mapIndicatorGroupsFields },
   ];
