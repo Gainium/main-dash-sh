@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.146.0] - 2026-12-09
+
+### Added
+
+- Settings → Beta programs lists every open beta with what it does, its docs, a button to try it, and Join / Leave, under a caution notice; the tab shows only while a beta is open
+
 ## [2.145.6] - 2026-12-08
 
 ### Fixed
