@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.147.1] - 2026-12-09
+
+### Changed
+
+- Bot form: the Experimental tab (Reduce Dust, Auto Rebalancing, partial-fill rescue, Adaptive Close) is now called Advanced
+
 ## [2.147.0] - 2026-12-09
 
 ### Added
