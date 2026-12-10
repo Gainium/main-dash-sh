@@ -1,5 +1,15 @@
 # Changelog
 
+## [2.148.0] - 2026-12-10
+
+### Added
+
+- Trailing in the order execution block: trailing base order, DCA orders, Add funds, Reduce funds, take profit and stop loss, with trail levels on the chart
+
+### Changed
+
+- Deal orders and bot deal lists use Open, Closed and Waiting tabs; Waiting holds orders not yet sent (trailing entries and unplaced DCA levels)
+
 ## [2.147.4] - 2026-12-10
 
 ### Changed
