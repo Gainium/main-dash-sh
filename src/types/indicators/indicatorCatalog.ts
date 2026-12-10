@@ -1192,6 +1192,10 @@ const BASE_INDICATOR_CATALOG: Record<IndicatorEnum, IndicatorDefinition> = {
         key: 'indicatorCondition',
         label: 'Condition',
         defaultValue: IndicatorStartConditionEnum.cd,
+        // Half width even though the DMI labels are long: in ADX mode the
+        // short labels pair with Value, and in DMI mode Value is hidden, so
+        // the pairing widens Condition to the full row on its own.
+        span: 'half',
         options: VALUE_CONDITION_OPTIONS,
         optionsWhen: [
           { ...DMI_MODE, options: DMI_CONDITION_OPTIONS },
