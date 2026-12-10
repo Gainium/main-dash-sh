@@ -6,6 +6,7 @@
 // chart is there. Without a provider nothing changes.
 import type { ChartPickerCoordinates } from '@/components/widgets/shared/TradingViewChart/TVChartPicker';
 import type { ChartOrderLine, FundsTrigger } from '@/types';
+import { fundsTriggerView } from '@/utils/deals/fundsTriggerView';
 
 /**
  * A deal's add / reduce funds waiting for a price, as dotted chart lines.
@@ -16,12 +17,19 @@ export const fundsTriggerChartLines = (
   long: boolean
 ): ChartOrderLine[] =>
   (triggers ?? [])
-    .filter((t) => t.triggerPrice > 0)
-    .map((t) => ({
-      price: t.triggerPrice,
+    .map(fundsTriggerView)
+    .map((t) => {
+      // Spec 408: once a trailing add / reduce has started, its live trigger
+      // is the price that matters; before that, the price it waits for.
+      const trailing = !!t.trailing && !!t.trailStartedAt && !!t.trailTrigger;
+      return { t, price: trailing ? (t.trailTrigger as number) : t.triggerPrice, trailing };
+    })
+    .filter(({ price }) => price > 0)
+    .map(({ t, price, trailing }) => ({
+      price,
       side: (t.kind === 'add') === long ? 'buy' : 'sell',
       qty: 0,
-      label: t.kind === 'add' ? 'Add funds trigger' : 'Reduce funds trigger',
+      label: `${t.kind === 'add' ? 'Add funds' : 'Reduce funds'} ${trailing ? 'trailing trigger' : 'trigger'}`,
       lineStyle: 'dotted' as const,
       opacity: 0.8,
       isDraggable: false,

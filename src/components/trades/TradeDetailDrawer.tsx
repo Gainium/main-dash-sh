@@ -413,6 +413,8 @@ export const TradeDetailDrawer: React.FC<TradeDetailDrawerProps> = ({
             {...(rawDeal?.fundsTriggers && {
               fundsTriggers: rawDeal.fundsTriggers,
             })}
+            {...(rawDeal?.dcaTrail && { dcaTrail: rawDeal.dcaTrail })}
+            {...(rawDeal?.comboTrail && { comboTrail: rawDeal.comboTrail })}
           />
         </DetailDrawerBody>
       </DetailDrawerContent>

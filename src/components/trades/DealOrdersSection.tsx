@@ -32,6 +32,8 @@ import {
   StrategyEnum,
   type AddFundsSettings,
   type DCAGrid,
+  type DealComboTrail,
+  type DealDcaTrail,
   type FundsTrigger,
   type PendingAddFundsEntry,
   type TransactionChart,
@@ -48,6 +50,7 @@ import {
   useCancelOrder,
 } from '@/hooks/useOrderActions';
 import { formatNumber } from '@/utils/numberFormatter';
+import { fundsTriggerView } from '@/utils/deals/fundsTriggerView';
 import { useOrderStore } from '@/stores/live/orderStore';
 import type { ViewOrder } from '@/types/bots';
 import type { SmartViewOrder } from '@/hooks/bots/dca/useDealSmartOrders';
@@ -102,6 +105,10 @@ interface DealOrdersSectionProps {
    * `cancelPendingAddFundsDealOrder` with the trigger's id.
    */
   fundsTriggers?: FundsTrigger[];
+  /** Spec 408: DCA levels reached and trailing; nothing is on the exchange. */
+  dcaTrail?: DealDcaTrail | null;
+  /** Spec 408: an armed combo trailing take profit (net profit %). */
+  comboTrail?: DealComboTrail | null;
   /**
    * When set, the NEXT DCA-order row gets an "Execute now" action that fills
    * that level at market instead of waiting for its price. The parent owns the
@@ -478,6 +485,8 @@ export const DealOrdersSection: React.FC<DealOrdersSectionProps> = ({
   pendingAddFunds = [],
   pendingReduceFunds = [],
   fundsTriggers: _fundsTriggers = [],
+  dcaTrail,
+  comboTrail,
   baseAsset: baseAssetProp,
 }) => {
   const [cancelTriggerTarget, setCancelTriggerTarget] =
@@ -485,13 +494,18 @@ export const DealOrdersSection: React.FC<DealOrdersSectionProps> = ({
   // Cancelled here, until the deal refresh stops returning them.
   const [droppedTriggers, setDroppedTriggers] = useState<string[]>([]);
   const fundsTriggers = useMemo(
-    () => _fundsTriggers.filter((t) => !droppedTriggers.includes(t.id)),
+    () =>
+      _fundsTriggers
+        .filter((t) => !droppedTriggers.includes(t.id))
+        .map(fundsTriggerView),
     [_fundsTriggers, droppedTriggers]
   );
   const [cancelTarget, setCancelTarget] = useState<OrderRowModel | null>(null);
   const [buyRestOpen, setBuyRestOpen] = useState(false);
   const buyBaseRemainder = useBuyDealBaseRemainder();
-  const [activeTab, setActiveTab] = useState<'pending' | 'completed'>('pending');
+  const [selectedTab, setActiveTab] = useState<
+    'pending' | 'completed' | 'waiting'
+  >('pending');
   const {
     cancelTerminalOrder,
     cancelPendingOrder,
@@ -546,8 +560,18 @@ export const DealOrdersSection: React.FC<DealOrdersSectionProps> = ({
     [strategy]
   );
 
-  // Pending tab carries real open orders + projected smart-order ladder levels.
+  // Open = on the exchange now. Waiting = not sent yet: the projected
+  // (smart) DCA levels the bot has not placed, plus the trailing / price
+  // triggers below. `ladderData` is both, for "Execute next DCA".
   const pendingData = useMemo(
+    () => sortLadder(pendingOrders),
+    [pendingOrders, sortLadder]
+  );
+  const smartData = useMemo(
+    () => sortLadder(smartOrders),
+    [smartOrders, sortLadder]
+  );
+  const ladderData = useMemo(
     () => sortLadder([...pendingOrders, ...smartOrders]),
     [pendingOrders, smartOrders, sortLadder]
   );
@@ -603,15 +627,19 @@ export const DealOrdersSection: React.FC<DealOrdersSectionProps> = ({
 
   const pendingCount = pendingData.length;
   const completedCount = completedData.length;
-  const totalOrders = pendingCount + completedCount;
+  const totalOrders = pendingCount + completedCount + smartData.length;
 
   // Land on the tab that actually has orders when the deal changes (closed
-  // deals have only completed orders; open deals usually have pending ones).
+  // deals have only closed orders; open deals usually have open ones).
   useEffect(() => {
     setActiveTab(
-      pendingData.length > 0 || completedData.length === 0
+      pendingData.length > 0
         ? 'pending'
-        : 'completed'
+        : smartData.length > 0 || fundsTriggers.length > 0 || !!dcaTrail
+          ? 'waiting'
+          : completedData.length > 0
+            ? 'completed'
+            : 'pending'
     );
     // Re-pick only on deal change — not every time the arrays re-derive.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -637,7 +665,7 @@ export const DealOrdersSection: React.FC<DealOrdersSectionProps> = ({
 
   /**
    * The row "Execute next DCA" acts on: the nearest unfilled DCA order.
-   * `pendingData` is already sorted as a ladder from the current price outward,
+   * `ladderData` (open + not-yet-placed levels) is sorted from the current price outward,
    * so the FIRST `dealRegular` row is the next level — for a long that is the
    * highest-priced DCA order, for a short the lowest.
    *
@@ -660,17 +688,17 @@ export const DealOrdersSection: React.FC<DealOrdersSectionProps> = ({
    * row whichever table it is drawn in.
    */
   const nextDcaRowId = useMemo(() => {
-    if (!onExecuteNextDca || activeTab !== 'pending') {
+    if (!onExecuteNextDca || selectedTab === 'completed') {
       return null;
     }
-    const next = pendingData.find(
+    const next = ladderData.find(
       (o) =>
         o.typeOrder === 'dealRegular' &&
         isRestingRow(o) &&
         !findPendingFundsForOrder(o)
     );
     return next?.id ?? null;
-  }, [onExecuteNextDca, activeTab, pendingData, findPendingFundsForOrder]);
+  }, [onExecuteNextDca, selectedTab, ladderData, findPendingFundsForOrder]);
 
   // Mirrors legacy `shouldHaveCancel`: only real (non-projected) open DCA /
   // add-funds / reduce-funds orders are cancellable. Grid orders use a
@@ -987,13 +1015,93 @@ export const DealOrdersSection: React.FC<DealOrdersSectionProps> = ({
     _pendingOrders.find((o) => o.quoteAsset)?.quoteAsset ||
     _completedOrders.find((o) => o.quoteAsset)?.quoteAsset ||
     '';
+  // Spec 408: what trails right now. Nothing of it is on the exchange.
+  const long = strategy !== StrategyEnum.short;
+  const dcaTrailLevels = dcaTrail?.levels ?? [];
+  const trailRows =
+    dcaTrailLevels.length > 0 || comboTrail?.peak != null ? (
+      <>
+        {dcaTrailLevels.length > 0 ? (
+          <div
+            className="flex flex-wrap items-center gap-xs rounded-lg border border-dashed border-border/70 bg-muted/10 px-sm py-xs text-sm"
+            data-testid="deal-dca-trail"
+          >
+            {long ? (
+              <TrendingUp className="h-4 w-4 text-success" />
+            ) : (
+              <TrendingDown className="h-4 w-4 text-destructive" />
+            )}
+            <span className="font-medium">
+              Trailing DCA order{dcaTrailLevels.length > 1 ? 's' : ''}
+            </span>
+            <span className="text-muted-foreground">
+              level{dcaTrailLevels.length > 1 ? 's' : ''}{' '}
+              {dcaTrailLevels.join(', ')}
+              {dcaTrail?.trigger ? (
+                <>
+                  {' '}
+                  · {long ? 'buy' : 'sell'} when price {long ? '≥' : '≤'}{' '}
+                  <span className="font-mono text-foreground">
+                    {formatNumber(dcaTrail.trigger, true)}
+                  </span>
+                </>
+              ) : null}
+            </span>
+            <Badge variant="outline" className="text-xs">
+              Not on exchange
+            </Badge>
+          </div>
+        ) : null}
+        {comboTrail?.peak != null ? (
+          <div
+            className="flex flex-wrap items-center gap-xs rounded-lg border border-dashed border-border/70 bg-muted/10 px-sm py-xs text-sm"
+            data-testid="deal-combo-trail"
+          >
+            <TrendingUp className="h-4 w-4 text-success" />
+            <span className="font-medium">Trailing take profit</span>
+            <span className="text-muted-foreground">
+              peak{' '}
+              <span className="font-mono text-foreground">
+                {formatNumber(comboTrail.peak)}%
+              </span>
+              {comboTrail.fireAt != null && comboTrail.fireAt > 0 ? (
+                <>
+                  {' '}
+                  · closes at{' '}
+                  <span className="font-mono text-foreground">
+                    {formatNumber(comboTrail.fireAt)}%
+                  </span>{' '}
+                  net profit
+                </>
+              ) : comboTrail.fireAt != null && comboTrail.peak != null ? (
+                // The trail never closes below break-even (it disarms at 0),
+                // so a fire level at or under 0 is not reachable yet.
+                <>
+                  {' '}
+                  · closes once the peak passes{' '}
+                  <span className="font-mono text-foreground">
+                    {formatNumber(comboTrail.peak - comboTrail.fireAt)}%
+                  </span>
+                </>
+              ) : null}
+            </span>
+          </div>
+        ) : null}
+      </>
+    ) : null;
+  const triggerCount =
+    fundsTriggers.length +
+    (dcaTrailLevels.length > 0 ? 1 : 0) +
+    (comboTrail?.peak != null ? 1 : 0);
+  const waitingCount = triggerCount + smartData.length;
+  // Spec 408: what waits for price (trailing, add / reduce funds triggers) is
+  // its own tab, shown only while something waits.
+  const activeTab =
+    selectedTab === 'waiting' && waitingCount === 0 ? 'pending' : selectedTab;
   const triggersBlock =
-    fundsTriggers.length > 0 ? (
-      <div className="space-y-xs" data-testid="deal-funds-triggers">
-        <div className="flex items-center gap-xs text-sm font-medium">
-          <Clock className="h-4 w-4 text-muted-foreground" />
-          Waiting for price ({fundsTriggers.length})
-        </div>
+    triggerCount > 0 ? (
+      <div className="space-y-xs pt-sm" data-testid="deal-funds-triggers">
+        {trailRows}
         {fundsTriggers.map((t) => {
           const add = t.kind === 'add';
           const unit = t.asset === 'base' ? baseAsset : quoteAssetOfDeal;
@@ -1022,12 +1130,35 @@ export const DealOrdersSection: React.FC<DealOrdersSectionProps> = ({
                 {add ? 'Add funds' : 'Reduce funds'}
               </span>
               <span className="text-muted-foreground">{amount}</span>
-              <span className="text-muted-foreground">
-                · {mode} when price {t.direction === 'down' ? '≤' : '≥'}{' '}
-                <span className="font-mono text-foreground">
-                  {formatNumber(t.triggerPrice, true)}
+              {t.trailing ? (
+                <span className="text-muted-foreground">
+                  · {mode}, trailing {formatNumber(t.trailPerc ?? 1)}%
+                  {t.trailStartedAt && t.trailTrigger ? (
+                    <>
+                      {' '}
+                      · trigger{' '}
+                      <span className="font-mono text-foreground">
+                        {formatNumber(t.trailTrigger, true)}
+                      </span>
+                    </>
+                  ) : t.triggerPrice > 0 ? (
+                    <>
+                      {' '}
+                      from price {t.direction === 'down' ? '≤' : '≥'}{' '}
+                      <span className="font-mono text-foreground">
+                        {formatNumber(t.triggerPrice, true)}
+                      </span>
+                    </>
+                  ) : null}
                 </span>
-              </span>
+              ) : (
+                <span className="text-muted-foreground">
+                  · {mode} when price {t.direction === 'down' ? '≤' : '≥'}{' '}
+                  <span className="font-mono text-foreground">
+                    {formatNumber(t.triggerPrice, true)}
+                  </span>
+                </span>
+              )}
               <Badge variant="outline" className="text-xs">
                 Not on exchange
               </Badge>
@@ -1044,17 +1175,19 @@ export const DealOrdersSection: React.FC<DealOrdersSectionProps> = ({
             </div>
           );
         })}
-        <ConfirmationDialog
-          open={!!cancelTriggerTarget}
-          onOpenChange={(isOpen) => !isOpen && setCancelTriggerTarget(null)}
-          title="Cancel trigger"
-          description="The bot stops waiting for this price. Nothing was placed on the exchange, so nothing else changes."
-          confirmText="Cancel trigger"
-          cancelText="Keep it"
-          onConfirm={handleConfirmCancelTrigger}
-        />
       </div>
     ) : null;
+  const cancelTriggerDialog = (
+    <ConfirmationDialog
+      open={!!cancelTriggerTarget}
+      onOpenChange={(isOpen) => !isOpen && setCancelTriggerTarget(null)}
+      title="Cancel trigger"
+      description="The bot stops waiting for this price. Nothing was placed on the exchange, so nothing else changes."
+      confirmText="Cancel trigger"
+      cancelText="Keep it"
+      onConfirm={handleConfirmCancelTrigger}
+    />
+  );
 
   const header = (
     <div className="flex items-center gap-xs flex-wrap">
@@ -1124,11 +1257,10 @@ export const DealOrdersSection: React.FC<DealOrdersSectionProps> = ({
     );
   }
 
-  if (totalOrders === 0) {
+  if (totalOrders === 0 && waitingCount === 0) {
     return (
       <Card className="p-lg">
         <div className="mb-4">{header}</div>
-        {triggersBlock}
         <div className="text-center text-muted-foreground py-8">
           <ShoppingCart className="w-8 h-8 mx-auto mb-2 opacity-50" />
           <p>No orders found for this deal</p>
@@ -1157,25 +1289,54 @@ export const DealOrdersSection: React.FC<DealOrdersSectionProps> = ({
   return (
     <Card className="p-lg">
       {header}
-      {triggersBlock ? <div className="mt-md">{triggersBlock}</div> : null}
 
       <OrderCardContext.Provider value={cardContext}>
         <Tabs
           value={activeTab}
-          onValueChange={(v) => setActiveTab(v as 'pending' | 'completed')}
+          onValueChange={(v) =>
+            setActiveTab(v as 'pending' | 'completed' | 'waiting')
+          }
+          className="mt-md"
         >
-          <TabsList className="grid w-full grid-cols-2">
-            <TabsTrigger value="pending">Pending ({pendingCount})</TabsTrigger>
+          <TabsList
+            className={cn(
+              'grid w-full',
+              waitingCount > 0 ? 'grid-cols-3' : 'grid-cols-2'
+            )}
+          >
+            <TabsTrigger value="pending">Open ({pendingCount})</TabsTrigger>
             <TabsTrigger value="completed">
-              Completed ({completedCount})
+              Closed ({completedCount})
             </TabsTrigger>
+            {waitingCount > 0 ? (
+              <TabsTrigger
+                value="waiting"
+                data-testid="deal-orders-waiting-tab"
+              >
+                Waiting ({waitingCount})
+              </TabsTrigger>
+            ) : null}
           </TabsList>
+
+          {waitingCount > 0 ? (
+            <TabsContent value="waiting">
+              {triggersBlock}
+              {smartData.length > 0 ? (
+                <DataTable
+                  tableId="deal-orders-waiting"
+                  data={smartData}
+                  emptyMessage="Nothing is waiting for this deal."
+                  {...dataTableCommonProps}
+                />
+              ) : null}
+            </TabsContent>
+          ) : null}
 
           <TabsContent value="pending">
             <DataTable
               tableId="deal-orders-pending"
               data={pendingData}
-              emptyMessage="No pending orders for this deal."
+              emptyMessage="No open orders for this deal."
               {...dataTableCommonProps}
             />
           </TabsContent>
@@ -1184,7 +1345,7 @@ export const DealOrdersSection: React.FC<DealOrdersSectionProps> = ({
             <DataTable
               tableId="deal-orders-completed"
               data={completedData}
-              emptyMessage="No completed orders for this deal."
+              emptyMessage="No closed orders for this deal."
               {...dataTableCommonProps}
             />
           </TabsContent>
@@ -1212,6 +1373,7 @@ export const DealOrdersSection: React.FC<DealOrdersSectionProps> = ({
         variant="destructive"
         onConfirm={handleConfirmCancel}
       />
+      {cancelTriggerDialog}
       {buyRestDialog}
     </Card>
   );

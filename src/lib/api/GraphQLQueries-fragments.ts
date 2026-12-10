@@ -1,10 +1,31 @@
 import { isColdStoreArchiveUx } from '@/utils/coldStore';
 import { IS_CLOUD } from '../../config/mode';
+import { TRAILING_EXECUTION_BACKEND } from '@/types/orderExecution';
 
 // Cold-store adds `coldArchived` to the bot GraphQL types. Only REQUEST it once
 // the cold-store UX is live (flag on) — a backend that predates the field would
 // otherwise 400 the whole bot query. Ships dark: empty selection by default.
 const COLD_ARCHIVED_SELECTION = isColdStoreArchiveUx() ? 'coldArchived' : '';
+
+// Spec 408 trailing on the base order / DCA execution. Same reason as
+// `missedLevels`: a self-hosted backend without these fields rejects the WHOLE
+// bot and deal query. Request them on self-hosted once its pinned backend has them.
+const TRAIL_EXECUTION_SELECTION = TRAILING_EXECUTION_BACKEND
+  ? 'trail trailPerc trailExpireMin trailOnExpire'
+  : '';
+// The live trailing state (what is waiting right now), same gate.
+const TRAIL_FUNDS_SELECTION = TRAILING_EXECUTION_BACKEND
+  ? 'trailing trailPerc trailTrigger trailStartedAt trailExpireMin'
+  : '';
+const DCA_TRAIL_SELECTION = TRAILING_EXECUTION_BACKEND
+  ? 'dcaTrail { startedAt best trigger levels }'
+  : '';
+const TRAIL_ENTRIES_SELECTION = TRAILING_EXECUTION_BACKEND
+  ? 'trailEntries { symbol startedAt startPrice best trigger expiresAt }'
+  : '';
+const COMBO_TRAIL_SELECTION = TRAILING_EXECUTION_BACKEND
+  ? 'comboTrail { peak fireAt armedAt firePrice }'
+  : '';
 
 // A deal's skipped DCA levels. Only the cloud backend has the field yet; a
 // self-hosted backend that predates it rejects the WHOLE deal query at
@@ -544,8 +565,8 @@ comboSmartGridsCount
                 minTp
                 closeDealType
                 closeOrderType
-                entryExecution { mode repriceSec maxChasePerc timeoutSec slices pace sliceIntervalSec sliceMode floorPerc onFloor }
-                dcaExecution { mode repriceSec maxChasePerc timeoutSec slices pace sliceIntervalSec sliceMode floorPerc onFloor }
+                entryExecution { mode repriceSec maxChasePerc timeoutSec slices pace sliceIntervalSec sliceMode floorPerc onFloor ${TRAIL_EXECUTION_SELECTION} }
+                dcaExecution { mode repriceSec maxChasePerc timeoutSec slices pace sliceIntervalSec sliceMode floorPerc onFloor ${TRAIL_EXECUTION_SELECTION} }
                 tpExecution { mode repriceSec maxChasePerc timeoutSec slices pace sliceIntervalSec sliceMode floorPerc onFloor }
                 slExecution { mode repriceSec maxChasePerc timeoutSec slices pace sliceIntervalSec sliceMode floorPerc onFloor }
                 terminalDealType
@@ -899,8 +920,8 @@ useCloseAfterXwin
                 minTp
                 closeDealType
                 closeOrderType
-                entryExecution { mode repriceSec maxChasePerc timeoutSec slices pace sliceIntervalSec sliceMode floorPerc onFloor }
-                dcaExecution { mode repriceSec maxChasePerc timeoutSec slices pace sliceIntervalSec sliceMode floorPerc onFloor }
+                entryExecution { mode repriceSec maxChasePerc timeoutSec slices pace sliceIntervalSec sliceMode floorPerc onFloor ${TRAIL_EXECUTION_SELECTION} }
+                dcaExecution { mode repriceSec maxChasePerc timeoutSec slices pace sliceIntervalSec sliceMode floorPerc onFloor ${TRAIL_EXECUTION_SELECTION} }
                 tpExecution { mode repriceSec maxChasePerc timeoutSec slices pace sliceIntervalSec sliceMode floorPerc onFloor }
                 slExecution { mode repriceSec maxChasePerc timeoutSec slices pace sliceIntervalSec sliceMode floorPerc onFloor }
                 terminalDealType
@@ -1173,7 +1194,7 @@ baseSlOn
                     minTp
                     closeDealType
                     closeOrderType
-                    dcaExecution { mode repriceSec maxChasePerc timeoutSec slices pace sliceIntervalSec sliceMode floorPerc onFloor }
+                    dcaExecution { mode repriceSec maxChasePerc timeoutSec slices pace sliceIntervalSec sliceMode floorPerc onFloor ${TRAIL_EXECUTION_SELECTION} }
                     tpExecution { mode repriceSec maxChasePerc timeoutSec slices pace sliceIntervalSec sliceMode floorPerc onFloor }
                     slExecution { mode repriceSec maxChasePerc timeoutSec slices pace sliceIntervalSec sliceMode floorPerc onFloor }
                     orderSizeType
@@ -1295,7 +1316,9 @@ fixedSlPrice
                   asset
                   type
                   executionMode
+                  ${TRAIL_FUNDS_SELECTION}
                 }
+                ${DCA_TRAIL_SELECTION}
                 blockOrders {
                   price
                   qty
@@ -1441,7 +1464,7 @@ baseSlOn
                     minTp
                     closeDealType
                     closeOrderType
-                    dcaExecution { mode repriceSec maxChasePerc timeoutSec slices pace sliceIntervalSec sliceMode floorPerc onFloor }
+                    dcaExecution { mode repriceSec maxChasePerc timeoutSec slices pace sliceIntervalSec sliceMode floorPerc onFloor ${TRAIL_EXECUTION_SELECTION} }
                     tpExecution { mode repriceSec maxChasePerc timeoutSec slices pace sliceIntervalSec sliceMode floorPerc onFloor }
                     slExecution { mode repriceSec maxChasePerc timeoutSec slices pace sliceIntervalSec sliceMode floorPerc onFloor }
                     orderSizeType
@@ -1513,6 +1536,7 @@ comboSmartGridsCount
                   symbol
                 }
                 trailingLevel
+                ${COMBO_TRAIL_SELECTION}
                 trailingMode
                 bestPrice
                 stats {
@@ -1707,6 +1731,7 @@ currentCost
 
 const dcaBotFragment = `
             _id
+            ${TRAIL_ENTRIES_SELECTION}
             cost
             userId
             status

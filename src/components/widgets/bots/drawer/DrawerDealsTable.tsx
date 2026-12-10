@@ -43,6 +43,7 @@ import { toast } from '../../../../lib/toast';
 import {
     BotTypesEnum,
     DCADealStatusEnum,
+    StrategyEnum,
     type DCABot,
     type DCADeals,
 } from '../../../../types';
@@ -89,13 +90,6 @@ import {
 import { PendingLiveValue } from '../../../ui/pending-live-value';
 import { DataTable, type BulkAction } from '../../../ui/data-table/data-table';
 import { DualArcProgressGauge } from '../../../ui/DualArcProgressGauge';
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '../../../ui/select';
 import { Skeleton } from '../../../ui/skeleton';
 import {
   useDealPositionValues,
@@ -109,6 +103,8 @@ import { useDealOrders } from '@/hooks/useDealOrders';
 import { splitDealOrders } from '@/utils/orders/viewOrder';
 import { SYMBOL_COLUMN_FILTER_META } from '../../../widgets/shared/symbolColumnFilterMeta';
 import { DealsLoadingIndicator } from './DealsLoadingIndicator';
+import { Tabs, TabsList, TabsTrigger } from '../../../ui/tabs';
+import { TrailEntriesStrip } from '@/components/bots/TrailEntriesStrip';
 import { DrawerSection } from './DrawerSection';
 import { useLargeAccount } from '../../../../hooks/useLargeAccount';
 import { useShareContext } from '../../../../hooks/useShareContext';
@@ -302,9 +298,19 @@ export const DrawerDealsTable: React.FC<DrawerDealsTableProps> = ({
     },
     [_onTradeSelect, setSymbol, symbol, onTradeChartSelect]
   );
-  const [selectedTab, setSelectedTab] = React.useState<'active' | 'closed'>(
-    initialTab
+  const [pickedTab, setSelectedTab] = React.useState<
+    'active' | 'closed' | 'waiting'
+  >(initialTab);
+  // Spec 408 §4.1: base orders trailing before their deal starts are a third
+  // list, offered only while there are any.
+  const waitingEntries = useMemo(
+    () => (bot && 'trailEntries' in bot ? (bot.trailEntries ?? []) : []),
+    [bot]
   );
+  const showWaiting = pickedTab === 'waiting' && waitingEntries.length > 0;
+  const selectedTab: 'active' | 'closed' =
+    pickedTab === 'closed' ? 'closed' : 'active';
+  const statusValue = showWaiting ? 'waiting' : selectedTab;
 
   // State for orders dialog
   const [ordersDialogOpen, setOrdersDialogOpen] = useState(false);
@@ -2421,24 +2427,36 @@ export const DrawerDealsTable: React.FC<DrawerDealsTableProps> = ({
     () => ({ default: 1, 600: 2, 768: 2, 1024: 2, 1280: 3 }),
     []
   );
+  // Open / Closed (/ Waiting while base orders trail) as tabs; the tab bar
+  // turns into a dropdown only when the tabs do not fit.
+  const statusTabs = (
+    <Tabs
+      value={statusValue}
+      onValueChange={(value) =>
+        setSelectedTab(value as 'active' | 'closed' | 'waiting')
+      }
+      className="pb-sm"
+    >
+      <TabsList
+        value={statusValue}
+        onValueChange={(value) =>
+          setSelectedTab(value as 'active' | 'closed' | 'waiting')
+        }
+      >
+        <TabsTrigger value="active">Open ({activeDealsCount})</TabsTrigger>
+        <TabsTrigger value="closed">Closed ({closedDealsCount})</TabsTrigger>
+        {waitingEntries.length > 0 ? (
+          <TabsTrigger value="waiting" data-testid="bot-deals-waiting-tab">
+            Waiting ({waitingEntries.length})
+          </TabsTrigger>
+        ) : null}
+      </TabsList>
+    </Tabs>
+  );
   const firstToolbarAction = useMemo(
     () => (
       <div className="flex items-center gap-sm">
-        <Select
-          value={selectedTab}
-          onValueChange={(value) =>
-            setSelectedTab(value as 'active' | 'closed')
-          }
-        >
-          <SelectTrigger className="h-9 w-40">
-            <SelectValue placeholder={`Open (${activeDealsCount})`} />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="active">Open ({activeDealsCount})</SelectItem>
-            <SelectItem value="closed">Closed ({closedDealsCount})</SelectItem>
-          </SelectContent>
-        </Select>
-        {selectedTab === 'active' ? (
+        {selectedTab === 'active' && !showWaiting ? (
           <Button
             variant="default"
             size="sm"
@@ -2453,42 +2471,20 @@ export const DrawerDealsTable: React.FC<DrawerDealsTableProps> = ({
       </div>
     ),
     [
-      activeDealsCount,
       botId,
-      closedDealsCount,
       handleOpenNewDeal,
       isOpenDealPending,
       selectedTab,
+      showWaiting,
     ]
   );
-  // Compact form: shown when the toolbar gets tight. Same Select (the deals
-  // status filter is too important to drop) but with a w-32 trigger that
-  // shows only the count, and the Open Deal button collapses to an icon-only
-  // primary button.
+  // Compact form: shown when the toolbar gets tight. The Open Deal button
+  // collapses to an icon-only primary button. (The Open / Closed / Waiting
+  // filter is the tab bar above the table.)
   const firstToolbarActionCompact = useMemo(
     () => (
       <div className="flex items-center gap-1">
-        <Select
-          value={selectedTab}
-          onValueChange={(value) =>
-            setSelectedTab(value as 'active' | 'closed')
-          }
-        >
-          <SelectTrigger className="h-9 w-24">
-            <SelectValue
-              placeholder={
-                selectedTab === 'active'
-                  ? `${activeDealsCount}`
-                  : `${closedDealsCount}`
-              }
-            />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="active">Open ({activeDealsCount})</SelectItem>
-            <SelectItem value="closed">Closed ({closedDealsCount})</SelectItem>
-          </SelectContent>
-        </Select>
-        {selectedTab === 'active' ? (
+        {selectedTab === 'active' && !showWaiting ? (
           <Button
             variant="default"
             size="icon"
@@ -2504,12 +2500,11 @@ export const DrawerDealsTable: React.FC<DrawerDealsTableProps> = ({
       </div>
     ),
     [
-      activeDealsCount,
       botId,
-      closedDealsCount,
       handleOpenNewDeal,
       isOpenDealPending,
       selectedTab,
+      showWaiting,
     ]
   );
   const getRowIsSelected = useCallback(
@@ -2565,7 +2560,21 @@ export const DrawerDealsTable: React.FC<DrawerDealsTableProps> = ({
         fill
       >
         <div ref={listRef} className="w-full h-full min-h-0 flex flex-col">
-          {showTable ? (
+          {statusTabs}
+          {showWaiting ? (
+            <div className="flex flex-col" data-testid="bot-deals-waiting">
+              <TrailEntriesStrip
+                entries={waitingEntries}
+                long={
+                  !(
+                    bot &&
+                    'strategy' in bot.settings &&
+                    bot.settings.strategy === StrategyEnum.short
+                  )
+                }
+              />
+            </div>
+          ) : showTable ? (
             <DataTable
               tableId={`${widgetId}-${selectedTab}-deals`}
               columns={drawerColumns}
@@ -2596,30 +2605,6 @@ export const DrawerDealsTable: React.FC<DrawerDealsTableProps> = ({
             />
           ) : (
             <div className="flex flex-col">
-              {/* Keep the Open/Closed status filter reachable even when the
-                  current tab has no deals — otherwise closed deals are
-                  stranded behind an empty "Open" tab (e.g. a combo bot with
-                  0 open but 42 closed deals). */}
-              <div className="flex items-center py-2">
-                <Select
-                  value={selectedTab}
-                  onValueChange={(value) =>
-                    setSelectedTab(value as 'active' | 'closed')
-                  }
-                >
-                  <SelectTrigger className="h-9 w-40">
-                    <SelectValue placeholder={`Open (${activeDealsCount})`} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="active">
-                      Open ({activeDealsCount})
-                    </SelectItem>
-                    <SelectItem value="closed">
-                      Closed ({closedDealsCount})
-                    </SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
               <div className="text-center py-8 text-muted-foreground">
                 {selectedTab === 'active' ? (
                   <Handshake className="w-8 h-8 mx-auto mb-2 opacity-50" />

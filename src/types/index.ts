@@ -2726,7 +2726,18 @@ export type CreateHedgeComboBotInput = Omit<
   /** Spec 406: set while the bot follows a coin list. */
   pairSource?: BotPairSource | null;
 };
+/** Spec 408 §4.1: a base order trailing before its deal starts. */
+export type BotTrailEntry = {
+  symbol: string;
+  startedAt?: number | null;
+  startPrice?: number | null;
+  best?: number | null;
+  trigger?: number | null;
+  /** ms; 0 = no limit */
+  expiresAt?: number | null;
+};
 export interface DCABot extends MainBot<DCABotSettings> {
+  trailEntries?: BotTrailEntry[] | null;
   dealsReduceForBot?: {
     id: string;
     profit: number;
@@ -3833,6 +3844,8 @@ export type DCADeals = {
   pendingReduceFunds?: (AddFundsSettings & { id: string })[];
   /** Add / reduce funds waiting for a price (nothing on the exchange). */
   fundsTriggers?: FundsTrigger[] | null;
+  dcaTrail?: DealDcaTrail | null;
+  comboTrail?: DealComboTrail | null;
   /** Ladder levels the bot skipped and will not place by itself. */
   missedLevels?: { level: number; price: number; qty: number }[] | null;
   /**
@@ -3993,6 +4006,43 @@ export type FundsTrigger = {
   asset?: string | null;
   type?: string | null;
   executionMode?: string | null;
+  /**
+   * The stored shape, as a live deal update carries it (GraphQL flattens
+   * these into the fields above). Read through `fundsTriggerView`.
+   */
+  settings?: {
+    qty?: string | null;
+    asset?: string | null;
+    type?: string | null;
+    execution?: { mode?: string | null } | null;
+  } | null;
+  trail?: {
+    perc?: number | null;
+    expireMin?: number | null;
+    startedAt?: number | null;
+    trigger?: number | null;
+  } | null;
+  /** Spec 408: trailing add / reduce funds. trailStartedAt 0 = still waiting for triggerPrice. */
+  trailing?: boolean | null;
+  trailPerc?: number | null;
+  trailTrigger?: number | null;
+  trailStartedAt?: number | null;
+  trailExpireMin?: number | null;
+};
+/** Spec 408 §4.2: DCA levels trailing; nothing for them is on the exchange. */
+export type DealDcaTrail = {
+  startedAt?: number | null;
+  best?: number | null;
+  trigger?: number | null;
+  levels?: number[] | null;
+};
+/** Spec 408 §6.3: a combo trailing take profit, in net profit %. */
+export type DealComboTrail = {
+  peak?: number | null;
+  fireAt?: number | null;
+  armedAt?: number | null;
+  /** price the trail closes at on the deal as it stands; moves as the grid trades */
+  firePrice?: number | null;
 };
 /**
  * A deal's pending "add funds" entry as the API returns it. `baseRemainder`

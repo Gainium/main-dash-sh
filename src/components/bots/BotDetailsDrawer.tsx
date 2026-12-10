@@ -1671,6 +1671,34 @@ const BotDetailsDrawerInner: React.FC<BotDetailsDrawerProps> = React.memo(
     const dealEditFeedsChart =
       viewMode === 'edit-deal' && !isLeftPanelCollapsed;
 
+    // Spec 408 §4.1: a base order trailing before its deal exists. With no
+    // deal open the bot chart is otherwise empty, so draw the price that
+    // starts the deal, for the pair the chart shows.
+    const botTrailEntries = 'trailEntries' in bot ? bot.trailEntries : null;
+    const botChartPair =
+      (bot as { pair?: string }).pair || [bot.settings.pair].flat()[0] || '';
+    const botIsShort =
+      'strategy' in bot.settings &&
+      bot.settings.strategy === StrategyEnum.short;
+    const trailEntryLines = useMemo(
+      () =>
+        (botTrailEntries ?? [])
+          .filter((e) => e.symbol === botChartPair && (e.trigger ?? 0) > 0)
+          .map((e) => ({
+            qty: 0,
+            price: e.trigger as number,
+            side: botIsShort ? BotOrderSideEnum.sell : BotOrderSideEnum.buy,
+            id: `trail-entry-${bot._id}-${e.symbol}`,
+            type: DCAOrderTypeEnum.bo,
+            label: 'Trailing base order',
+            noLabel: false,
+            draggable: false,
+            pair: e.symbol,
+            strategy: botIsShort ? StrategyEnum.short : StrategyEnum.long,
+          })),
+      [botTrailEntries, botChartPair, botIsShort, bot._id]
+    );
+
     useEffect(() => {
       if (isGrid || chartDealId) {
         // While the Edit Deal form is open it owns `orders`: it recomputes them
@@ -1686,7 +1714,7 @@ const BotDetailsDrawerInner: React.FC<BotDetailsDrawerProps> = React.memo(
         exampleOrdersStore.setTransactions(chartTransactions);
         exampleOrdersStore.setAvgPrices(chartAvgPrices);
       } else {
-        exampleOrdersStore.setOrders([]);
+        exampleOrdersStore.setOrders(trailEntryLines);
         exampleOrdersStore.setTransactions([]);
         exampleOrdersStore.setAvgPrices([]);
       }
@@ -1702,6 +1730,7 @@ const BotDetailsDrawerInner: React.FC<BotDetailsDrawerProps> = React.memo(
       chartOrders,
       chartTransactions,
       chartAvgPrices,
+      trailEntryLines,
     ]);
 
     // Draw what the engine evaluates: fields bound to a global variable carry
@@ -2673,6 +2702,12 @@ const BotDetailsDrawerInner: React.FC<BotDetailsDrawerProps> = React.memo(
                         {...(rawDeal?.fundsTriggers && {
                           fundsTriggers: rawDeal.fundsTriggers,
                         })}
+                        {...(rawDeal?.dcaTrail && {
+                          dcaTrail: rawDeal.dcaTrail,
+                        })}
+                        {...(rawDeal?.comboTrail && {
+                          comboTrail: rawDeal.comboTrail,
+                        })}
                       />
                     </motion.div>
                     {/* Spacer so the last item clears the floating bottom nav. */}
@@ -2728,6 +2763,12 @@ const BotDetailsDrawerInner: React.FC<BotDetailsDrawerProps> = React.memo(
                         })}
                         {...(rawDeal?.fundsTriggers && {
                           fundsTriggers: rawDeal.fundsTriggers,
+                        })}
+                        {...(rawDeal?.dcaTrail && {
+                          dcaTrail: rawDeal.dcaTrail,
+                        })}
+                        {...(rawDeal?.comboTrail && {
+                          comboTrail: rawDeal.comboTrail,
                         })}
                       />
                     </motion.div>

@@ -125,7 +125,10 @@ import React, {
 import { BaseStopLosslOn } from '../../bot-types/combo/form/components/BaseStopLossOn';
 import { IndicatorGroupsManager } from '../components/IndicatorGroupsManager';
 import MultiTarget from '../components/MultiTarget';
-import { ExitExecutionRow } from '../components/OrderExecutionSettings';
+import {
+  ExitExecutionRow,
+  TRAILING_IN_EXECUTION_BLOCK,
+} from '../components/OrderExecutionSettings';
 
 const MAX_MULTI_TP_TARGETS = 10;
 // Position-allocation ceiling: the % of the position closed across all targets
@@ -3195,7 +3198,9 @@ export const TakeProfitSettings: React.FC = () => {
                 ) : null}
                 {closeByTimerRow}
 
-                {closeConditionIsTp &&
+                {/* Trailing take profit moved into the execution block (Trailing tab). */}
+                {!TRAILING_IN_EXECUTION_BLOCK &&
+                  closeConditionIsTp &&
                   showMultiTargetControls && (
                     <SettingsRow
                       key="trailing-tp"

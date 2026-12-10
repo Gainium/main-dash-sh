@@ -1,6 +1,9 @@
 import { useBillableIndicatorCount } from '@/hooks/bots/useBillableIndicatorCount';
 import { QuickValueButtons } from '@/components/ui/quick-value-buttons';
-import { ExitExecutionRow } from '@/features/bots/shared/components/OrderExecutionSettings';
+import {
+  ExitExecutionRow,
+  TRAILING_IN_EXECUTION_BLOCK,
+} from '@/features/bots/shared/components/OrderExecutionSettings';
 import { Slider } from '@/components/ui';
 import WebhooksDisabledWarning from '@/components/webhook/WebhooksDisabledWarning';
 import { Button } from '@/components/ui/button';
@@ -1444,6 +1447,8 @@ const PercentageSL: React.FC<StopLossSettingsProps> = ({
               (!!trailingSl || !!moveSL || baseSlOn === BaseSlOnEnum.start))
           }
         >
+          {/* Trailing stop loss moved into the execution block (Trailing tab). */}
+          {!TRAILING_IN_EXECUTION_BLOCK && (
           <SettingsRow
             name="Trailing stop loss"
             tooltip="Create a stop loss that moves with the price, always spaced the same % from the best price."
@@ -1477,6 +1482,7 @@ const PercentageSL: React.FC<StopLossSettingsProps> = ({
             ) : null}
             <BotFieldExtensionPanel path="trailingSl" kind="boolean" />
           </SettingsRow>
+          )}
 
           <MoveSlRow
             updateFormData={updateFormData}
@@ -1490,26 +1496,22 @@ const PercentageSL: React.FC<StopLossSettingsProps> = ({
             }
           />
 
-          {closeConditionSl !== CloseConditionEnum.webhook &&
-          (trailingSl || moveSL) ? (
+          {closeConditionSl !== CloseConditionEnum.webhook ? (
             <SettingsRow
               name="Base Stop Loss On"
-              tooltip="Choose whether the stop loss percentage references the averaged filled orders or the initial entry price."
-              colSpan="full"
-            >
-              <SettingsAlert
-                variant="info"
-                title="Locked while trailing or Move Stop Loss is on"
-              />
-            </SettingsRow>
-          ) : closeConditionSl !== CloseConditionEnum.webhook ? (
-            <SettingsRow
-              name="Base Stop Loss On"
-              tooltip="Choose whether the stop loss percentage references the averaged filled orders or the initial entry price."
+              tooltip={
+                trailingSl || moveSL
+                  ? 'Locked to the average price while trailing or Move stop loss is on.'
+                  : 'Choose whether the stop loss percentage references the averaged filled orders or the initial entry price.'
+              }
               colSpan="full"
             >
               <TerminalButtonStack
-                value={(baseSlOn ?? BaseSlOnEnum.avg) as string}
+                value={
+                  (trailingSl || moveSL
+                    ? BaseSlOnEnum.avg
+                    : (baseSlOn ?? BaseSlOnEnum.avg)) as string
+                }
                 onValueChange={(nextValue) =>
                   updateFormData('baseSlOn', nextValue as BaseSlOnEnum)
                 }
@@ -1521,7 +1523,7 @@ const PercentageSL: React.FC<StopLossSettingsProps> = ({
                   },
                 ]}
                 className="w-full"
-                disabled={riskRewardActive}
+                disabled={riskRewardActive || !!trailingSl || !!moveSL}
               />
             </SettingsRow>
           ) : null}

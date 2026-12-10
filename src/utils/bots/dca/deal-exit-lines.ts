@@ -68,13 +68,18 @@ export function buildDealExitLines(
     price: number,
     label: string,
     type: DCAOrderTypeEnum,
-    armed: boolean
+    armed: boolean,
+    side: BotOrderSideEnum = exitSide,
+    // Spec 408: a trailing wait has no exchange copy, so a nearby resting
+    // order (a combo grid order, say) must not hide it.
+    dedupe = true
   ) => {
-    if (!Number.isFinite(price) || price <= 0 || isDuplicate(price)) return;
+    if (!Number.isFinite(price) || price <= 0 || (dedupe && isDuplicate(price)))
+      return;
     lines.push({
       qty: 0,
       price,
-      side: exitSide,
+      side,
       id: `deal-exit-${type}-${label}-${deal._id}`,
       type,
       label,
@@ -88,7 +93,42 @@ export function buildDealExitLines(
     });
   };
 
-  const trailing = getDealTrailing(deal, settings, takerFee);
+  // Spec 408 §4.2: DCA levels reached and trailing. Nothing is on the
+  // exchange for them; this is the price that sends them.
+  const dcaTrailLevels = deal.dcaTrail?.levels ?? [];
+  if (dcaTrailLevels.length && (deal.dcaTrail?.trigger ?? 0) > 0) {
+    push(
+      deal.dcaTrail?.trigger ?? 0,
+      `Trailing DCA order${dcaTrailLevels.length > 1 ? 's' : ''} ${dcaTrailLevels.join(', ')}`,
+      DCAOrderTypeEnum.dca,
+      true,
+      isLong ? BotOrderSideEnum.buy : BotOrderSideEnum.sell,
+      false
+    );
+  }
+
+  // Spec 408 §6.3: a combo trails its NET PROFIT, not the price, so the
+  // price-based trailing line below would be wrong for it. Once armed the
+  // engine stores the price the trail closes at on the deal as it stands.
+  const trailing = isCombo
+    ? { active: false, pending: false, level: 0, armPrice: 0, description: '' }
+    : getDealTrailing(deal, settings, takerFee);
+  // A fire level at or under 0 is not reachable yet (the trail disarms at
+  // break-even), so there is no close price to draw.
+  if (
+    isCombo &&
+    deal.comboTrail?.peak != null &&
+    (deal.comboTrail.fireAt ?? 0) > 0
+  ) {
+    push(
+      deal.comboTrail.firePrice ?? 0,
+      `Trailing take profit (${+(deal.comboTrail.fireAt ?? 0).toFixed(2)}%)`,
+      DCAOrderTypeEnum.tp,
+      true,
+      exitSide,
+      false
+    );
+  }
   if (trailing.active) {
     // The live trailing stop. This is the price the deal exits at right now, so
     // it is the single most useful line on the chart while trailing is armed.

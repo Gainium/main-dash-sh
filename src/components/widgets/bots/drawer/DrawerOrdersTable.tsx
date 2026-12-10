@@ -1348,14 +1348,14 @@ export const DrawerOrdersTable: React.FC<DrawerOrdersTableProps> = ({
               className="flex items-center gap-xs text-xs"
             >
               <Clock className="w-4 h-4" />
-              Pending ({filteredPendingOrders.length})
+              Open ({filteredPendingOrders.length})
             </TabsTrigger>
             <TabsTrigger
               value="completed"
               className="flex items-center gap-xs text-xs"
             >
               <CheckCircle className="w-4 h-4" />
-              Completed ({filteredCompletedOrders.length})
+              Closed ({filteredCompletedOrders.length})
             </TabsTrigger>
           </TabsList>
 
@@ -1384,7 +1384,7 @@ export const DrawerOrdersTable: React.FC<DrawerOrdersTableProps> = ({
                 <Clock className="w-8 h-8 mx-auto mb-2 opacity-50" />
                 <p>
                   {hasPendingResponse
-                    ? 'No pending orders match your filters'
+                    ? 'No open orders match your filters'
                     : 'Order data not available'}
                 </p>
                 <p className="text-sm">
@@ -1421,7 +1421,7 @@ export const DrawerOrdersTable: React.FC<DrawerOrdersTableProps> = ({
                 <CheckCircle className="w-8 h-8 mx-auto mb-2 opacity-50" />
                 <p>
                   {hasCompletedResponse
-                    ? 'No completed orders match your filters'
+                    ? 'No closed orders match your filters'
                     : 'Order data not available'}
                 </p>
                 <p className="text-sm">

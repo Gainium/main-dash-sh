@@ -122,6 +122,7 @@ beforeAll(() => {
 const render = (props: {
   pendingOrders: ViewOrder[];
   completedOrders: ViewOrder[];
+  smartOrders?: ViewOrder[];
 }) => {
   host = document.createElement('div');
   document.body.appendChild(host);
@@ -232,12 +233,12 @@ describe('Execute now scope (spec 028 §2 / §4.2b)', () => {
     expect(executeNowButtons(el).length).toBe(1);
   });
 
-  it('never offers it on the Completed tab, even for the duplicated order', () => {
+  it('never offers it on the Closed tab, even for the duplicated order', () => {
     const el = render({
       pendingOrders: [PHANTOM],
       completedOrders: [FILLED],
     });
-    clickTab(el, 'completed');
+    clickTab(el, 'closed');
     const onCompleted = executeNowButtons(el).filter(
       (b) => !!b.closest('[role=tabpanel][data-state="active"]')
     );
@@ -274,9 +275,59 @@ describe('Execute now scope (spec 028 §2 / §4.2b)', () => {
 describe('TIME column (spec 028 §1)', () => {
   it('renders execution time, not placement time', () => {
     const el = render({ pendingOrders: [], completedOrders: [FILLED] });
-    clickTab(el, 'completed');
+    clickTab(el, 'closed');
     const text = el.textContent || '';
     expect(text).toContain(new Date(EXECUTED_MS).toLocaleString());
     expect(text).not.toContain(new Date(PLACED_MS).toLocaleString());
+  });
+});
+
+describe('Open | Closed | Waiting (spec 408)', () => {
+  /** A DCA level the bot has not sent to the exchange yet. */
+  const UNPLACED = {
+    ...viewOrder({ id: 'smart-dca-3', price: 2, total: 20 }),
+    __smart: true,
+  } as ViewOrder;
+
+  const tabs = (el: HTMLElement) =>
+    Array.from(el.querySelectorAll<HTMLElement>('[role=tab]')).map((t) =>
+      (t.textContent || '').trim()
+    );
+
+  it('names the tabs Open and Closed, with no Waiting tab when nothing waits', () => {
+    const el = render({ pendingOrders: [RESTING], completedOrders: [FILLED] });
+    expect(tabs(el)).toEqual(['Open (1)', 'Closed (1)']);
+  });
+
+  it('puts the unplaced DCA levels under Waiting, not Open', () => {
+    const el = render({
+      pendingOrders: [RESTING],
+      completedOrders: [FILLED],
+      smartOrders: [UNPLACED],
+    });
+    expect(tabs(el)).toEqual(['Open (1)', 'Closed (1)', 'Waiting (1)']);
+    const active = () =>
+      el.querySelector<HTMLElement>('[role=tabpanel][data-state="active"]');
+    expect(active()?.textContent).toContain('2.5');
+    expect(active()?.textContent).not.toContain('$20.00');
+    clickTab(el, 'waiting');
+    expect(active()?.textContent).toContain('$20.00');
+  });
+
+  it('opens on Waiting when nothing is on the exchange, and keeps Execute now there', () => {
+    const el = render({
+      pendingOrders: [],
+      completedOrders: [FILLED],
+      smartOrders: [UNPLACED],
+    });
+    const active = el.querySelector<HTMLElement>(
+      '[role=tabpanel][data-state="active"]'
+    );
+    expect(active?.textContent).toContain('$20.00');
+    expect(
+      executeNowButtons(el).filter(
+        (b) => !!b.closest('[role=tabpanel][data-state="active"]')
+      ).length
+    ).toBe(1);
   });
 });

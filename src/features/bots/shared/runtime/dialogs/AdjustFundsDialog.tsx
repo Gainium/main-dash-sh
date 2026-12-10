@@ -650,9 +650,13 @@ export const AdjustFundsDialog: React.FC<AdjustFundsDialogProps> = ({
       ...(useLimitPrice
         ? { limitPrice: normalizeNumberString(limitPrice) }
         : {}),
-      // Chasing limit and split run in the engine; market and limit are the
-      // plain order above, so older servers keep accepting the request.
-      ...(!isCombo && (execution.mode === 'chase' || execution.mode === 'split')
+      // Chasing limit, split and trailing (spec 408) run in the engine; market
+      // and limit are the plain order above, so older servers keep accepting
+      // the request.
+      ...(!isCombo &&
+      (execution.mode === 'chase' ||
+        execution.mode === 'split' ||
+        execution.trail)
         ? { execution }
         : {}),
       ...(useTrigger && trigger.value
@@ -953,6 +957,8 @@ export const AdjustFundsDialog: React.FC<AdjustFundsDialogProps> = ({
                   bare
                   stage={mode === 'add' ? 'addFunds' : 'reduceFunds'}
                   trigger="manual"
+                  offerTrailing
+                  short={!long}
                   value={execution}
                   onChange={setExecution}
                   disabled={isProcessing}
