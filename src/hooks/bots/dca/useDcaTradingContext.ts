@@ -1,3 +1,4 @@
+import { COMBO_TP_MIN_PRICE_MOVE } from '@/utils/bots/combo/tpFloor';
 import React, { useEffect, useMemo, useState } from 'react';
 
 import getLatestPrices, { getLocalPrices } from '@/helper/price';
@@ -113,7 +114,10 @@ const DEFAULT_TP_RANGE = (formData: BotFormData): RangeBounds => {
   const isCombo = formData.type === 'combo';
   const isHedge =
     formData.type === 'hedgeCombo' || formData.type === 'hedgeDca';
-  const baseMin = (isCombo || isHedge ? MIN_DCA_TP_NEW : MIN_DCA_TP) * 100;
+  // Spec 410: combo floor is a price move (scaled by leverage in the form).
+  const baseMin = isCombo
+    ? COMBO_TP_MIN_PRICE_MOVE
+    : (isHedge ? MIN_DCA_TP_NEW : MIN_DCA_TP) * 100;
 
   return {
     ...buildDefaultRange({ min: baseMin, max: null }),

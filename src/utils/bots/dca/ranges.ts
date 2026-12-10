@@ -1,3 +1,4 @@
+import { COMBO_TP_MIN_PRICE_MOVE } from '@/utils/bots/combo/tpFloor';
 import type { BotFormData } from '@/types/bots/form';
 import {
   BotTypesEnum,
@@ -800,8 +801,10 @@ const resolveBaseRange = (
     formData.type === 'hedgeCombo' || formData.type === 'hedgeDca';
 
   if (isCombo) {
+    // Spec 410: the combo floor is a price move; TakeProfitSettings scales it
+    // by the leverage.
     return {
-      value: roundPercent(MIN_DCA_TP_NEW * 100),
+      value: roundPercent(COMBO_TP_MIN_PRICE_MOVE),
       source: 'combo-default',
     };
   }

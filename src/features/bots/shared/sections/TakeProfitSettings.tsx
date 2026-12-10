@@ -1,4 +1,13 @@
 import { useBillableIndicatorCount } from '@/hooks/bots/useBillableIndicatorCount';
+import { useDealOverviewData } from '@/components/widgets/trading/DealOverview';
+import {
+  COMBO_TP_MIN_PRICE_MOVE,
+  comboTpEffectiveLeverage,
+  comboTpFloorUnchanged,
+  comboTpMinPerc,
+  comboTpPriceMove,
+} from '@/utils/bots/combo/tpFloor';
+import { formatQuoteAmount } from '@/utils/formatters';
 import { QuickValueButtons } from '@/components/ui/quick-value-buttons';
 import { DynamicArIndicatorConfig } from '@/components/indicators/DynamicArIndicatorConfig';
 import WebhooksDisabledWarning from '@/components/webhook/WebhooksDisabledWarning';
@@ -256,6 +265,51 @@ const normalizeCloseCondition = (value: unknown): CloseConditionEnum => {
   return CloseConditionEnum.tp;
 };
 
+/**
+ * Spec 410 §4: what a combo take profit is worth and the price move it needs.
+ * The base is the deal volume the engine divides by: the position once every
+ * order has filled (full basis) or what has filled so far (filled basis).
+ * Futures order sizes are position sizes, so the overview figures already are.
+ */
+const ComboTpValuePreview: React.FC<{
+  tpPerc: string | undefined;
+  leverage: number;
+  filledBasis: boolean;
+  useBase: boolean;
+  baseAsset?: string;
+  quoteAsset?: string;
+}> = ({ tpPerc, leverage, filledBasis, useBase, baseAsset, quoteAsset }) => {
+  const { summary } = useDealOverviewData();
+  const tp = Number.parseFloat(String(tpPerc ?? ''));
+  const full = useBase ? summary.totalCapitalBase : summary.totalCapital;
+  const first = useBase
+    ? summary.baseOrderCapitalBase
+    : summary.baseOrderCapital;
+  if (!Number.isFinite(tp) || tp <= 0 || !(full > 0)) {
+    return null;
+  }
+  const fmt = (v: number) => {
+    if (useBase) {
+      const abs = Math.abs(v);
+      const d = abs >= 1000 ? 2 : abs >= 1 ? 4 : 8;
+      return `${v.toFixed(d).replace(/\.?0+$/, '')} ${baseAsset ?? ''}`.trim();
+    }
+    return formatQuoteAmount(v, quoteAsset);
+  };
+  const move = comboTpPriceMove(tp, leverage);
+  const text =
+    filledBasis && first > 0
+      ? `≈ ${fmt((tp / 100) * first)} after the base order, ${fmt(
+          (tp / 100) * full
+        )} if all DCA orders fill · ${move}% price move, before fees`
+      : `≈ ${fmt((tp / 100) * full)} when fully filled · ${move}% price move, before fees`;
+  return (
+    <p className="text-xs text-muted-foreground" data-testid="combo-tp-preview">
+      {text}
+    </p>
+  );
+};
+
 export const TakeProfitSettings: React.FC = () => {
   const mode = useBotFormMode();
   // `errors` is rewritten only by the debounced validation pass, not by the
@@ -299,6 +353,11 @@ export const TakeProfitSettings: React.FC = () => {
   const indicatorGroups = useBotFormSelector('indicatorGroups');
   const stopDealLogic = useBotFormSelector('stopDealLogic');
   const tpPerc = useBotFormSelector('tpPerc');
+  const tpFuturesFlag = useBotFormSelector('futures');
+  const tpLeverage = useBotFormSelector('leverage');
+  const tpMarginType = useBotFormSelector('marginType');
+  const tpCoinm = useBotFormSelector('coinm');
+  const comboTpBase = useBotFormSelector('comboTpBase');
   const terminalDealType = useBotFormSelector('terminalDealType');
   const fixedTpPrice = useBotFormSelector('fixedTpPrice');
   const useTp = useBotFormSelector('useTp');
@@ -699,6 +758,27 @@ export const TakeProfitSettings: React.FC = () => {
       : MIN_DCA_TP * 100;
   }, [terminalDealType, baseOrderPrice, latestPrice, strategy]);
 
+  const comboLeverage = useMemo(
+    () =>
+      comboTpEffectiveLeverage({
+        futures: tpFuturesFlag as boolean | undefined,
+        marginType: tpMarginType as string | undefined,
+        leverage: tpLeverage as number | string | undefined,
+      }),
+    [tpFuturesFlag, tpMarginType, tpLeverage]
+  );
+  // Spec 410 §3.3: what the bot was saved with. The server re-checks the floor
+  // only when the take profit or leverage changes, so the form does the same.
+  // Captured once, from the first render where the saved value has loaded.
+  const comboTpInitialRef = useRef<{ tp: number; lev: number } | null>(null);
+  if (mode !== 'create' && comboTpInitialRef.current === null) {
+    const loadedTp = Number.parseFloat(String(tpPerc ?? ''));
+    if (Number.isFinite(loadedTp)) {
+      comboTpInitialRef.current = { tp: loadedTp, lev: comboLeverage };
+    }
+  }
+  const comboTpInitial = comboTpInitialRef.current;
+
   const minTpToUse = useMemo(() => {
     if (terminalDealType === TerminalDealTypeEnum.import) {
       return Math.round(getMinTp * 1000) / 1000;
@@ -711,8 +791,17 @@ export const TakeProfitSettings: React.FC = () => {
         ? minTpPercentFromRanges
         : fallback;
 
+    // Spec 410: a combo's floor is a 0.3% price move, so the % to enter
+    // scales with the leverage.
+    if (isComboBot) {
+      return Math.max(
+        Math.round(resolved * 1000) / 1000,
+        comboTpMinPerc(comboLeverage)
+      );
+    }
     return Math.round(resolved * 1000) / 1000;
   }, [
+    comboLeverage,
     isComboBot,
     isHedgeBot,
     minTpPercentFromRanges,
@@ -2390,7 +2479,9 @@ export const TakeProfitSettings: React.FC = () => {
   }, [trailingTpPerc, trailingTp, updateFormData]);
 
   useEffect(() => {
-    if (!useTp || useMultiTp) {
+    // Spec 410 §3.4: a combo below its floor gets an inline error, never a
+    // silent rewrite of the user's value.
+    if (!useTp || useMultiTp || isComboBot) {
       return;
     }
 
@@ -2398,7 +2489,7 @@ export const TakeProfitSettings: React.FC = () => {
     if (Number.isFinite(currentTp) && currentTp > 0 && currentTp < minTpToUse) {
       updateFormData('tpPerc', minTpToUse.toString());
     }
-  }, [useTp, useMultiTp, tpPerc, minTpToUse, updateFormData]);
+  }, [useTp, useMultiTp, isComboBot, tpPerc, minTpToUse, updateFormData]);
 
   const interactionDisabledClass = takeProfitLocked
     ? 'pointer-events-none select-none opacity-60'
@@ -2437,13 +2528,46 @@ export const TakeProfitSettings: React.FC = () => {
     // No upper cap on the single take-profit value (matches legacy). The slider
     // is still capped for practical reasons, but a typed value can go arbitrarily
     // high for high-leverage targets.
-    return validateTpTarget(
+    const grandfathered =
+      isComboBot &&
+      comboTpFloorUnchanged(
+        comboTpInitial,
+        Number.parseFloat(String(tpPerc ?? '')),
+        comboLeverage
+      );
+    const result = validateTpTarget(
       tpPerc ?? String(minTpToUse),
-      minTpToUse,
+      grandfathered ? 0 : minTpToUse,
       Number.POSITIVE_INFINITY,
       Boolean(isTpPercBound)
     );
-  }, [tpPerc, minTpToUse, isTpPercBound]);
+    const tpNum = Number.parseFloat(String(tpPerc ?? ''));
+    if (
+      isComboBot &&
+      !grandfathered &&
+      !isTpPercBound &&
+      Number.isFinite(tpNum) &&
+      tpNum > 0 &&
+      tpNum < minTpToUse
+    ) {
+      return {
+        ...result,
+        isValid: false,
+        message: `Take profit ${tpNum}% at ${comboLeverage}x is a ${comboTpPriceMove(
+          tpNum,
+          comboLeverage
+        )}% price move; the minimum for combo bots is ${COMBO_TP_MIN_PRICE_MOVE}% (enter at least ${minTpToUse}%).`,
+      };
+    }
+    return result;
+  }, [
+    tpPerc,
+    minTpToUse,
+    isTpPercBound,
+    isComboBot,
+    comboTpInitial,
+    comboLeverage,
+  ]);
 
   const handlePresetClick = useCallback(
     (percentage: number) => {
@@ -2692,8 +2816,22 @@ export const TakeProfitSettings: React.FC = () => {
                 </p>
               ) : null}
               <p className="text-xs text-muted-foreground">
-                Min value is {minTpToUse}%
+                {comboLeverage > 1
+                  ? `Min value is ${minTpToUse}% at ${comboLeverage}x (a ${COMBO_TP_MIN_PRICE_MOVE}% price move)`
+                  : `Min value is ${minTpToUse}%`}
               </p>
+              <ComboTpValuePreview
+                tpPerc={tpPerc}
+                leverage={comboLeverage}
+                filledBasis={comboTpBase === 'filled'}
+                useBase={
+                  tpFuturesFlag
+                    ? Boolean(tpCoinm)
+                    : strategy === StrategyEnum.short
+                }
+                baseAsset={tradingContext.baseAsset}
+                quoteAsset={tradingContext.quoteAsset}
+              />
             </SettingsRow>
 
             <BaseStopLosslOn section="tp" />
