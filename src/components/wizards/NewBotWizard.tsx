@@ -10,7 +10,10 @@ import {
 import { Slot } from '@/lib/extensions';
 import { logger } from '@/lib/loggerInstance';
 import type { BotTypesEnum } from '@/types';
-import { useCanUseSignalBots } from '@/hooks/useSignalBots';
+import {
+  useSignalBotsNavBadge,
+  useSignalBotsNavVisible,
+} from '@/hooks/useSignalBots';
 import { BOT_TYPE_CONFIG, getBotTypeRoute } from '@/utils/botUtils';
 import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -51,7 +54,9 @@ export const NewBotWizard: React.FC<NewBotWizardProps> = ({
   onOpenChange,
 }) => {
   const navigate = useNavigate();
-  const canUseSignalBots = useCanUseSignalBots();
+  // Members, and everyone while the beta is public (its page offers Join).
+  const canUseSignalBots = useSignalBotsNavVisible();
+  const signalBadge = useSignalBotsNavBadge();
   const botTypes = useMemo(
     () =>
       ALL_WIZARD_TYPES.filter(
@@ -121,8 +126,13 @@ export const NewBotWizard: React.FC<NewBotWizardProps> = ({
                         )}
                       </div>
                       <div className="flex flex-col gap-1">
-                        <span className="text-base font-semibold">
+                        <span className="flex items-center gap-xs text-base font-semibold">
                           {config.label}
+                          {t === 'signal' && signalBadge && (
+                            <span className="rounded-sm border border-border px-xs text-xs font-medium text-muted-foreground">
+                              {signalBadge.text}
+                            </span>
+                          )}
                         </span>
                         <span className="text-sm text-muted-foreground">
                           {botDescriptions[t] || 'Bot type'}

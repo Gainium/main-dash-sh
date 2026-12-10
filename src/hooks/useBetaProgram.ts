@@ -124,11 +124,44 @@ export function useBetaProgramsTabVisible(): boolean {
 export function useBetaFeatureGate(
   key: string
 ): 'allowed' | 'join' | 'denied' | null {
-  const { feature, isLoading } = useBetaFeature(key);
+  const { program, isLoading } = useBetaProgram();
+  if (!IS_CLOUD) return 'allowed';
   if (isLoading) return null;
-  if (feature?.access) return 'allowed';
-  if (feature?.status === 'beta' && feature.selfServe) return 'join';
+  return gateOf(program, key);
+}
+
+/** Pure: the gate for one feature of a loaded program (see useBetaFeatureGate). */
+export const gateOf = (
+  program: BetaProgram | null | undefined,
+  key: string
+): 'allowed' | 'join' | 'denied' => {
+  const f = program?.features.find((x) => x.key === key);
+  if (f?.access) return 'allowed';
+  if (f?.status === 'beta' && f.selfServe) return 'join';
   return 'denied';
+};
+
+const cachedProgram = (): BetaProgram | null | undefined => {
+  const userId = useAuthStore.getState().user?.id ?? 'anonymous';
+  return queryClient.getQueryData<BetaProgram | null>([BETA_PROGRAM_KEY, userId]);
+};
+
+/**
+ * Synchronous read for non-hook code (a bot-form section's `isVisible`):
+ * the gate from the loaded program, null before it loads. Cloud only.
+ */
+export function readBetaGate(key: string): 'allowed' | 'join' | 'denied' | null {
+  if (!IS_CLOUD) return 'allowed';
+  const program = cachedProgram();
+  return program === undefined ? null : gateOf(program, key);
+}
+
+/** Calls `onChange` whenever the user's beta program is (re)loaded. */
+export function watchBetaProgram(onChange: () => void): () => void {
+  return queryClient.getQueryCache().subscribe((e) => {
+    if (e.type === 'updated' && e.query.queryKey[0] === BETA_PROGRAM_KEY)
+      onChange();
+  });
 }
 
 /** Nav visibility for a beta feature: users with access, plus everyone while self-serve. */

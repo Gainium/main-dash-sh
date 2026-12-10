@@ -8,6 +8,7 @@
  * user picks "Follow" on a list (spec 406), which links the bot to it.
  * Blacklisted coins and coins with no such pair are skipped and reported.
  */
+import { BetaJoinLink } from '@/components/beta/BetaJoinLink';
 import { useBetaFeatureGate } from '@/hooks/useBetaProgram';
 import { ChevronDown, Link2 } from "lucide-react";
 import { useContext, useMemo, useState } from "react";
@@ -71,8 +72,9 @@ export function AddFromListMenu({
   const { lists } = useCoinLists();
   const { builtIn } = useBuiltInCoinLists();
   const blacklisted = useBlacklistedCoins();
-  // Coin Lists is a beta (main-app spec 395): no menu without access.
-  const canUse = useBetaFeatureGate('coinLists') === 'allowed';
+  // Coin Lists is a beta (main-app spec 395): members get the menu, the
+  // rest a link to join it while it is public.
+  const gate = useBetaFeatureGate('coinLists');
 
   const mine: Source[] = useMemo(
     () =>
@@ -159,7 +161,9 @@ export function AddFromListMenu({
       </button>
     ) : null;
 
-  if (!canUse) return null;
+  if (gate === 'join')
+    return <BetaJoinLink featureKey="coinLists" label="Add from list" />;
+  if (gate !== 'allowed') return null;
   return (
     <span className="inline-flex items-center gap-1">
       <DropdownMenu open={open} onOpenChange={setOpen}>

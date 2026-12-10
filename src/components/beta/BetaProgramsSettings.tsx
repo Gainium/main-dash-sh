@@ -6,7 +6,7 @@
  */
 import { AlertTriangle, ExternalLink, FlaskConical } from 'lucide-react';
 import React from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -22,6 +22,7 @@ import {
 } from '@/hooks/useBetaProgram';
 import { usePaperContext } from '@/hooks/usePaperContext';
 import { toast } from '@/lib/toast';
+import { cn } from '@/lib/utils';
 
 /** Feature access queries a join or leave must refresh. */
 const REFRESH_KEYS = ['signalBotsAccess'];
@@ -31,12 +32,18 @@ type LeaveTarget = { key: string; label: string };
 const FeatureRow: React.FC<{
   feature: BetaFeatureState;
   busy: boolean;
+  /** Opened from a beta link for this feature: scrolled to and marked. */
+  focused?: boolean;
   onJoin: (f: BetaFeatureState) => void;
   onLeave: (t: LeaveTarget) => void;
   onTry: (f: BetaFeatureState) => void;
-}> = ({ feature: f, busy, onJoin, onLeave, onTry }) => (
+}> = ({ feature: f, busy, focused, onJoin, onLeave, onTry }) => (
   <div
-    className="flex flex-col gap-sm border-b border-border py-md last:border-b-0 md:flex-row md:items-start md:justify-between"
+    id={`beta-${f.key}`}
+    className={cn(
+      'flex scroll-mt-24 flex-col gap-sm border-b border-border py-md last:border-b-0 md:flex-row md:items-start md:justify-between',
+      focused && '-mx-sm rounded-md bg-primary/10 px-sm ring-1 ring-primary'
+    )}
     data-testid={`beta-row-${f.key}`}
   >
     <div className="min-w-0 space-y-1">
@@ -98,6 +105,15 @@ export const BetaProgramsSettings: React.FC = () => {
   const navigate = useNavigate();
   const { isLiveTrading, setLiveTrading } = usePaperContext();
   const [confirm, setConfirm] = React.useState<LeaveTarget | null>(null);
+  const [params] = useSearchParams();
+  const focusKey = params.get('beta');
+  const loaded = !!program;
+  React.useEffect(() => {
+    if (!loaded || !focusKey) return;
+    document
+      .getElementById(`beta-${focusKey}`)
+      ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, [loaded, focusKey]);
 
   if (!program) return null;
   const features = program.features.filter((f) => f.status === 'beta');
@@ -153,6 +169,7 @@ export const BetaProgramsSettings: React.FC = () => {
               key={f.key}
               feature={f}
               busy={busy}
+              focused={f.key === focusKey}
               onJoin={onJoin}
               onLeave={setConfirm}
               onTry={onTry}
