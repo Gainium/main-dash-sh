@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.149.1] - 2026-12-11
+
+### Fixed
+
+- Combo bot form shows Trailing take profit off for an old saved setting that the bot does not act on.
+
 ## [2.149.0] - 2026-12-10
 
 ### Changed
