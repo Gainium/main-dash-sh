@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.150.1] - 2026-12-11
+
+### Fixed
+
+- Combo take profit preview showed the target on the full position instead of the margin, overstating it by the leverage
+
 ## [2.150.0] - 2026-12-11
 
 ### Changed
