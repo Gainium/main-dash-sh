@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.150.0] - 2026-12-11
+
+### Changed
+
+- Settings → Beta programs lists each beta to join on its own; the shared beta group row is gone, and the BETA badge shows for anyone in a beta
+
 ## [2.149.1] - 2026-12-11
 
 ### Fixed
