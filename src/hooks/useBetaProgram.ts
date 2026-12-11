@@ -25,10 +25,10 @@ export type BetaFeatureState = {
   tryLabel: string | null;
   access: boolean;
   liveAllowed: boolean;
-  via: 'released' | 'alpha' | 'tag' | null;
+  via: 'released' | 'tag' | null;
 };
 
-export type BetaProgram = { alpha: boolean; features: BetaFeatureState[] };
+export type BetaProgram = { features: BetaFeatureState[] };
 
 export const BETA_PROGRAM_KEY = 'betaProgram';
 
@@ -110,7 +110,6 @@ export function useBetaProgramsTabVisible(): boolean {
   const { program } = useBetaProgram();
   if (!IS_CLOUD || !program) return false;
   return (
-    program.alpha ||
     program.features.some(
       (f) => f.status === 'beta' && (f.selfServe || f.via === 'tag')
     )

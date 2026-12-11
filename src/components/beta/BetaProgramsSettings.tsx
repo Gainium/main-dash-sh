@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ConfirmationDialog } from '@/components/ui/confirmation-dialog';
 import EmptyState from '@/components/ui/empty-state';
-import { InfoIcon, Tooltip } from '@/components/ui/tooltip';
+import { Tooltip } from '@/components/ui/tooltip';
 import {
   useBetaProgram,
   useJoinBeta,
@@ -50,12 +50,7 @@ const FeatureRow: React.FC<{
       <div className="flex flex-wrap items-center gap-xs text-sm font-medium">
         {f.label}
         {f.via === 'tag' && <Badge variant="success">Joined</Badge>}
-        {f.via === 'alpha' && (
-          <Tooltip tooltip="Included with your beta group, live trading included.">
-            <Badge variant="secondary">Beta group</Badge>
-          </Tooltip>
-        )}
-        {f.paperOnly && f.via !== 'alpha' && (
+        {f.paperOnly && (
           <Tooltip tooltip="During the beta it runs in paper trading only.">
             <Badge variant="outline">Paper only</Badge>
           </Tooltip>
@@ -117,7 +112,7 @@ export const BetaProgramsSettings: React.FC = () => {
 
   if (!program) return null;
   const features = program.features.filter((f) => f.status === 'beta');
-  if (features.length === 0 && !program.alpha) {
+  if (features.length === 0) {
     return (
       <EmptyState
         icon={<FlaskConical className="h-8 w-8" />}
@@ -128,7 +123,7 @@ export const BetaProgramsSettings: React.FC = () => {
 
   // A paper-only tester trying the feature from live lands in paper.
   const toPaperIfNeeded = (f: BetaFeatureState) => {
-    if (isLiveTrading && f.paperOnly && f.via !== 'alpha') setLiveTrading(false);
+    if (isLiveTrading && f.paperOnly) setLiveTrading(false);
   };
 
   const onTry = (f: BetaFeatureState) => {
@@ -176,37 +171,12 @@ export const BetaProgramsSettings: React.FC = () => {
             />
           ))}
         </div>
-        {program.alpha && (
-          <div
-            className="flex items-center justify-between gap-md border-t border-border pt-md"
-            data-testid="beta-row-alpha"
-          >
-            <div className="flex items-center gap-xs text-sm font-medium">
-              Beta group
-              <Tooltip tooltip="Early access to every new feature in beta, live trading included. Once you leave, only the Gainium team can add you back.">
-                <InfoIcon />
-              </Tooltip>
-            </div>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={busy}
-              onClick={() => setConfirm({ key: 'alpha', label: 'the beta group' })}
-            >
-              Leave
-            </Button>
-          </div>
-        )}
       </CardContent>
       <ConfirmationDialog
         open={!!confirm}
         onOpenChange={(open) => !open && setConfirm(null)}
         title={confirm ? `Leave ${confirm.label}?` : ''}
-        description={
-          confirm?.key === 'alpha'
-            ? 'This cannot be undone from your account.'
-            : 'Bots already running keep running.'
-        }
+        description="Bots already running keep running."
         confirmText="Leave"
         variant="destructive"
         onConfirm={() => {

@@ -11,6 +11,7 @@ import {
   useNotifications,
 } from '@/hooks/useNotifications';
 import { usePaperContext } from '@/hooks/usePaperContext';
+import { useBetaProgram } from '@/hooks/useBetaProgram';
 import { getDashboardShortcutId } from '@/lib/dashboardShortcuts';
 import { showShortcutHint } from '@/lib/shortcutHints';
 import { Slot } from '@/lib/extensions';
@@ -216,7 +217,10 @@ const Navbar: React.FC<NavbarProps> = ({
   const userPlan = IS_CLOUD
     ? (user?.subscription?.subscriptionPlanName ?? 'free')
     : user?.subscription?.subscriptionPlanName;
-  const isBetaUser = (user?.groups ?? []).includes('Alpha');
+  const { program: betaProgram } = useBetaProgram();
+  const isBetaUser = !!betaProgram?.features.some(
+    (f) => f.status === 'beta' && f.via === 'tag'
+  );
   const creditsLocked = Number(user?.subscription?.credits?.locked ?? 0);
   const creditsBalance = Number(user?.subscription?.credits?.balance ?? 0);
   const creditsProgressMax =

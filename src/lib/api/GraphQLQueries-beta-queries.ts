@@ -1,6 +1,5 @@
 /** Self-serve feature betas (main-app spec 395). Cloud only. */
 const programSelection = `
-  alpha
   features {
     key
     label
