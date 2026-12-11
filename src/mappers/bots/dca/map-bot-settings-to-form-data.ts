@@ -1129,7 +1129,19 @@ export const mapBotSettingsToFormData = (
       getValue<IndicatorEnum[]>('favoriteIndicators', []) ?? [],
     exchangeUUID: exchangeValue,
     dca,
-    combo: { ...COMBO_FORM_DEFAULTS, ...dca },
+    combo: {
+      ...COMBO_FORM_DEFAULTS,
+      ...dca,
+      // The combo engine trails the take profit only with the server-owned
+      // `comboTrailOptIn` marker. A `trailingTp: true` stored before combo
+      // trailing existed has no marker and does nothing, so it loads as off.
+      // Settings that do not carry the key (not requested from the backend,
+      // a backtest, a template) keep the stored value.
+      trailingTp:
+        'comboTrailOptIn' in resolved
+          ? dca.trailingTp && resolved['comboTrailOptIn'] === true
+          : dca.trailingTp,
+    },
     grid: {
       ...GRID_FORM_DEFAULTS,
       sellDisplacement: getNumberGrid('sellDisplacement', 0),

@@ -26,6 +26,12 @@ const TRAIL_ENTRIES_SELECTION = TRAILING_EXECUTION_BACKEND
 const COMBO_TRAIL_SELECTION = TRAILING_EXECUTION_BACKEND
   ? 'comboTrail { peak fireAt armedAt firePrice }'
   : '';
+// Whether the combo engine acts on a bot's `trailingTp` (spec 408 §12.1). Only
+// on combo BOT settings: a backtest's settings never carry the marker, and the
+// form keeps their `trailingTp` because the key is then absent.
+const COMBO_TRAIL_OPT_IN_SELECTION = TRAILING_EXECUTION_BACKEND
+  ? 'comboTrailOptIn'
+  : '';
 
 // A deal's skipped DCA levels. Only the cloud backend has the field yet; a
 // self-hosted backend that predates it rejects the WHOLE deal query at
@@ -965,6 +971,7 @@ fixedSlPrice
 const comboBotByIdSettingsFragment = `
 settings {
                                 ${comboBotSettingsFragment}
+                                ${COMBO_TRAIL_OPT_IN_SELECTION}
                             }
                             exchange
                             exchangeUUID
@@ -1879,6 +1886,7 @@ const comboBotFragment = `
             uuid
             settings {
                 ${comboBotSettingsFragment}
+                ${COMBO_TRAIL_OPT_IN_SELECTION}
             }
             exchange
             exchangeUUID
