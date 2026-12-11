@@ -40,3 +40,14 @@ export const comboTpFloorUnchanged = (
   lev: number
 ): boolean =>
   initial !== null && initial.tp === tp && initial.lev === lev;
+
+/**
+ * What a combo take profit is worth. The engine measures it against the
+ * deal's MARGIN: `usage.quote = position / leverage` (comboHelper), so the
+ * target is tp% of the position divided by the leverage, not of the position.
+ */
+export const comboTpValue = (
+  tpPerc: number,
+  position: number,
+  leverage: number
+): number => ((tpPerc / 100) * position) / leverage;

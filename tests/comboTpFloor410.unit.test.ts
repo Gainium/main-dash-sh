@@ -5,6 +5,7 @@ import {
   comboTpFloorUnchanged,
   comboTpMinPerc,
   comboTpPriceMove,
+  comboTpValue,
 } from '@/utils/bots/combo/tpFloor';
 
 /** Spec 410: combo take profit price-move floor (tpPerc / leverage >= 0.3). */
@@ -24,6 +25,12 @@ test.describe('spec 410 combo TP floor', () => {
     expect(
       comboTpEffectiveLeverage({ futures: true, marginType: 'cross', leverage: '5' })
     ).toBe(5);
+  });
+
+  test('value is tp% of the margin (position / leverage), as the engine', () => {
+    // $100 position at 20x = $5 margin; 6% of it = $0.30 = a 0.3% move on $100.
+    expect(comboTpValue(6, 100, 20)).toBeCloseTo(0.3, 10);
+    expect(comboTpValue(1, 100, 1)).toBeCloseTo(1, 10);
   });
 
   test('price move', () => {

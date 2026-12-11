@@ -6,6 +6,7 @@ import {
   comboTpFloorUnchanged,
   comboTpMinPerc,
   comboTpPriceMove,
+  comboTpValue,
 } from '@/utils/bots/combo/tpFloor';
 import { formatQuoteAmount } from '@/utils/formatters';
 import { QuickValueButtons } from '@/components/ui/quick-value-buttons';
@@ -267,9 +268,11 @@ const normalizeCloseCondition = (value: unknown): CloseConditionEnum => {
 
 /**
  * Spec 410 §4: what a combo take profit is worth and the price move it needs.
- * The base is the deal volume the engine divides by: the position once every
- * order has filled (full basis) or what has filled so far (filled basis).
- * Futures order sizes are position sizes, so the overview figures already are.
+ * The engine divides profit by the deal's margin (position ÷ leverage), so
+ * the target is tp% of the margin: the position once every order has filled
+ * (full basis) or after the base order (filled basis), divided by leverage.
+ * Futures order sizes are position sizes, so the overview figures are
+ * positions.
  */
 const ComboTpValuePreview: React.FC<{
   tpPerc: string | undefined;
@@ -299,10 +302,10 @@ const ComboTpValuePreview: React.FC<{
   const move = comboTpPriceMove(tp, leverage);
   const text =
     filledBasis && first > 0
-      ? `≈ ${fmt((tp / 100) * first)} after the base order, ${fmt(
-          (tp / 100) * full
+      ? `≈ ${fmt(comboTpValue(tp, first, leverage))} after the base order, ${fmt(
+          comboTpValue(tp, full, leverage)
         )} if all DCA orders fill · ${move}% price move, before fees`
-      : `≈ ${fmt((tp / 100) * full)} when fully filled · ${move}% price move, before fees`;
+      : `≈ ${fmt(comboTpValue(tp, full, leverage))} when fully filled · ${move}% price move, before fees`;
   return (
     <p className="text-xs text-muted-foreground" data-testid="combo-tp-preview">
       {text}
