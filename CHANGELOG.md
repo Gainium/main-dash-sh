@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.150.5] - 2026-12-12
+
+### Fixed
+
+- Grid bot form chart shows the buy/sell split and order sizes at the live price after cloning or editing a bot whose pair has a separator (e.g. SOL-USD).
+
 ## [2.150.4] - 2026-12-12
 
 ### Fixed
