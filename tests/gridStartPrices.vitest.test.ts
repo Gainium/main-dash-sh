@@ -73,9 +73,11 @@ test('never-started bot: the preview splits the investment, not minimum-size ord
   expect(quoteValue).toBeGreaterThan(1300);
   expect(quoteValue).toBeLessThan(1500);
 
-  // The old anchor (0) produced exchange-minimum orders worth ~12 USD in total.
-  const before = preview(0, 57.51);
-  expect(before.reduce((acc, o) => acc + o.qty * o.price, 0)).toBeLessThan(20);
+  // An anchor of 0 used to produce exchange-minimum orders worth ~12 USD in
+  // total. createGridBotOrders now falls back to the live price for it
+  // (spec 188), so it previews exactly like the live-price anchor.
+  const shape = (os: ReturnType<typeof preview>) => os.map((o) => [o.side, o.price, o.qty]);
+  expect(shape(preview(0, 57.51))).toEqual(shape(preview(57.51, 57.51)));
 });
 
 test('required balance is sized from the preview anchor', () => {

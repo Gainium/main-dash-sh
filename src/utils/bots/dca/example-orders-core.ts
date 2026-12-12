@@ -2919,7 +2919,10 @@ export function createGridBotOrders(
     userFee,
     sellDisplacement: `${sellDisplacement}`,
     gridType,
-    initialPrice: initialPrice || 0,
+    // The form chart (ExampleOrdersStore) recalculates with no initialPrice:
+    // anchor it at the live price, as the legacy form preview did. With 0,
+    // every level counts as a sell and sizing falls to the exchange minimum.
+    initialPrice: initialPrice || latestPrice || 0,
     futures: !!futures,
     profitCurrency,
     orderFixedIn,
