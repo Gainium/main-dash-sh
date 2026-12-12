@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.151.3] - 2026-12-12
+
+### Changed
+
+- Deal sidebar action bar: the "Close" button now reads "Close Deal"
+
 ## [2.151.2] - 2026-12-12
 
 ### Changed
