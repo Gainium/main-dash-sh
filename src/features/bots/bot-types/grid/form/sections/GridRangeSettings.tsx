@@ -9,6 +9,11 @@ import { useBotFormSelector } from '@/contexts/bots/form/BotFormProvider';
 import { CustomPercentChip } from '@/features/bots/shared/components/CustomPercentChip';
 import { unitAdornment } from '@/features/bots/shared/utils/unit-adornment';
 import { useGridForm } from '@/hooks/bots/grid/useGridForm';
+import {
+  BotFieldExtensionPanel,
+  BotFieldExtensionSlot,
+  BotFieldManagedFieldset,
+} from '@/lib/extensions/botFieldExtensions';
 import { cn } from '@/lib/utils';
 import type { BotFormAlert } from '@/types/bots/form';
 import { GRID_LEVELS_ERROR } from '@/utils/bots/grid/validation';
@@ -231,83 +236,87 @@ export const GridRangeSettings: React.FC = () => {
           tooltip={`Set the upper limit for the grid to operate within. The % buttons are relative to the start price (${startPrice || 'n/a'}).`}
           navId="topPrice"
           alerts={buildErrorAlerts(errors, 'topPrice')}
+          trailing={<BotFieldExtensionSlot path="topPrice" />}
         >
           <div className="space-y-xs">
-            <NumberInput
-              id="grid-top-price"
-              value={topPrice ?? ''}
-              min={priceTick}
-              onChange={(value) => {
-                // Clamp below-tick values at the source so the form
-                // never carries an invalid (≤ 0) price.
-                const numeric =
-                  typeof value === 'string' ? parseFloat(value) : value;
-                const clamped =
-                  Number.isFinite(numeric) && numeric < priceTick
-                    ? priceTick
-                    : value;
-                updateFormData(
-                  'topPrice',
-                  typeof clamped === 'string' ? clamped : clamped.toString()
-                );
-              }}
-              onBlur={(event) => {
-                const priceValue = parseNumber(event.target.value);
-                setTopPercent(computePercentFromPrice(startPrice, priceValue));
-              }}
-              placeholder="Upper boundary"
-              showControls={false}
-              endAdornment={
-                <span className="inline-flex items-center gap-2">
-                  {quoteAdornment}
-                  {setActivePickerField && (
-                    <Button
-                      type="button"
-                      size="icon"
-                      variant="ghost"
-                      onClick={() => {
-                        if (setCoordinates) {
-                          setCoordinates(null);
+            <BotFieldManagedFieldset path="topPrice" className="space-y-xs">
+              <NumberInput
+                id="grid-top-price"
+                value={topPrice ?? ''}
+                min={priceTick}
+                onChange={(value) => {
+                  // Clamp below-tick values at the source so the form
+                  // never carries an invalid (≤ 0) price.
+                  const numeric =
+                    typeof value === 'string' ? parseFloat(value) : value;
+                  const clamped =
+                    Number.isFinite(numeric) && numeric < priceTick
+                      ? priceTick
+                      : value;
+                  updateFormData(
+                    'topPrice',
+                    typeof clamped === 'string' ? clamped : clamped.toString()
+                  );
+                }}
+                onBlur={(event) => {
+                  const priceValue = parseNumber(event.target.value);
+                  setTopPercent(computePercentFromPrice(startPrice, priceValue));
+                }}
+                placeholder="Upper boundary"
+                showControls={false}
+                endAdornment={
+                  <span className="inline-flex items-center gap-2">
+                    {quoteAdornment}
+                    {setActivePickerField && (
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="ghost"
+                        onClick={() => {
+                          if (setCoordinates) {
+                            setCoordinates(null);
+                          }
+                          setActivePickerField((prev) =>
+                            prev === 'topPrice' ? false : 'topPrice'
+                          );
+                        }}
+                        className={
+                          activePickerField === 'topPrice'
+                            ? 'bg-primary/10 text-primary h-6 w-6'
+                            : 'h-6 w-6'
                         }
-                        setActivePickerField((prev) =>
-                          prev === 'topPrice' ? false : 'topPrice'
-                        );
-                      }}
-                      className={
-                        activePickerField === 'topPrice'
-                          ? 'bg-primary/10 text-primary h-6 w-6'
-                          : 'h-6 w-6'
-                      }
-                      aria-label="Pick price from chart"
-                      title="Pick price from chart"
-                    >
-                      <Crosshair className="h-4 w-4" />
-                    </Button>
-                  )}
-                </span>
-              }
-            />
-            <QuickValueButtons
-              value={topPercent ?? ''}
-              onValueChange={(next) => {
-                const numeric = Number.parseFloat(next);
-                if (Number.isFinite(numeric)) {
-                  applyPercentToTop(numeric);
+                        aria-label="Pick price from chart"
+                        title="Pick price from chart"
+                      >
+                        <Crosshair className="h-4 w-4" />
+                      </Button>
+                    )}
+                  </span>
                 }
-              }}
-              options={TOP_PRICE_PRESETS.map((percent) => ({
-                value: formatPercent(percent),
-                label: `+${percent}%`,
-              }))}
-              trailing={
-                <CustomPercentChip
-                  sign={1}
-                  currentPercent={Number.parseFloat(topPercent)}
-                  presets={TOP_PRICE_PRESETS}
-                  onApply={applyPercentToTop}
-                />
-              }
-            />
+              />
+              <QuickValueButtons
+                value={topPercent ?? ''}
+                onValueChange={(next) => {
+                  const numeric = Number.parseFloat(next);
+                  if (Number.isFinite(numeric)) {
+                    applyPercentToTop(numeric);
+                  }
+                }}
+                options={TOP_PRICE_PRESETS.map((percent) => ({
+                  value: formatPercent(percent),
+                  label: `+${percent}%`,
+                }))}
+                trailing={
+                  <CustomPercentChip
+                    sign={1}
+                    currentPercent={Number.parseFloat(topPercent)}
+                    presets={TOP_PRICE_PRESETS}
+                    onApply={applyPercentToTop}
+                  />
+                }
+              />
+            </BotFieldManagedFieldset>
+            <BotFieldExtensionPanel path="topPrice" />
           </div>
         </SettingsRow>
 
@@ -316,83 +325,87 @@ export const GridRangeSettings: React.FC = () => {
           tooltip="Define how far the grid can extend downward. Wider ranges capture more volatility but require additional capital."
           navId="lowPrice"
           alerts={buildErrorAlerts(errors, 'lowPrice')}
+          trailing={<BotFieldExtensionSlot path="lowPrice" />}
         >
           <div className="space-y-xs">
-            <NumberInput
-              id="grid-low-price"
-              value={lowPrice ?? ''}
-              min={priceTick}
-              onChange={(value) => {
-                // Clamp below-tick values at the source so the form
-                // never carries an invalid (≤ 0) price.
-                const numeric =
-                  typeof value === 'string' ? parseFloat(value) : value;
-                const clamped =
-                  Number.isFinite(numeric) && numeric < priceTick
-                    ? priceTick
-                    : value;
-                updateFormData(
-                  'lowPrice',
-                  typeof clamped === 'string' ? clamped : clamped.toString()
-                );
-              }}
-              onBlur={(event) => {
-                const priceValue = parseNumber(event.target.value);
-                setLowPercent(computePercentFromPrice(startPrice, priceValue));
-              }}
-              placeholder="Lower boundary"
-              showControls={false}
-              endAdornment={
-                <span className="inline-flex items-center gap-2">
-                  {quoteAdornment}
-                  {setActivePickerField && (
-                    <Button
-                      type="button"
-                      size="icon"
-                      variant="ghost"
-                      onClick={() => {
-                        if (setCoordinates) {
-                          setCoordinates(null);
+            <BotFieldManagedFieldset path="lowPrice" className="space-y-xs">
+              <NumberInput
+                id="grid-low-price"
+                value={lowPrice ?? ''}
+                min={priceTick}
+                onChange={(value) => {
+                  // Clamp below-tick values at the source so the form
+                  // never carries an invalid (≤ 0) price.
+                  const numeric =
+                    typeof value === 'string' ? parseFloat(value) : value;
+                  const clamped =
+                    Number.isFinite(numeric) && numeric < priceTick
+                      ? priceTick
+                      : value;
+                  updateFormData(
+                    'lowPrice',
+                    typeof clamped === 'string' ? clamped : clamped.toString()
+                  );
+                }}
+                onBlur={(event) => {
+                  const priceValue = parseNumber(event.target.value);
+                  setLowPercent(computePercentFromPrice(startPrice, priceValue));
+                }}
+                placeholder="Lower boundary"
+                showControls={false}
+                endAdornment={
+                  <span className="inline-flex items-center gap-2">
+                    {quoteAdornment}
+                    {setActivePickerField && (
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="ghost"
+                        onClick={() => {
+                          if (setCoordinates) {
+                            setCoordinates(null);
+                          }
+                          setActivePickerField((prev) =>
+                            prev === 'lowPrice' ? false : 'lowPrice'
+                          );
+                        }}
+                        className={
+                          activePickerField === 'lowPrice'
+                            ? 'bg-primary/10 text-primary h-6 w-6'
+                            : 'h-6 w-6'
                         }
-                        setActivePickerField((prev) =>
-                          prev === 'lowPrice' ? false : 'lowPrice'
-                        );
-                      }}
-                      className={
-                        activePickerField === 'lowPrice'
-                          ? 'bg-primary/10 text-primary h-6 w-6'
-                          : 'h-6 w-6'
-                      }
-                      aria-label="Pick price from chart"
-                      title="Pick price from chart"
-                    >
-                      <Crosshair className="h-4 w-4" />
-                    </Button>
-                  )}
-                </span>
-              }
-            />
-            <QuickValueButtons
-              value={lowPercent ?? ''}
-              onValueChange={(next) => {
-                const numeric = Number.parseFloat(next);
-                if (Number.isFinite(numeric)) {
-                  applyPercentToLow(numeric);
+                        aria-label="Pick price from chart"
+                        title="Pick price from chart"
+                      >
+                        <Crosshair className="h-4 w-4" />
+                      </Button>
+                    )}
+                  </span>
                 }
-              }}
-              options={LOW_PRICE_PRESETS.map((percent) => ({
-                value: formatPercent(percent),
-                label: `${percent}%`,
-              }))}
-              trailing={
-                <CustomPercentChip
-                  sign={-1}
-                  currentPercent={Number.parseFloat(lowPercent)}
-                  presets={LOW_PRICE_PRESETS}
-                  onApply={applyPercentToLow}
-                />
-              }
-            />
+              />
+              <QuickValueButtons
+                value={lowPercent ?? ''}
+                onValueChange={(next) => {
+                  const numeric = Number.parseFloat(next);
+                  if (Number.isFinite(numeric)) {
+                    applyPercentToLow(numeric);
+                  }
+                }}
+                options={LOW_PRICE_PRESETS.map((percent) => ({
+                  value: formatPercent(percent),
+                  label: `${percent}%`,
+                }))}
+                trailing={
+                  <CustomPercentChip
+                    sign={-1}
+                    currentPercent={Number.parseFloat(lowPercent)}
+                    presets={LOW_PRICE_PRESETS}
+                    onApply={applyPercentToLow}
+                  />
+                }
+              />
+            </BotFieldManagedFieldset>
+            <BotFieldExtensionPanel path="lowPrice" />
           </div>
         </SettingsRow>
 
@@ -405,35 +418,39 @@ export const GridRangeSettings: React.FC = () => {
               ? [{ variant: 'error', message: GRID_LEVELS_ERROR, navId: 'levels' }]
               : buildErrorAlerts(errors, 'levels')
           }
+          trailing={<BotFieldExtensionSlot path="levels" />}
         >
           <div className="space-y-xs">
-            <NumberInput
-              id="grid-levels"
-              inputMode="numeric"
-              value={(levels ?? '').toString()}
-              onChange={(value) => {
-                // Only a whole number reaches the form. An empty field or
-                // `20,` used to be stored as 0, which sends the chart's
-                // geometric ladder into an endless loop; `20.1` was stored
-                // as is. Anything else stays a draft with the message.
-                const text = `${value}`.trim();
-                if (!/^\d+$/.test(text) || Number(text) < 1) {
-                  setLevelsDraftInvalid(true);
-                  return;
-                }
-                const nextLevels = Number(text);
-                setLevelsDraftInvalid(false);
-                updateFormData('levels', nextLevels);
-                recalcGridStepFromLevels(nextLevels);
-              }}
-              // NumberInput drops its draft on blur and shows the stored count.
-              onBlur={() => setLevelsDraftInvalid(false)}
-              placeholder="Number of levels"
-              min={1}
-              step={1}
-              precision={0}
-              showControls={false}
-            />
+            <BotFieldManagedFieldset path="levels" className="space-y-xs">
+              <NumberInput
+                id="grid-levels"
+                inputMode="numeric"
+                value={(levels ?? '').toString()}
+                onChange={(value) => {
+                  // Only a whole number reaches the form. An empty field or
+                  // `20,` used to be stored as 0, which sends the chart's
+                  // geometric ladder into an endless loop; `20.1` was stored
+                  // as is. Anything else stays a draft with the message.
+                  const text = `${value}`.trim();
+                  if (!/^\d+$/.test(text) || Number(text) < 1) {
+                    setLevelsDraftInvalid(true);
+                    return;
+                  }
+                  const nextLevels = Number(text);
+                  setLevelsDraftInvalid(false);
+                  updateFormData('levels', nextLevels);
+                  recalcGridStepFromLevels(nextLevels);
+                }}
+                // NumberInput drops its draft on blur and shows the stored count.
+                onBlur={() => setLevelsDraftInvalid(false)}
+                placeholder="Number of levels"
+                min={1}
+                step={1}
+                precision={0}
+                showControls={false}
+              />
+            </BotFieldManagedFieldset>
+            <BotFieldExtensionPanel path="levels" />
           </div>
         </SettingsRow>
 
@@ -445,20 +462,24 @@ export const GridRangeSettings: React.FC = () => {
           alerts={buildErrorAlerts(errors, 'gridStep')}
         >
           <div className="space-y-xs">
-            <NumberInput
-              id="grid-step"
-              value={gridStep ?? ''}
-              onChange={(value) => {
-                const nextStep =
-                  typeof value === 'string' ? value : value.toString();
-                updateFormData('gridStep', nextStep);
-                recalcLevelsFromGridStep(nextStep);
-              }}
-              disabled={gridType === 'arithmetic'}
-              placeholder="Distance between levels"
-              showControls={false}
-              endAdornment={unitAdornment('%', { size: 'sm' })}
-            />
+            {/* The step sets the level count: locked while an extension
+                owns the levels. */}
+            <BotFieldManagedFieldset path="levels">
+              <NumberInput
+                id="grid-step"
+                value={gridStep ?? ''}
+                onChange={(value) => {
+                  const nextStep =
+                    typeof value === 'string' ? value : value.toString();
+                  updateFormData('gridStep', nextStep);
+                  recalcLevelsFromGridStep(nextStep);
+                }}
+                disabled={gridType === 'arithmetic'}
+                placeholder="Distance between levels"
+                showControls={false}
+                endAdornment={unitAdornment('%', { size: 'sm' })}
+              />
+            </BotFieldManagedFieldset>
             <p
               className={cn(
                 'text-xs text-muted-foreground max-w-[640px]',

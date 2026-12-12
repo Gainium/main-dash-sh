@@ -20,6 +20,11 @@ import { CustomPercentChip } from '@/features/bots/shared/components/CustomPerce
 import { unitAdornment } from '@/features/bots/shared/utils/unit-adornment';
 import { isShortGrid } from '@/features/bots/bot-types/grid/form/positionSide';
 import { useGridForm } from '@/hooks/bots/grid/useGridForm';
+import {
+  BotFieldExtensionPanel,
+  BotFieldExtensionSlot,
+  BotFieldManagedFieldset,
+} from '@/lib/extensions/botFieldExtensions';
 import { useBotFormSelector } from '@/contexts/bots/form/BotFormProvider';
 import { useTradingTerminalUtils } from '@/context/TradingTerminalUtilsContext';
 import type { BotFormAlert } from '@/types/bots/form';
@@ -224,110 +229,118 @@ export const GridStopLossSettings: React.FC = () => {
           <SettingsRow
             name="Stop loss (%)"
             tooltip="Close the bot once unrealised losses reach the configured percentage."
+            trailing={<BotFieldExtensionSlot path="slPerc" />}
           >
             <div className="space-y-xs">
-              <NumberInput
-                id="grid-sl-percentage"
-                value={`${slPerc ?? ''}`}
-                onChange={(value) =>
-                  updateFormData(
-                    'slPerc',
-                    typeof value === 'string' ? value : value.toString()
-                  )
-                }
-                placeholder="Loss threshold in percentage"
-                showControls={false}
-                endAdornment={unitAdornment('%', { size: 'sm' })}
-              />
-              <QuickValueButtons
-                value={`${slPerc ?? ''}`}
-                onValueChange={(next) => {
-                  const numeric = Number.parseFloat(next);
-                  if (!Number.isNaN(numeric)) {
-                    applyPercentPreset(numeric);
+              <BotFieldManagedFieldset path="slPerc" className="space-y-xs">
+                <NumberInput
+                  id="grid-sl-percentage"
+                  value={`${slPerc ?? ''}`}
+                  onChange={(value) =>
+                    updateFormData(
+                      'slPerc',
+                      typeof value === 'string' ? value : value.toString()
+                    )
                   }
-                }}
-                options={percentagePresets}
-              />
+                  placeholder="Loss threshold in percentage"
+                  showControls={false}
+                  endAdornment={unitAdornment('%', { size: 'sm' })}
+                />
+                <QuickValueButtons
+                  value={`${slPerc ?? ''}`}
+                  onValueChange={(next) => {
+                    const numeric = Number.parseFloat(next);
+                    if (!Number.isNaN(numeric)) {
+                      applyPercentPreset(numeric);
+                    }
+                  }}
+                  options={percentagePresets}
+                />
+              </BotFieldManagedFieldset>
+              <BotFieldExtensionPanel path="slPerc" />
             </div>
           </SettingsRow>
         ) : (
           <SettingsRow
             name={`Stop loss price (${quoteAsset || 'quote'})`}
             tooltip="Trigger the stop loss when the market reaches this price."
+            trailing={<BotFieldExtensionSlot path="slLowPrice" />}
           >
             <div className="space-y-xs">
-              <NumberInput
-                id="grid-sl-price"
-                value={slLowPrice ?? ''}
-                onChange={(value) =>
-                  updateFormData(
-                    'slLowPrice',
-                    typeof value === 'string' ? value : value.toString()
-                  )
-                }
-                placeholder="Limit price"
-                showControls={false}
-                endAdornment={
-                  <span className="inline-flex items-center gap-2">
-                    {unitAdornment(quoteAsset ?? 'quote', {
-                      size: 'sm',
-                      className: 'whitespace-nowrap',
-                    })}
-                    {setActivePickerField && (
-                      <Button
-                        type="button"
-                        size="icon"
-                        variant="ghost"
-                        onClick={() => {
-                          if (setCoordinates) {
-                            setCoordinates(null);
-                          }
-                          setActivePickerField((prev) =>
-                            prev === 'slLowPrice' ? false : 'slLowPrice'
-                          );
-                        }}
-                        className={
-                          activePickerField === 'slLowPrice'
-                            ? 'bg-primary/10 text-primary h-6 w-6'
-                            : 'h-6 w-6'
-                        }
-                        aria-label="Pick price from chart"
-                        title="Pick price from chart"
-                      >
-                        <Crosshair className="h-4 w-4" />
-                      </Button>
-                    )}
-                  </span>
-                }
-              />
-              <QuickValueButtons
-                value={activePricePreset}
-                onValueChange={(next) => {
-                  const numeric = Number.parseFloat(next);
-                  if (!Number.isNaN(numeric)) {
-                    applyPricePercent(numeric);
+              <BotFieldManagedFieldset path="slLowPrice" className="space-y-xs">
+                <NumberInput
+                  id="grid-sl-price"
+                  value={slLowPrice ?? ''}
+                  onChange={(value) =>
+                    updateFormData(
+                      'slLowPrice',
+                      typeof value === 'string' ? value : value.toString()
+                    )
                   }
-                }}
-                options={pricePresetOptions.map(
-                  ({ value, label }) => ({
-                    value,
-                    label,
-                  })
-                )}
-                trailing={
-                  <CustomPercentChip
-                    sign={direction}
-                    currentPercent={
-                      startPrice > 0
-                        ? (Number(slLowPrice) / startPrice - 1) * 100
-                        : NaN
+                  placeholder="Limit price"
+                  showControls={false}
+                  endAdornment={
+                    <span className="inline-flex items-center gap-2">
+                      {unitAdornment(quoteAsset ?? 'quote', {
+                        size: 'sm',
+                        className: 'whitespace-nowrap',
+                      })}
+                      {setActivePickerField && (
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="ghost"
+                          onClick={() => {
+                            if (setCoordinates) {
+                              setCoordinates(null);
+                            }
+                            setActivePickerField((prev) =>
+                              prev === 'slLowPrice' ? false : 'slLowPrice'
+                            );
+                          }}
+                          className={
+                            activePickerField === 'slLowPrice'
+                              ? 'bg-primary/10 text-primary h-6 w-6'
+                              : 'h-6 w-6'
+                          }
+                          aria-label="Pick price from chart"
+                          title="Pick price from chart"
+                        >
+                          <Crosshair className="h-4 w-4" />
+                        </Button>
+                      )}
+                    </span>
+                  }
+                />
+                <QuickValueButtons
+                  value={activePricePreset}
+                  onValueChange={(next) => {
+                    const numeric = Number.parseFloat(next);
+                    if (!Number.isNaN(numeric)) {
+                      applyPricePercent(numeric);
                     }
-                    presets={pricePercentPresets}
-                    onApply={applyPricePercent}
-                  />
-                }
-              />
+                  }}
+                  options={pricePresetOptions.map(
+                    ({ value, label }) => ({
+                      value,
+                      label,
+                    })
+                  )}
+                  trailing={
+                    <CustomPercentChip
+                      sign={direction}
+                      currentPercent={
+                        startPrice > 0
+                          ? (Number(slLowPrice) / startPrice - 1) * 100
+                          : NaN
+                      }
+                      presets={pricePercentPresets}
+                      onApply={applyPricePercent}
+                    />
+                  }
+                />
+              </BotFieldManagedFieldset>
+              <BotFieldExtensionPanel path="slLowPrice" />
             </div>
           </SettingsRow>
         )}

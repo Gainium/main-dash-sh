@@ -18,6 +18,11 @@ import { CustomPercentChip } from '@/features/bots/shared/components/CustomPerce
 import { unitAdornment } from '@/features/bots/shared/utils/unit-adornment';
 import { isShortGrid } from '@/features/bots/bot-types/grid/form/positionSide';
 import { useGridForm } from '@/hooks/bots/grid/useGridForm';
+import {
+  BotFieldExtensionPanel,
+  BotFieldExtensionSlot,
+  BotFieldManagedFieldset,
+} from '@/lib/extensions/botFieldExtensions';
 import { useBotFormSelector } from '@/contexts/bots/form/BotFormProvider';
 import { useTradingTerminalUtils } from '@/context/TradingTerminalUtilsContext';
 import type { BotFormAlert } from '@/types/bots/form';
@@ -225,111 +230,119 @@ export const GridTakeProfitSettings: React.FC = () => {
           <SettingsRow
             name="Take profit (%)"
             tooltip="Trigger when unrealised returns reach the selected percentage."
+            trailing={<BotFieldExtensionSlot path="tpPerc" />}
           >
             <div className="space-y-xs">
-              <NumberInput
-                id="grid-tp-percentage"
-                value={tpPerc ?? ''}
-                onChange={(value) =>
-                  updateFormData(
-                    'tpPerc',
-                    typeof value === 'string' ? value : value.toString()
-                  )
-                }
-                placeholder="Profit target in percentage"
-                showControls={false}
-                endAdornment={unitAdornment('%', { size: 'sm' })}
-              />
-              <QuickValueButtons
-                value={`${tpPerc ?? ''}`}
-                onValueChange={(next) => {
-                  const numeric = Number.parseFloat(next);
-                  if (!Number.isNaN(numeric)) {
-                    applyPercentPreset(numeric);
+              <BotFieldManagedFieldset path="tpPerc" className="space-y-xs">
+                <NumberInput
+                  id="grid-tp-percentage"
+                  value={tpPerc ?? ''}
+                  onChange={(value) =>
+                    updateFormData(
+                      'tpPerc',
+                      typeof value === 'string' ? value : value.toString()
+                    )
                   }
-                }}
-                options={percentagePresets}
-              />
+                  placeholder="Profit target in percentage"
+                  showControls={false}
+                  endAdornment={unitAdornment('%', { size: 'sm' })}
+                />
+                <QuickValueButtons
+                  value={`${tpPerc ?? ''}`}
+                  onValueChange={(next) => {
+                    const numeric = Number.parseFloat(next);
+                    if (!Number.isNaN(numeric)) {
+                      applyPercentPreset(numeric);
+                    }
+                  }}
+                  options={percentagePresets}
+                />
+              </BotFieldManagedFieldset>
+              <BotFieldExtensionPanel path="tpPerc" />
             </div>
           </SettingsRow>
         ) : (
           <SettingsRow
             name={`Take profit price (${quoteAsset || 'quote'})`}
             tooltip="Close the bot once the market reaches the specified price."
+            trailing={<BotFieldExtensionSlot path="tpTopPrice" />}
           >
             <div className="space-y-xs">
-              <NumberInput
-                id="grid-tp-price"
-                value={tpTopPrice ?? ''}
-                onChange={(value) =>
-                  updateFormData(
-                    'tpTopPrice',
-                    typeof value === 'string' ? value : value.toString()
-                  )
-                }
-                placeholder="Target price"
-                showControls={false}
-                endAdornment={
-                  <span className="inline-flex items-center gap-2">
-                    {unitAdornment(quoteAsset ?? 'quote', {
-                      size: 'sm',
-                      className: 'whitespace-nowrap',
-                    })}
-                    {setActivePickerField && (
-                      <Button
-                        type="button"
-                        size="icon"
-                        variant="ghost"
-                        onClick={() => {
-                          if (setCoordinates) {
-                            setCoordinates(null);
-                          }
-                          setActivePickerField((prev) =>
-                            prev === 'tpTopPrice' ? false : 'tpTopPrice'
-                          );
-                        }}
-                        className={
-                          activePickerField === 'tpTopPrice'
-                            ? 'bg-primary/10 text-primary h-6 w-6'
-                            : 'h-6 w-6'
-                        }
-                        aria-label="Pick price from chart"
-                        title="Pick price from chart"
-                      >
-                        <Crosshair className="h-4 w-4" />
-                      </Button>
-                    )}
-                  </span>
-                }
-              />
-
-              <QuickValueButtons
-                value={activePricePreset}
-                onValueChange={(next) => {
-                  const numeric = Number.parseFloat(next);
-                  if (!Number.isNaN(numeric)) {
-                    applyPricePercent(numeric);
+              <BotFieldManagedFieldset path="tpTopPrice" className="space-y-xs">
+                <NumberInput
+                  id="grid-tp-price"
+                  value={tpTopPrice ?? ''}
+                  onChange={(value) =>
+                    updateFormData(
+                      'tpTopPrice',
+                      typeof value === 'string' ? value : value.toString()
+                    )
                   }
-                }}
-                options={pricePresetOptions.map(
-                  ({ value, label }) => ({
-                    value,
-                    label,
-                  })
-                )}
-                trailing={
-                  <CustomPercentChip
-                    sign={direction}
-                    currentPercent={
-                      startPrice > 0
-                        ? (Number(tpTopPrice) / startPrice - 1) * 100
-                        : NaN
+                  placeholder="Target price"
+                  showControls={false}
+                  endAdornment={
+                    <span className="inline-flex items-center gap-2">
+                      {unitAdornment(quoteAsset ?? 'quote', {
+                        size: 'sm',
+                        className: 'whitespace-nowrap',
+                      })}
+                      {setActivePickerField && (
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="ghost"
+                          onClick={() => {
+                            if (setCoordinates) {
+                              setCoordinates(null);
+                            }
+                            setActivePickerField((prev) =>
+                              prev === 'tpTopPrice' ? false : 'tpTopPrice'
+                            );
+                          }}
+                          className={
+                            activePickerField === 'tpTopPrice'
+                              ? 'bg-primary/10 text-primary h-6 w-6'
+                              : 'h-6 w-6'
+                          }
+                          aria-label="Pick price from chart"
+                          title="Pick price from chart"
+                        >
+                          <Crosshair className="h-4 w-4" />
+                        </Button>
+                      )}
+                    </span>
+                  }
+                />
+
+                <QuickValueButtons
+                  value={activePricePreset}
+                  onValueChange={(next) => {
+                    const numeric = Number.parseFloat(next);
+                    if (!Number.isNaN(numeric)) {
+                      applyPricePercent(numeric);
                     }
-                    presets={pricePercentPresets}
-                    onApply={applyPricePercent}
-                  />
-                }
-              />
+                  }}
+                  options={pricePresetOptions.map(
+                    ({ value, label }) => ({
+                      value,
+                      label,
+                    })
+                  )}
+                  trailing={
+                    <CustomPercentChip
+                      sign={direction}
+                      currentPercent={
+                        startPrice > 0
+                          ? (Number(tpTopPrice) / startPrice - 1) * 100
+                          : NaN
+                      }
+                      presets={pricePercentPresets}
+                      onApply={applyPricePercent}
+                    />
+                  }
+                />
+              </BotFieldManagedFieldset>
+              <BotFieldExtensionPanel path="tpTopPrice" />
             </div>
           </SettingsRow>
         )}
