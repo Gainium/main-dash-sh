@@ -769,8 +769,14 @@ const BotCardComponent: React.FC</* BotCardComponentProps */ BotCardProps> = ({
                       {((bot as Bot).transactionsCount?.buy || 0) +
                         ((bot as Bot).transactionsCount?.sell || 0)}
                     </div>
-                    <div className="text-muted-foreground text-xs">
-                      Total Buy + Sell
+                    {/* Up = sells filled as the price rose, down = buys
+                        filled as it fell. */}
+                    <div
+                      className="text-muted-foreground text-xs tabular-nums"
+                      title={`${(bot as Bot).transactionsCount?.sell || 0} sells (price up) · ${(bot as Bot).transactionsCount?.buy || 0} buys (price down)`}
+                    >
+                      ↑ {(bot as Bot).transactionsCount?.sell || 0} · ↓{' '}
+                      {(bot as Bot).transactionsCount?.buy || 0}
                     </div>
                   </div>
                   <div className="min-w-0">
