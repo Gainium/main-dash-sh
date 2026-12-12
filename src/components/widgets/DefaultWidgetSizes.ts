@@ -83,6 +83,7 @@ export const BREAKPOINT_CONFIGURATIONS: BreakpointConfigurations = {
       'portfolio-performance-analysis': { w: 6, h: 7 },
       'portfolio-exchange-distribution': { w: 6, h: 7 },
       'coin-chart': { w: 6, h: 7 },
+      'treemap-deals': { w: 6, h: 4 },
       'marketcap-prices': { w: 6, h: 7 },
       // New: Fear & Greed Index
       'fear-greed-index': { w: 4, h: 6 },
@@ -164,6 +165,7 @@ export const BREAKPOINT_CONFIGURATIONS: BreakpointConfigurations = {
       'portfolio-performance-analysis': { w: 6, h: 7 },
       'portfolio-exchange-distribution': { w: 6, h: 7 },
       'coin-chart': { w: 6, h: 7 },
+      'treemap-deals': { w: 6, h: 4 },
       'marketcap-prices': { w: 6, h: 7 },
       // New: Fear & Greed Index
       'fear-greed-index': { w: 4, h: 6 },
@@ -239,6 +241,7 @@ export const BREAKPOINT_CONFIGURATIONS: BreakpointConfigurations = {
       'portfolio-performance-analysis': { w: 6, h: 7 },
       'portfolio-exchange-distribution': { w: 6, h: 7 },
       'coin-chart': { w: 6, h: 7 },
+      'treemap-deals': { w: 6, h: 4 },
       'marketcap-prices': { w: 6, h: 7 },
       // New: Fear & Greed Index
       'fear-greed-index': { w: 6, h: 7 },
@@ -309,6 +312,7 @@ export const BREAKPOINT_CONFIGURATIONS: BreakpointConfigurations = {
       'portfolio-performance-analysis': { w: 12, h: 7 },
       'portfolio-exchange-distribution': { w: 12, h: 7 },
       'coin-chart': { w: 12, h: 7 },
+      'treemap-deals': { w: 12, h: 5 },
       'marketcap-prices': { w: 12, h: 7 },
       // New: Fear & Greed Index
       'fear-greed-index': { w: 12, h: 7 },
@@ -379,6 +383,7 @@ export const BREAKPOINT_CONFIGURATIONS: BreakpointConfigurations = {
       'portfolio-performance-analysis': { w: 12, h: 7 },
       'portfolio-exchange-distribution': { w: 12, h: 7 },
       'coin-chart': { w: 12, h: 7 },
+      'treemap-deals': { w: 12, h: 5 },
       'marketcap-prices': { w: 12, h: 7 },
       // New: Fear & Greed Index
       'fear-greed-index': { w: 12, h: 7 },
@@ -583,6 +588,13 @@ export const DEFAULT_WIDGET_SIZES: DefaultWidgetSizesConfig = {
     ],
   },
 
+  'treemap-deals': {
+    lg: BREAKPOINT_CONFIGURATIONS.lg.widgetSizes['treemap-deals'],
+    md: BREAKPOINT_CONFIGURATIONS.md.widgetSizes['treemap-deals'],
+    sm: BREAKPOINT_CONFIGURATIONS.sm.widgetSizes['treemap-deals'],
+    xs: BREAKPOINT_CONFIGURATIONS.xs.widgetSizes['treemap-deals'],
+    xxs: BREAKPOINT_CONFIGURATIONS.xxs.widgetSizes['treemap-deals'],
+  },
   'coin-chart': {
     lg: BREAKPOINT_CONFIGURATIONS.lg.widgetSizes['coin-chart'],
     md: BREAKPOINT_CONFIGURATIONS.md.widgetSizes['coin-chart'],

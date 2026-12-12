@@ -1136,6 +1136,8 @@ const EnhancedPortfolioBalances: React.FC<EnhancedBalanceTableProps> = ({
             enableSorting={true}
             sorting={isSortingLoaded ? sorting : []}
             onSortingChange={isSortingLoaded ? setSorting : () => {}}
+            enableCardView={true}
+            mobileDefaultView="cards"
             showPagination={showPagination}
             className="h-full"
             emptyMessage="No portfolio data found."

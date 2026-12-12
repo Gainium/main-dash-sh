@@ -1152,6 +1152,12 @@ interface DataTableProps<TData, TValue> {
   prioritizeViewToggle?: boolean;
   defaultView?: 'table' | 'cards';
   /**
+   * View a phone-width screen (< 768 px) opens in, in place of `defaultView`,
+   * until the user picks one with the toggle. Lets a wide table start as cards
+   * on a phone and stay a table on desktop.
+   */
+  mobileDefaultView?: 'table' | 'cards';
+  /**
    * Component used to render each row in card view.
    *
    * IMPORTANT: This must be a STABLE reference — defined outside the render
@@ -2180,30 +2186,54 @@ const RowCard = <TData,>({
   if (CardComponent) {
     return <CardComponent key={row.id} item={row.original} index={index} />;
   }
-  // Fallback card if no CardComponent provided
+  // Fallback card if no CardComponent provided: the first visible column is
+  // the card's heading, every other visible column a label / value row, so
+  // the card carries the same data as the table row (a hidden column stays
+  // hidden). Selection and actions columns are left out of the rows; actions
+  // sit at the bottom of the card.
+  const cells = row.getVisibleCells();
+  const headerLabel = (cell: (typeof cells)[number]) => {
+    const header = cell.column.columnDef.header;
+    return typeof header === 'string' ? header : cell.column.id;
+  };
+  const isUtility = (id: string) => id === 'select' || id === 'actions';
+  const [headCell, ...restCells] = cells.filter(
+    (cell) => !isUtility(cell.column.id)
+  );
+  const actionsCell = cells.find((cell) => cell.column.id === 'actions');
   return (
     <Card
       key={row.id}
       position={1}
       className="border border-border rounded-lg gap-2 py-2"
     >
-      <div className="space-y-2">
-        {row
-          .getVisibleCells()
-          .slice(0, 5)
-          .map((cell) => (
-            <div key={cell.id} className="text-sm">
-              <span className="font-medium text-muted-foreground">
-                {typeof cell.column.columnDef.header === 'string'
-                  ? cell.column.columnDef.header
-                  : cell.column.id}
-                :
-              </span>{' '}
-              <span>
-                {flexRender(cell.column.columnDef.cell, cell.getContext())}
-              </span>
-            </div>
-          ))}
+      <div className="space-y-2 min-w-0">
+        {headCell && (
+          <div className="min-w-0 text-sm">
+            {flexRender(headCell.column.columnDef.cell, headCell.getContext())}
+          </div>
+        )}
+        {restCells.map((cell) => (
+          <div
+            key={cell.id}
+            className="flex items-start justify-between gap-3 text-sm"
+          >
+            <span className="shrink-0 text-xs font-medium uppercase text-muted-foreground">
+              {headerLabel(cell)}
+            </span>
+            <span className="min-w-0 text-right">
+              {flexRender(cell.column.columnDef.cell, cell.getContext())}
+            </span>
+          </div>
+        ))}
+        {actionsCell && (
+          <div className="flex justify-end">
+            {flexRender(
+              actionsCell.column.columnDef.cell,
+              actionsCell.getContext()
+            )}
+          </div>
+        )}
       </div>
     </Card>
   );
@@ -2342,7 +2372,10 @@ function DataTableComponent<TData, TValue>(
       onColumnFiltersVisibilityChange: props.onColumnFiltersVisibilityChange,
       enableCardView: props.enableCardView ?? false,
       prioritizeViewToggle: props.prioritizeViewToggle ?? false,
-      defaultView: props.defaultView ?? 'table',
+      defaultView:
+        (isMobile ? props.mobileDefaultView : undefined) ??
+        props.defaultView ??
+        'table',
       cardComponent: props.cardComponent,
       cardViewBreakpoints: props.cardViewBreakpoints ?? {
         default: 1,
@@ -2378,7 +2411,7 @@ function DataTableComponent<TData, TValue>(
       quickFilterBarStorageKey:
         props.quickFilterBarStorageKey ?? 'quick-filters',
     }),
-    [props]
+    [props, isMobile]
   );
   // Get default column order and visibility.
   // Mirror react-table's own column-ID resolution (table-core `createColumn`):
@@ -5093,8 +5126,10 @@ function DataTableComponent<TData, TValue>(
           </div>
         </div>
       ) : (
-        // Card View
-        <div className="w-full h-full min-h-0 overflow-auto">
+        // Card View. The masonry grid is one gap wider than this box (half a
+        // gap past each edge, so the outer cards line up with it); that
+        // overhang is padding only, so hide it instead of scrolling sideways.
+        <div className="w-full h-full min-h-0 overflow-y-auto overflow-x-hidden">
           {table.getRowModel().rows?.length ? (
             <MasonryLayout
               gap={cardViewGap}
