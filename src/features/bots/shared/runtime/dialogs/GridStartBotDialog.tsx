@@ -35,6 +35,7 @@ import {
   getEstimateGridBalance,
 } from '@/utils/bots/dca/example-orders-core';
 import { math } from '@/utils/math';
+import { resolveGridStartPrices } from './gridStartPrices';
 import { normalizePairKey } from '@/utils/pairs';
 import { PlayCircle } from 'lucide-react';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
@@ -307,21 +308,11 @@ export const GridStartBotDialog: React.FC<GridStartBotDialogProps> = ({
       return;
     }
 
-    const b = bot as Bot | null;
-    const lp =
-      settings.startPrice &&
-      settings.startPrice !== '' &&
-      settings.startPrice !== '0' &&
-      settings.useStartPrice
-        ? +settings.startPrice
-        : latestPrice;
-    const startPrice =
-      settings.startPrice &&
-      settings.startPrice !== '' &&
-      settings.startPrice !== '0' &&
-      settings.useStartPrice
-        ? +settings.startPrice
-        : (b?.initialPrice ?? lp);
+    const { lp, startPrice } = resolveGridStartPrices(
+      settings,
+      (bot as Bot | null)?.initialPrice,
+      latestPrice
+    );
 
     const userBalances = (balances ?? []).filter(
       (b) =>
@@ -364,7 +355,10 @@ export const GridStartBotDialog: React.FC<GridStartBotDialogProps> = ({
     const estimateBalanceNow = getEstimateGridBalance(
       newGrids,
       { ...settings, pair: symbol.pair, name: '' },
-      symbol
+      symbol,
+      undefined,
+      false,
+      startPrice
     ) || {
       base: 0,
       quote: 0,
@@ -443,7 +437,10 @@ export const GridStartBotDialog: React.FC<GridStartBotDialogProps> = ({
       estimateBalanceTotal = getEstimateGridBalance(
         allNewGrids,
         { ...settings, pair: symbol.pair, name: '' },
-        symbol
+        symbol,
+        undefined,
+        false,
+        startPrice
       ) || {
         base: 0,
         quote: 0,

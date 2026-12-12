@@ -3042,7 +3042,8 @@ export function getEstimateGridBalance(
   settings: _BotSettingsCommon,
   symbol: Symbols,
   number?: number,
-  forceSeparate = false
+  forceSeparate = false,
+  initialPrice?: number
 ) {
   const basePrecision = getAssetPrecision(symbol, 'base');
   const grids = _grids
@@ -3137,11 +3138,15 @@ export function getEstimateGridBalance(
     ) || { sell: { qty: 0, qtyQuote: 0 }, buy: { qty: 0, qtyBase: 0 } };
 
     if (useMaxGrids) {
+      // Sized from the same anchor as `grids`, as the legacy dashboard does:
+      // without it the rebuild anchors at 0 and every level is the exchange
+      // minimum.
       const maxGrids = createGridBotOrders(
         {
           all: true,
           nosplice: false,
           withoutErrorCheck: true,
+          initialPrice,
         },
         {
           ...defaultContext,
