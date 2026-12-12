@@ -135,6 +135,38 @@ export const botQueries = {
     const variables = { input };
     return { query, variables };
   },
+  /**
+   * A bot's orders with only the fields a card chart draws: the open orders'
+   * levels, or the latest fills (newest first).
+   */
+  getBotOrderLevels: (input: {
+    id: string;
+    type: BotTypesEnum;
+    status: 'NEW' | 'FILLED';
+    pageSize: number;
+    shareId?: string;
+  }) => {
+    const query = `query getBotOrders($input: getBotOrdersInput!) {
+      getBotOrders(input: $input) {
+        status
+        reason
+        data {
+          orders {
+            clientOrderId
+            side
+            status
+            price
+            origQty
+            executedQty
+            updateTime
+          }
+          total
+        }
+      }
+    }`;
+    const variables = { input: { ...input, page: 0 } };
+    return { query, variables };
+  },
   moveGridToTerminal: (input: { gridId: string }) => {
     const query = `mutation moveGridToTerminal($input: moveGridToTerminalInput!) {
       moveGridToTerminal(input: $input) {

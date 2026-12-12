@@ -28,6 +28,10 @@ import { useBotActions } from '../../hooks/useBotActions';
 import { botKindFromType, toBotRef } from '@/features/bots/actions/botRef';
 import { useLongPressMenu } from '../../hooks/useLongPressMenu';
 import { useChartColors } from '../../hooks/useChartColors';
+import {
+  GridBotChart,
+  type GridBotChartBot,
+} from './GridBotChart';
 import { useBotPositionEntries } from '@/hooks/useSinglePosition';
 import { positionUsageRing } from '@/lib/singlePosition/singlePosition';
 import logger from '../../lib/loggerInstance';
@@ -377,6 +381,27 @@ const BotCardComponent: React.FC</* BotCardComponentProps */ BotCardProps> = ({
     () => bot.annualizedReturn || 0,
     [bot.annualizedReturn]
   );
+  // What the grid chart reads from a grid bot (the list rows carry the whole
+  // bot record).
+  const gridChartBot = useMemo<GridBotChartBot | null>(() => {
+    if (bot.type !== 'grid') return null;
+    const g = bot as Bot & { symbol?: { symbol?: string } | string };
+    const pair =
+      g.settings?.pair ||
+      (typeof g.symbol === 'string' ? g.symbol : g.symbol?.symbol) ||
+      '';
+    if (!pair || !g.exchange) return null;
+    return {
+      id: g._id ?? bot.id,
+      exchange: g.exchange,
+      pair,
+      created: g.created,
+      status: g.status,
+      lastPrice: g.lastPrice,
+      settings: g.settings ?? {},
+    };
+  }, [bot]);
+
   const hasEquityData = useMemo(
     () => Boolean(equityChartData && equityChartData.length > 0),
     [equityChartData]
@@ -422,7 +447,7 @@ const BotCardComponent: React.FC</* BotCardComponentProps */ BotCardProps> = ({
         whileHover="hover"
         whileTap="tap"
         variants={cardHoverVariants}
-        className={`p-0 cursor-pointer bg-transparent border-none rounded-lg group shadow-none transition-colors duration-200 min-h-[120px] touch-manipulation ${
+        className={`p-0 cursor-pointer bg-transparent border-none rounded-lg group group/card shadow-none transition-colors duration-200 min-h-[120px] touch-manipulation ${
           isSelected ? 'ring-2 ring-primary/20' : 'hover:bg-accent/5'
         }`}
         // allow the card's scale and shadow to overflow, so hover grow shows properly
@@ -648,7 +673,11 @@ const BotCardComponent: React.FC</* BotCardComponentProps */ BotCardProps> = ({
               </div>
             )}
 
-            {/* Equity Chart - Using bot-specific profit data (hidden for Grid bots) */}
+            {/* Grid bots: the pair's candles with the grid's lines. Other
+                bots: the equity chart from their profit data. */}
+            {bot.type === 'grid' && gridChartBot && (
+              <GridBotChart bot={gridChartBot} />
+            )}
             {bot.type !== 'grid' && (
               <div className="mb-6 h-16 relative" style={{ minHeight: '64px' }}>
                 {hasEquityData ? (
@@ -975,8 +1004,12 @@ export const BotCard = React.memo(BotCardBase, (prevProps, nextProps) => {
   const loadedPricesChanged =
     prevProps.item.loadedPrices !== nextProps.item.loadedPrices ||
     prevProps.item.unPnlPending !== nextProps.item.unPnlPending;
+  // A grid's range and TP / SL are lines on its chart: redraw on an edit.
+  const settingsChanged =
+    (prevProps.item as Bot).settings !== (nextProps.item as Bot).settings;
 
   if (
+    settingsChanged ||
     statusChanged ||
     profitChanged ||
     usageChanged ||

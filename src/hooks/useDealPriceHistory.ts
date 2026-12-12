@@ -87,7 +87,9 @@ export function dealZoomWindows(ageMs: number): number[] {
  *   `now` point keeps the line's end current in between).
  */
 export function useDealPriceHistory(
-  trade: TransformedTrade,
+  /** The deal, or anything with a pair, an exchange and a start time (a grid
+   *  bot's chart covers its life the same way). */
+  trade: Pick<TransformedTrade, 'symbol' | 'exchange' | 'created'>,
   currentPrice: number | null,
   { zoom = 0, enabled = true }: { zoom?: number; enabled?: boolean } = {}
 ): {
