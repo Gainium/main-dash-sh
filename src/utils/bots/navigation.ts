@@ -94,6 +94,19 @@ export function buildBotViewRouteFromType(
   return `/bot/view/${botId}`;
 }
 
+/**
+ * Append the deal deep link the bot drawer opens on load (`?tab=deals&dealId=`),
+ * so a route to the bot lands on that deal's details, not only the bot.
+ */
+export function withDealDeepLink(
+  route: string,
+  dealId: string | null | undefined
+): string {
+  if (!dealId) return route;
+  const query = new URLSearchParams({ tab: 'deals', dealId });
+  return `${route}?${query.toString()}`;
+}
+
 export function buildBotEditRoute(
   botTypeId: string | null | undefined,
   botId: string | null | undefined

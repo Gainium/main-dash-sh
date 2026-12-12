@@ -13,7 +13,10 @@ import {
   transformDealToTrade,
   type TransformedTrade,
 } from '@/types/dcaDeal';
-import { buildBotViewRouteFromType } from '@/utils/bots/navigation';
+import {
+  buildBotViewRouteFromType,
+  withDealDeepLink,
+} from '@/utils/bots/navigation';
 import { type ColumnDef } from '@tanstack/react-table';
 import React, { useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -215,7 +218,12 @@ const TopDeals: React.FC<TopDealsProps> = ({
   const handleOpenBot = useCallback(
     (trade: TransformedTrade) => {
       if (!trade.botId) return;
-      navigate(buildBotViewRouteFromType(trade.type, trade.botId));
+      navigate(
+        withDealDeepLink(
+          buildBotViewRouteFromType(trade.type, trade.botId),
+          trade.id
+        )
+      );
     },
     [navigate]
   );

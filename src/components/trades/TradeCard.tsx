@@ -24,7 +24,10 @@ import { useInViewOnce } from '@/hooks/useInViewOnce';
 import { cn, formatTradingPair } from '@/lib/utils';
 import { BotTypesEnum } from '@/types';
 import type { TransformedTrade } from '@/types/dcaDeal';
-import { buildBotViewRoute } from '@/utils/bots/navigation';
+import {
+  buildBotViewRoute,
+  withDealDeepLink,
+} from '@/utils/bots/navigation';
 import { formatNumber } from '@/utils/numberFormatter';
 import { useReportingCurrency } from '@/hooks/useReportingCurrency';
 import {
@@ -1093,7 +1096,10 @@ const EnhancedCard = React.memo(
                   onClick={(e) => {
                     e.stopPropagation();
                     window.open(
-                      buildBotViewRoute(botTypeForChip, trade.botId),
+                      withDealDeepLink(
+                        buildBotViewRoute(botTypeForChip, trade.botId),
+                        trade.id
+                      ),
                       '_blank'
                     );
                   }}
@@ -1886,7 +1892,10 @@ const SimpleCard = React.memo(
                       onClick={(e) => {
                         e.stopPropagation();
                         window.open(
-                          buildBotViewRoute(botTypeForChip, trade.botId),
+                          withDealDeepLink(
+                            buildBotViewRoute(botTypeForChip, trade.botId),
+                            trade.id
+                          ),
                           '_blank'
                         );
                       }}
