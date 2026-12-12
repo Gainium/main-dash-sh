@@ -2,6 +2,7 @@ import { useMutation } from '@tanstack/react-query';
 import { GraphQLClient, type ReturnResult } from '@/lib/api';
 import GraphQlQuery from '@/lib/api/GraphQLQueries';
 import { logger } from '@/lib/loggerInstance';
+import { getAuthCaptchaToken } from '@/lib/turnstile';
 
 export interface RequestPasswordResetInput {
   email: string;
@@ -28,13 +29,20 @@ export function useRequestPasswordReset() {
         import.meta.env['VITE_API_ENDPOINT'] || 'http://localhost:4000';
       const client = new GraphQLClient(endpoint);
 
+      // Cloud: Cloudflare Turnstile token, checked by the server before it
+      // sends any email. Undefined on self-hosted.
+      const captchaToken = await getAuthCaptchaToken();
       const { query, variables } = GraphQlQuery.requestPasswordReset(input);
 
       logger.info('Requesting password reset', { email: input.email });
 
       const result = await client.request<{
         requestPasswordReset: ReturnResult<unknown>;
-      }>(query, variables);
+      }>(
+        query,
+        variables,
+        captchaToken ? { headers: { 'x-captcha-token': captchaToken } } : undefined
+      );
 
       if (result.requestPasswordReset.status !== 'OK') {
         throw new Error(

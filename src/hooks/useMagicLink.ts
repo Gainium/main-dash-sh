@@ -2,6 +2,7 @@ import { useMutation } from '@tanstack/react-query';
 import { GraphQLClient, type ReturnResult } from '@/lib/api';
 import GraphQlQuery from '@/lib/api/GraphQLQueries';
 import { logger } from '@/lib/loggerInstance';
+import { getAuthCaptchaToken } from '@/lib/turnstile';
 
 export interface RequestMagicLinkInput {
   email: string;
@@ -34,13 +35,20 @@ export function useRequestMagicLink() {
         import.meta.env['VITE_API_ENDPOINT'] || 'http://localhost:4000';
       const client = new GraphQLClient(endpoint);
 
+      // Cloud: Cloudflare Turnstile token, checked by the server before it
+      // sends any email. Undefined on self-hosted.
+      const captchaToken = await getAuthCaptchaToken();
       const { query, variables } = GraphQlQuery.requestMagicLink(input);
 
       logger.info('Requesting magic link', { email: input.email });
 
       const result = await client.request<{
         requestMagicLink: ReturnResult<unknown>;
-      }>(query, variables);
+      }>(
+        query,
+        variables,
+        captchaToken ? { headers: { 'x-captcha-token': captchaToken } } : undefined
+      );
 
       if (result.requestMagicLink.status !== 'OK') {
         throw new Error(

@@ -42,6 +42,8 @@ export interface GraphQLRequestOptions {
   // request rejects with a GraphQLTimeoutError. Omitted = no client timeout
   // (default for queries; long-running reads must not be capped here).
   timeoutMs?: number;
+  // Extra request headers (e.g. the bot-check token on sign-in requests).
+  headers?: Record<string, string>;
 }
 
 // Default client-side timeout for interactive dashboard reads routed through
@@ -465,6 +467,8 @@ export class GraphQLClient {
       headers['paper-context'] = String(this.paperContext);
       logger.debug('Using paper context', { paperContext: this.paperContext });
     }
+
+    if (options?.headers) Object.assign(headers, options.headers);
 
     // Create request signature for deduplication
     const requestSignature = createRequestSignature(query, variables, headers);
