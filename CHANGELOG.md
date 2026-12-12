@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.150.3] - 2026-12-12
+
+### Fixed
+
+- Grid bot form chart sizes each level from the Investment instead of the exchange minimum
+
 ## [2.150.2] - 2026-12-12
 
 ### Fixed
