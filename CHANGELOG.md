@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.151.4] - 2026-12-12
+
+### Fixed
+
+- Clicking a deal in Top Deals, or a deal card's open-in-new-tab button, now opens the bot with that deal's details, not only the bot
+
 ## [2.151.3] - 2026-12-12
 
 ### Changed
