@@ -2,6 +2,7 @@ import {
   computeDealUnrealizedPnlFromPrices,
   serverDealUnrealizedPnl,
 } from '@/lib/utils/dealUnrealizedPnl';
+import type { ExitSettings } from '@/utils/trades/projectExitLevels';
 import { tradeProfitFace } from '@/utils/bots/reportingProfit';
 import {
   calculateComboRangeBasis,
@@ -176,6 +177,9 @@ export type TransformedTrade = DealPositionValue & {
   /** Combo deals: the denominator of main-app's drawdown / run-up %, when it
    * differs from `cost` (max usage on the full TP basis). */
   rangeBasis?: number;
+  /** The deal's TP / SL settings, to place a bot-managed TP or SL (one that
+   * is not an exchange order) — see `projectExitLevels`. */
+  exitSettings?: ExitSettings;
   value?: number;
   size?: number;
   usagePercentage?: number;
@@ -456,6 +460,7 @@ export const transformDealToTrade = (
     initialPrice: deal.initialPrice || 0,
     entryPrice: deal.initialPrice || deal.avgPrice || 0,
     pnl: profit.totalUsd || 0,
+    exitSettings: deal.settings as ExitSettings,
     rangeBasis: combo
       ? calculateComboRangeBasis(
           {

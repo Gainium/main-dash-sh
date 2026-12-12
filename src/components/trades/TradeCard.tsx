@@ -14,6 +14,10 @@ import {
   roiAtPrice,
   type RangeLevel,
 } from '@/utils/trades/pnlRangeLevels';
+import {
+  projectComboExitRoi,
+  projectDcaExitLevels,
+} from '@/utils/trades/projectExitLevels';
 import { DealFillMarker } from '@/components/trades/DealFillMarker';
 import { useChartFillMarkerStore } from '@/stores/chartFillMarkerStore';
 import { useInViewOnce } from '@/hooks/useInViewOnce';
@@ -30,6 +34,7 @@ import {
 import { formatPairPrice } from '@/utils/formatters';
 import { extractPairAssets, findTradingPair } from '@/utils/pairs';
 import { useTradingPairsDataStore } from '@/stores/tradingPairsDataStore';
+import { useUserFeesStore } from '@/stores/userFeesStore';
 import {
   deriveExitLevels,
   deriveTradeLevels,
@@ -581,11 +586,76 @@ const EnhancedCard = React.memo(
 
     // Reference lines derived from the deal's live open orders, each tagged
     // with the order side that produced it.
-    const { topLine, topSide, topName, bottomLine, bottomSide, bottomName } =
-      useMemo(
+    const orderLevels = useMemo(
       () => deriveTradeLevels(trade, orders, currentPrice ?? null),
       [trade, orders, currentPrice]
     );
+    // The deal's TP / SL orders, wherever they sit (the bar shows them).
+    const exitLevels = useMemo(
+      () => deriveExitLevels(trade, orders, currentPrice ?? null),
+      [trade, orders, currentPrice]
+    );
+    const isComboTrade = trade.type === 'Combo' || trade.type === 'Hedge Combo';
+    // The user's taker fee on this pair, which the engine adds to a TP / SL.
+    const exitFee = useUserFeesStore(
+      (st) =>
+        st.getFee(
+          trade.exchangeUUID ?? '',
+          typeof trade.symbol === 'string' ? trade.symbol : trade.symbol?.symbol
+        )?.taker ?? 0
+    );
+    // A TP / SL the bot keeps itself, with no exchange order (a market or
+    // split close, most stop losses): placed from the deal's settings.
+    const projectedExit = useMemo(() => {
+      if (!trade.active || isComboTrade || trade.type === 'Grid') return {};
+      const p = projectDcaExitLevels({
+        settings: trade.exitSettings,
+        avgPrice: Number(trade.avgPrice) || 0,
+        initialPrice: trade.initialPrice ?? null,
+        currentPrice: currentPrice ?? null,
+        isLong: isLongTrade,
+        fee: exitFee,
+      });
+      return {
+        ...(exitLevels.TP || p.tp === undefined ? {} : { tp: p.tp }),
+        ...(exitLevels.SL || p.sl === undefined ? {} : { sl: p.sl }),
+      };
+    }, [
+      trade.active,
+      isComboTrade,
+      trade.type,
+      trade.exitSettings,
+      trade.avgPrice,
+      trade.initialPrice,
+      exitFee,
+      currentPrice,
+      isLongTrade,
+      exitLevels,
+    ]);
+    // A bot-managed TP / SL takes a side of the chart only when no order line
+    // is there: a DCA order next to the price stays the line, and the level
+    // still shows on the Worst/Best bar.
+    const { topLine, topSide, topName, bottomLine, bottomSide, bottomName } =
+      useMemo(() => {
+        const l = { ...orderLevels };
+        const exitSide = isLongTrade ? 'SELL' : 'BUY';
+        const [above, below] = isLongTrade
+          ? [projectedExit.tp, projectedExit.sl]
+          : [projectedExit.sl, projectedExit.tp];
+        const aboveName = isLongTrade ? 'TP' : 'SL';
+        const belowName = isLongTrade ? 'SL' : 'TP';
+        if (above !== undefined && l.topLine === undefined) {
+          l.topLine = above;
+          l.topSide = exitSide;
+          l.topName = aboveName;
+        }
+        if (below !== undefined && l.bottomLine === undefined) {
+          l.bottomLine = below;
+          l.bottomSide = exitSide;
+          l.bottomName = belowName;
+        }
+        return l;
+      }, [orderLevels, projectedExit, isLongTrade]);
 
     // Colour each line by ORDER SIDE: SELL = red, BUY = green. (TP/SL on a long
     // are sells -> red; DCA buys -> green. Works for shorts too.)
@@ -922,34 +992,46 @@ const EnhancedCard = React.memo(
     ]);
     // The open TP and SL as P/L % on the Worst/Best bar's own basis, moved
     // from the live P/L by the price distance (open deals only).
-    const exitLevels = useMemo(
-      () => deriveExitLevels(trade, orders, currentPrice ?? null),
-      [trade, orders, currentPrice]
-    );
     const rangeLevels = useMemo<RangeLevel[]>(() => {
       if (isClosedDeal || typeof currentPrice !== 'number') return [];
       const out: RangeLevel[] = [];
+      // A combo closes when its own P&L reaches the TP / SL %: the bar's %.
+      const comboRoi = isComboTrade
+        ? projectComboExitRoi(trade.exitSettings)
+        : {};
+      // An exit closes the position: a sell on a long, a buy on a short.
+      const exitSide = isLongTrade ? 'SELL' : 'BUY';
       for (const name of ['TP', 'SL'] as const) {
         const level = exitLevels[name];
-        if (!level) continue;
-        const roi = roiAtPrice({
-          price: level.price,
-          current: currentPrice,
-          currentRoi: rangeRoi,
-          positionSize,
-          basis: trade.rangeBasis || investedAmount || 0,
-          isLong: isLongTrade,
-        });
+        const key = name === 'TP' ? 'tp' : 'sl';
+        const price = level?.price ?? projectedExit[key];
+        const roi =
+          price !== undefined
+            ? roiAtPrice({
+                price,
+                current: currentPrice,
+                currentRoi: rangeRoi,
+                positionSize,
+                basis: trade.rangeBasis || investedAmount || 0,
+                isLong: isLongTrade,
+              })
+            : (comboRoi[key] ?? null);
+        if (roi === null) continue;
         // Coloured like its line on the chart: by order side.
         const color =
-          level.side === 'SELL' ? colors.destructive : colors.success;
-        if (roi !== null) out.push({ name, roi, color });
+          (level?.side ?? exitSide) === 'SELL'
+            ? colors.destructive
+            : colors.success;
+        out.push({ name, roi, color });
       }
       return out;
     }, [
       isClosedDeal,
       currentPrice,
       exitLevels,
+      projectedExit,
+      isComboTrade,
+      trade.exitSettings,
       rangeRoi,
       positionSize,
       trade.rangeBasis,

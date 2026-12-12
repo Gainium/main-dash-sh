@@ -6,6 +6,7 @@
  * feed the exact same widget with the exact same per-deal shape — keeping the
  * two "Deals" tabs in lock-step instead of drifting two near-identical copies.
  */
+import type { ExitSettings } from '@/utils/trades/projectExitLevels';
 import { tpSLConfig } from '@/utils/bots/dca/tpSlConfig';
 import { computeCompoundBreakdown } from '@/lib/utils/compoundBreakdown';
 import {
@@ -188,6 +189,8 @@ export function dcaDealToOpenTrade(deal: DCADeals) {
       deal.levels?.all > 0
         ? (deal.levels.complete / deal.levels.all) * 100
         : 0,
+    // Where a bot-managed TP / SL sits (see `projectExitLevels`).
+    exitSettings: deal.settings as ExitSettings,
     takeProfitConfig: deal.settings ? tpSLConfig(deal.settings, 'tp') : '-',
     stopLossConfig: deal.settings ? tpSLConfig(deal.settings, 'sl') : '-',
     initialBalances: deal.initialBalances,

@@ -9,6 +9,7 @@
  * `botNameFallback` resolves the bot name when a closed combo deal comes back
  * without `botName` populated — the page passes a lookup into its loaded bots.
  */
+import type { ExitSettings } from '@/utils/trades/projectExitLevels';
 import { tpSLConfig } from '@/utils/bots/dca/tpSlConfig';
 import { computeCompoundBreakdown } from '@/lib/utils/compoundBreakdown';
 import {
@@ -181,6 +182,8 @@ export function comboDealToOpenTrade(
       deal.levels?.all > 0
         ? (deal.levels.complete / deal.levels.all) * 100
         : 0,
+    // Where a bot-managed TP / SL sits (see `projectExitLevels`).
+    exitSettings: deal.settings as ExitSettings,
     takeProfitConfig: deal.settings ? tpSLConfig(deal.settings, 'tp', true) : '-',
     stopLossConfig: deal.settings ? tpSLConfig(deal.settings, 'sl', true) : '-',
     initialBalances: deal.initialBalances,
