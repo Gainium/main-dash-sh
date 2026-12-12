@@ -10,7 +10,8 @@
 
 export type Mode = 'cloud' | 'sh';
 
-const raw = (import.meta.env['VITE_MODE'] ?? 'sh') as string;
+// `?.`: outside Vite (the Playwright unit runner) import.meta.env is undefined.
+const raw = (import.meta.env?.['VITE_MODE'] ?? 'sh') as string;
 
 export const MODE: Mode = raw === 'cloud' ? 'cloud' : 'sh';
 export const IS_CLOUD = MODE === 'cloud';
