@@ -1,17 +1,56 @@
 import type { OrderData } from '@/types';
 import type { TransformedTrade } from '@/types/dcaDeal';
+import { isRoaOrder } from '@/utils/mapOrderName';
 
 export type OrderSide = 'SELL' | 'BUY';
+
+/** Short name drawn on a level line, from the order that set it. */
+export type LevelName = 'TP' | 'SL' | 'DCA' | 'ADD' | 'REDUC' | 'GRID' | 'BASE';
+
+/** What kind of order a level line comes from; undefined when unknown. */
+export function levelName(
+  order: Pick<
+    OrderData,
+    'typeOrder' | 'sl' | 'reduceFundsId' | 'addFundsId' | 'clientOrderId'
+  >
+): LevelName | undefined {
+  if (order.reduceFundsId) return 'REDUC';
+  if (
+    order.addFundsId ||
+    (order.typeOrder === 'dealRegular' &&
+      order.clientOrderId &&
+      isRoaOrder(order.clientOrderId))
+  ) {
+    return 'ADD';
+  }
+  if (order.sl || order.typeOrder === 'stop') return 'SL';
+  switch (order.typeOrder) {
+    case 'dealTP':
+      return 'TP';
+    case 'dealRegular':
+      return 'DCA';
+    case 'dealGrid':
+      return 'GRID';
+    case 'dealStart':
+      return 'BASE';
+    default:
+      return undefined;
+  }
+}
 
 export interface TradeLevels {
   /** Upper reference line price (nearest sell at/above current price). */
   topLine?: number;
   /** Order side that produced `topLine` — drives its colour (SELL=red, BUY=green). */
   topSide?: OrderSide;
+  /** What the top line's order is (TP, DCA, GRID…). */
+  topName?: LevelName;
   /** Lower reference line price (a stop, or nearest buy at/below current price). */
   bottomLine?: number;
   /** Order side that produced `bottomLine`. */
   bottomSide?: OrderSide;
+  /** What the bottom line's order is (SL, DCA, TP…). */
+  bottomName?: LevelName;
 }
 
 /**
@@ -63,6 +102,8 @@ export function deriveTradeLevels(
       if (finite(top)) {
         result.topLine = top;
         result.topSide = 'SELL';
+        const order = sells.find((o) => Number(o.price) === top);
+        result.topName = order ? levelName(order) : undefined;
       }
     }
   }
@@ -79,6 +120,7 @@ export function deriveTradeLevels(
     if (finite(slLevel)) {
       result.bottomLine = slLevel;
       result.bottomSide = slOrder.side === 'BUY' ? 'BUY' : 'SELL';
+      result.bottomName = 'SL';
     }
   } else if (buys.length > 0) {
     const buyPrices = buys.map((o) => Number(o.price)).filter(finite);
@@ -91,9 +133,48 @@ export function deriveTradeLevels(
       if (finite(bottom)) {
         result.bottomLine = bottom;
         result.bottomSide = 'BUY';
+        const order = buys.find((o) => Number(o.price) === bottom);
+        result.bottomName = order ? levelName(order) : undefined;
       }
     }
   }
 
   return result;
+}
+
+export interface ExitLevel {
+  price: number;
+  side: OrderSide;
+}
+
+/**
+ * The deal's open take-profit and stop-loss orders, whatever sits nearer to
+ * the price (a combo's grid sells are usually closer than its TP). With
+ * several of one kind (split TP), the one nearest the current price.
+ */
+export function deriveExitLevels(
+  trade: TransformedTrade,
+  orders: OrderData[],
+  currentPrice: number | null
+): { TP?: ExitLevel; SL?: ExitLevel } {
+  const out: { TP?: ExitLevel; SL?: ExitLevel } = {};
+  for (const o of orders) {
+    if (o.dealId !== trade.id) continue;
+    if (o.status !== 'NEW' && o.status !== 'PARTIALLY_FILLED') continue;
+    const name = levelName(o);
+    if (name !== 'TP' && name !== 'SL') continue;
+    const stop = Number(o.stopPrice);
+    const price =
+      name === 'SL' && Number.isFinite(stop) && stop > 0
+        ? stop
+        : Number(o.price);
+    if (!Number.isFinite(price) || price <= 0) continue;
+    const prev = out[name];
+    const dist = (p: number) =>
+      currentPrice !== null ? Math.abs(p - currentPrice) : 0;
+    if (!prev || dist(price) < dist(prev.price)) {
+      out[name] = { price, side: o.side === 'BUY' ? 'BUY' : 'SELL' };
+    }
+  }
+  return out;
 }

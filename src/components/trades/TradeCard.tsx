@@ -1,5 +1,4 @@
 /* eslint-disable spacing/no-hardcoded-font-size */
-import { axisIndexProps, withAxisIndex } from '@/lib/charts/axisIndex';
 import { EditedDealIcon } from '@/components/trades/EditedDealIcon';
 import { DealActionsMenu } from '@/features/deals/actions/DealActionsMenu';
 import { dealRefFromTrade } from '@/features/deals/actions/dealRef';
@@ -7,6 +6,17 @@ import { useChartColors } from '@/hooks/useChartColors';
 import { useDealOrders } from '@/hooks/useDealOrders';
 import { useLongPressMenu } from '@/hooks/useLongPressMenu';
 import { useDealPriceHistory } from '@/hooks/useDealPriceHistory';
+import { DealCandles } from '@/components/trades/DealCandles';
+import { DealAxisBreaks } from '@/components/trades/DealAxisBreaks';
+import { axisBreaks, brokenScale } from '@/utils/trades/axisBreak';
+import {
+  layoutPnlRange,
+  roiAtPrice,
+  type RangeLevel,
+} from '@/utils/trades/pnlRangeLevels';
+import { DealFillMarker } from '@/components/trades/DealFillMarker';
+import { useChartFillMarkerStore } from '@/stores/chartFillMarkerStore';
+import { useInViewOnce } from '@/hooks/useInViewOnce';
 import { cn, formatTradingPair } from '@/lib/utils';
 import { BotTypesEnum } from '@/types';
 import type { TransformedTrade } from '@/types/dcaDeal';
@@ -20,11 +30,28 @@ import {
 import { formatPairPrice } from '@/utils/formatters';
 import { extractPairAssets, findTradingPair } from '@/utils/pairs';
 import { useTradingPairsDataStore } from '@/stores/tradingPairsDataStore';
-import { deriveTradeLevels } from '@/utils/trades/deriveTradeLevels';
-import { ExternalLink, MoreVertical } from 'lucide-react';
+import {
+  deriveExitLevels,
+  deriveTradeLevels,
+} from '@/utils/trades/deriveTradeLevels';
+import {
+  buildDealChartRows,
+  typicalFillNotional,
+  timeTicks,
+  type DealChartRow,
+} from '@/utils/trades/dealChartSeries';
+import {
+  ChevronRight,
+  ExternalLink,
+  FoldVertical,
+  Minus,
+  MoreVertical,
+  MoveHorizontal,
+  Plus,
+  UnfoldVertical,
+} from 'lucide-react';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-    Area,
     ComposedChart,
     Line,
     ReferenceLine,
@@ -111,9 +138,11 @@ const ReferenceLineLabel = (props: {
   viewBox?: { x?: number; y?: number; width?: number; height?: number };
   priceText?: string;
   pctText?: string | null;
+  /** What the line is (TP, SL, DCA…), drawn at its start. */
+  name?: string;
   color?: string;
 }) => {
-  const { viewBox, priceText = '', pctText, color = '#888' } = props;
+  const { viewBox, priceText = '', pctText, name, color = '#888' } = props;
   const lineX = viewBox?.x ?? 0;
   const y = viewBox?.y ?? 0;
   const width = viewBox?.width ?? 0;
@@ -145,6 +174,23 @@ const ReferenceLineLabel = (props: {
       >
         {priceText}
       </text>
+      {name ? (
+        <text
+          x={lineX + 4}
+          y={y - 7}
+          dominantBaseline="central"
+          fontSize={9.5}
+          fontWeight={700}
+          letterSpacing={0.3}
+          fill={color}
+          // A card-coloured outline keeps the name readable over candles.
+          stroke="var(--color-card)"
+          strokeWidth={3}
+          paintOrder="stroke"
+        >
+          {name}
+        </text>
+      ) : null}
       {pctText ? (
         <text
           x={lineX + width - 4}
@@ -158,6 +204,40 @@ const ReferenceLineLabel = (props: {
           {pctText}
         </text>
       ) : null}
+    </g>
+  );
+};
+
+/**
+ * The average-price line's label: a quiet "AVG" in the axis column where the
+ * other lines have their price pill (inside the plot it would sit on the base
+ * order's fill marker, which fills at that price). The price is under the
+ * chart and on hover.
+ */
+const AvgLineLabel = (props: {
+  viewBox?: { x?: number; y?: number };
+  priceText?: string;
+}) => {
+  const x = props.viewBox?.x ?? 0;
+  const y = props.viewBox?.y ?? 0;
+  return (
+    <g>
+      <title>{`Average price ${props.priceText ?? ''}`}</title>
+      <text
+        x={x - 3}
+        y={y}
+        textAnchor="end"
+        dominantBaseline="central"
+        fontSize={9}
+        fontWeight={700}
+        letterSpacing={0.3}
+        fill="var(--color-muted-foreground)"
+        stroke="var(--color-card)"
+        strokeWidth={3}
+        paintOrder="stroke"
+      >
+        AVG
+      </text>
     </g>
   );
 };
@@ -186,43 +266,113 @@ const PnlRangeTrack: React.FC<{
   runUp: number;
   /** Average entry price, surfaced on the break-even tick's tooltip. */
   avgPriceDisplay?: string | undefined;
-}> = ({ current, drawdown, runUp, avgPriceDisplay }) => {
-  const min = -Math.abs(drawdown);
-  const max = Math.abs(runUp);
+  /** The open TP / SL as P/L % on the same basis. */
+  levels?: RangeLevel[];
+}> = ({ current, drawdown, runUp, avgPriceDisplay, levels = [] }) => {
+  // Far TP / SL: the bar keeps its Worst–Best scale until tapped.
+  const [expanded, setExpanded] = useState(false);
+  const worst = -Math.abs(drawdown);
+  const best = Math.abs(runUp);
+  const layout = layoutPnlRange({
+    worst,
+    best,
+    current,
+    levels,
+    expanded,
+  });
+  if (!layout) return null;
+  const { min, max } = layout;
   const span = max - min;
-  if (span <= 0) return null;
   const toPct = (v: number) =>
     Math.min(100, Math.max(0, ((v - min) / span) * 100));
   const markerPos = toPct(current);
   const zeroPos = toPct(0);
+  // The tinted stretch is the swing (Worst→Best); on the to-scale view the
+  // track beyond it, out to TP / SL, stays plain.
+  const swingLo = toPct(Math.min(worst, current));
+  const swingHi = toPct(Math.max(best, current));
   const isLoss = current < 0;
   const fmt = (v: number) => `${v > 0 ? '+' : ''}${v.toFixed(2)}%`;
+  const fmtShort = (v: number) => `${v > 0 ? '+' : ''}${v.toFixed(1)}%`;
+  const levelColor = (name: RangeLevel['name']) =>
+    name === 'TP' ? 'text-profit' : 'text-loss';
+  const toggle = layout.canExpand
+    ? (e: React.SyntheticEvent) => {
+        e.stopPropagation();
+        setExpanded((x) => !x);
+      }
+    : undefined;
+  const toggleTitle = expanded ? 'Worst to best' : 'Show to scale';
+  const levelText = layout.levels.map((l) => (
+    <span
+      key={l.name}
+      className={cn('tabular-nums', l.roi < 0 ? 'text-loss' : 'text-profit')}
+    >
+      {l.name} {fmtShort(l.roi)}
+    </span>
+  ));
   return (
     <div className="mt-2">
       {/* Both extremes, captioned, above the track: the numbers mean nothing
           on their own (forum #4951), so each sits under the word for it. */}
-      <div className="flex justify-between gap-2 text-[10px] leading-none">
+      <div className="flex items-center justify-between gap-2 text-[10px] leading-none">
         <span className="flex flex-col gap-0.5">
           <span className="text-muted-foreground">Worst</span>
-          <span className="font-medium tabular-nums text-loss">{fmt(min)}</span>
+          <span className="font-medium tabular-nums text-loss">
+            {fmt(worst)}
+          </span>
         </span>
+        {layout.levels.length > 0 &&
+          (toggle ? (
+            // Styled like the chart's zoom control: a tap switches the bar
+            // between Worst→Best and the to-scale view with TP / SL.
+            <button
+              type="button"
+              title={toggleTitle}
+              aria-label={toggleTitle}
+              aria-pressed={expanded}
+              onClick={toggle}
+              onPointerDown={(e) => e.stopPropagation()}
+              className={cn(
+                'flex items-center gap-1 rounded-md border border-border px-1 py-0.5 font-medium hover:bg-muted/50',
+                expanded && 'bg-muted/60'
+              )}
+            >
+              {levelText}
+              <MoveHorizontal className="h-2.5 w-2.5 text-muted-foreground" />
+            </button>
+          ) : (
+            <span className="flex items-center gap-1 font-medium">
+              {levelText}
+        </span>
+          ))}
         <span className="flex flex-col items-end gap-0.5">
           <span className="text-muted-foreground">Best</span>
           <span className="font-medium tabular-nums text-profit">
-            {fmt(max)}
+            {fmt(best)}
           </span>
         </span>
       </div>
-      <div className="relative h-2.5 mt-1.5">
+      <div
+        className={cn('relative h-2.5 mt-1.5', toggle && 'cursor-pointer')}
+        onClick={toggle}
+        title={toggle ? toggleTitle : undefined}
+      >
         {/* Track: loss-tinted up to break-even, profit-tinted beyond. */}
-        <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 h-1.5 rounded-full overflow-hidden bg-muted">
+        <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 h-1.5 rounded-full overflow-hidden bg-muted-foreground/15">
           <div
-            className="absolute inset-y-0 left-0 bg-loss/25"
-            style={{ width: `${zeroPos}%` }}
+            className="absolute inset-y-0 bg-loss/25"
+            style={{
+              left: `${swingLo}%`,
+              width: `${Math.max(0, zeroPos - swingLo)}%`,
+            }}
           />
           <div
-            className="absolute inset-y-0 right-0 bg-profit/25"
-            style={{ width: `${100 - zeroPos}%` }}
+            className="absolute inset-y-0 bg-profit/25"
+            style={{
+              left: `${zeroPos}%`,
+              width: `${Math.max(0, swingHi - zeroPos)}%`,
+            }}
           />
         </div>
         {/* Break-even tick — the price the deal averages into, so name it on
@@ -238,6 +388,55 @@ const PnlRangeTrack: React.FC<{
         >
           <div className="w-px h-2.5 bg-border" />
         </div>
+        {/* TP / SL: a tick where they sit, or an arrow past the end they are
+            beyond when the bar is on its Worst→Best scale. */}
+        {layout.levels.map((l) =>
+          l.pos !== null ? (
+            <div
+              key={l.name}
+              className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 flex w-2 justify-center"
+              style={{ left: `${l.pos}%` }}
+              title={`${l.name} ${fmt(l.roi)}`}
+            >
+              <div
+                className={cn(
+                  'w-0.5 h-3 rounded-full',
+                  !l.color && (l.name === 'TP' ? 'bg-profit' : 'bg-loss')
+                )}
+                style={l.color ? { backgroundColor: l.color } : undefined}
+              />
+              {/* Named under the tick, like its line on the chart, unless
+                  the live value sits there (the chip above names it). */}
+              {Math.abs(l.pos - markerPos) >= 14 && (
+                <span
+                  className={cn(
+                    'absolute top-full mt-0.5 text-[9px] font-bold leading-none tracking-wide',
+                    !l.color && levelColor(l.name),
+                    l.pos > 90
+                      ? 'right-0'
+                      : l.pos < 10
+                        ? 'left-0'
+                        : 'left-1/2 -translate-x-1/2'
+                  )}
+                  style={l.color ? { color: l.color } : undefined}
+                >
+                  {l.name}
+                </span>
+              )}
+            </div>
+          ) : (
+            <ChevronRight
+              key={l.name}
+              className={cn(
+                'absolute top-1/2 -translate-y-1/2 h-3 w-3',
+                !l.color && levelColor(l.name),
+                l.beyond === 'left' ? '-left-3 rotate-180' : '-right-3'
+              )}
+              style={l.color ? { color: l.color } : undefined}
+              aria-label={`${l.name} ${fmt(l.roi)}`}
+            />
+          )
+        )}
         {/* Current-P/L marker. */}
         <div
           className={cn(
@@ -334,7 +533,16 @@ const EnhancedCard = React.memo(
     // chart-less cards don't fire a query — plus on demand once the usage
     // gauge's orders dialog is opened, which is the only way a closed or
     // chart-less card ever needs them.
-    const ordersEnabled = Boolean((showChart && trade.active) || ordersDialogOpen);
+    // Cards far down a long list wait until they scroll near the viewport
+    // before loading candles and orders.
+    const [chartRef, chartInView] = useInViewOnce();
+    const ordersEnabled = Boolean(
+      (showChart && trade.active && chartInView) || ordersDialogOpen
+    );
+    // Sparkline zoom: 0 = the whole deal, each step a shorter recent window.
+    const [zoom, setZoom] = useState(0);
+    // Full price range instead of the cut axis (click a cut to open it).
+    const [fullRange, setFullRange] = useState(false);
     const { orders, isLoading: ordersLoading } = useDealOrders(
       ordersEnabled ? (trade.botId ?? '') : '',
       ordersEnabled ? (trade.id ?? '') : '',
@@ -358,11 +566,23 @@ const EnhancedCard = React.memo(
     );
 
     // Candle history + live `now` tail point for the sparkline.
-    const { priceData } = useDealPriceHistory(trade, currentPrice ?? null);
+    const {
+      priceData,
+      isLoading: candlesLoading,
+      windowStart,
+      windowEnd,
+      intervalMs,
+      zoomLevels,
+      windowLabel,
+    } = useDealPriceHistory(trade, currentPrice ?? null, {
+      zoom,
+      enabled: Boolean(showChart && chartInView),
+    });
 
     // Reference lines derived from the deal's live open orders, each tagged
     // with the order side that produced it.
-    const { topLine, topSide, bottomLine, bottomSide } = useMemo(
+    const { topLine, topSide, topName, bottomLine, bottomSide, bottomName } =
+      useMemo(
       () => deriveTradeLevels(trade, orders, currentPrice ?? null),
       [trade, orders, currentPrice]
     );
@@ -409,163 +629,177 @@ const EnhancedCard = React.memo(
       [trade.type]
     );
 
-    // Evolving take-profit. As the averaging-in orders (base + DCA
-    // orders) fill, they move the average entry and the TP (= avg × (1 + tp%))
-    // steps with it. We reconstruct that history per candle so the chart shows
-    // the TP moving at each fill, with a marker at each fill. tp% is inferred
-    // from the current open TP order vs the current average entry. Adds `tp`
-    // and `fillMarker` to each point.
+    // One ts-sorted series on a numeric time axis: candle closes, fill
+    // markers at the time and price they really filled (grouped per candle
+    // and side), and for DCA the take-profit stepping as entries fill.
     //
-    // DIRECTION MATTERS: a long averages in with BUYs, a short with SELLs.
-    // Hardcoding 'BUY' here (as this did until bug #553) left `fills` empty on
-    // every short — which zeroes `qty`, so `tp` stays null AND `fillMarker`
-    // stays null for every candle, and the card's sparkline renders as a bare
-    // price line with no fill dots and no TP curve. `isLongTrade` is the same
-    // prop the card already uses to label "Avg Sell Price" vs "Avg Buy Price".
-    const chartData = useMemo(() => {
-      const entrySide = isLongTrade ? 'BUY' : 'SELL';
-      const exitSide = isLongTrade ? 'SELL' : 'BUY';
-      const entry = Number(trade.entryPrice || trade.avgPrice || 0);
-      const tpPct =
-        typeof topLine === 'number' && entry > 0 ? topLine / entry - 1 : null;
-      const fills = orders
-        .filter(
-          (o) =>
-            o.side === entrySide &&
-            String(o.status).toUpperCase() === 'FILLED'
-        )
-        .map((o) => ({
-          ts: Number(o.updateTime || o.time || 0),
-          price: Number(o.price),
-          qty: Number(o.executedQty || o.origQty || 0),
-        }))
-        .filter(
-          (f) =>
-            f.ts > 0 && Number.isFinite(f.price) && f.price > 0 && f.qty > 0
-        )
-        .sort((a, b) => a.ts - b.ts);
-
-      // Filled orders on the CLOSING side (for grid/combo exit markers).
-      // Timestamps only — we just mark the candle where one executed. Keyed off
-      // the deal's direction too, so a short grid/combo doesn't mark its own
-      // averaging-in sells as exits and double-dot them with `fillMarker`.
-      const sellTimes = orders
-        .filter(
-          (o) =>
-            o.side === exitSide && String(o.status).toUpperCase() === 'FILLED'
-        )
-        .map((o) => Number(o.updateTime || o.time || 0))
-        .filter((ts) => ts > 0)
-        .sort((a, b) => a - b);
-
-      // The reconstructed running average (from fill price×qty) won't exactly
-      // match the deal's real current average (fees/rounding/partial fills).
-      // Scale the whole reconstructed series so its FINAL value equals the real
-      // current average — the TP curve then lands precisely on the current-TP
-      // line AND stays monotonic (only steps down), with no end-of-line jump.
-      let totalCost = 0;
-      let totalQty = 0;
-      for (const f of fills) {
-        totalCost += f.price * f.qty;
-        totalQty += f.qty;
-      }
-      const reconFinalAvg = totalQty > 0 ? totalCost / totalQty : 0;
-      const scale = reconFinalAvg > 0 && entry > 0 ? entry / reconFinalAvg : 1;
-
-      let fi = 0;
-      let si = 0;
-      let cost = 0;
-      let qty = 0;
-      // Walked in a plain loop: the running cost/qty carry from one candle to
-      // the next.
-      const rows = [];
-      for (const p of priceData) {
-        let buyFilledHere = false;
-        while (fi < fills.length && fills[fi].ts <= p.ts) {
-          cost += fills[fi].price * fills[fi].qty;
-          qty += fills[fi].qty;
-          fi += 1;
-          buyFilledHere = true;
-        }
-        let sellFilledHere = false;
-        while (si < sellTimes.length && sellTimes[si] <= p.ts) {
-          si += 1;
-          sellFilledHere = true;
-        }
-        // TP exists only once a position is open (a buy has filled).
-        const tp =
-          tpPct !== null && qty > 0 ? (cost / qty) * scale * (1 + tpPct) : null;
-        // One marker per candle per side (i.e. per level-per-bar already, since a
-        // candle carries a single price): drawing every candle's fill is the
-        // accurate representation and never drops a bar.
-        rows.push({
-          ...p,
-          tp,
-          fillMarker: buyFilledHere ? p.price : null,
-          sellMarker: sellFilledHere ? p.price : null,
+    // DIRECTION MATTERS: a long averages in with BUYs, a short with SELLs, so
+    // the TP curve follows the entry side given by `isLongTrade`.
+    const chartData = useMemo<DealChartRow[]>(() => {
+      const intraday = windowEnd - windowStart <= 2 * 24 * 60 * 60 * 1000;
+      return buildDealChartRows({
+        priceData,
+        orders,
+        isLong: isLongTrade,
+        intervalMs,
+        windowStart,
+        entryPrice: Number(trade.entryPrice || trade.avgPrice || 0),
+        // The open TP: the sell above a long, the buy below a short.
+        tpPrice: isGridOrCombo
+          ? null
+          : isLongTrade
+            ? topSide === 'SELL' && typeof topLine === 'number'
+              ? topLine
+              : null
+            : bottomSide === 'BUY' && typeof bottomLine === 'number'
+              ? bottomLine
+              : null,
+        formatTime: (ts) => {
+          const d = new Date(ts);
+          return intraday
+            ? d.toLocaleString([], {
+                month: 'short',
+                day: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+              })
+            : d.toLocaleDateString([], { month: 'short', day: 'numeric' });
+        },
         });
-      }
-      // `time` is a display label ("14:30" intraday, "Aug 24" otherwise) and
-      // repeats across days/years, so the axis is keyed on the row index
-      // instead — see `withAxisIndex`.
-      return withAxisIndex(rows);
     }, [
       priceData,
       orders,
       topLine,
+      topSide,
+      bottomLine,
+      bottomSide,
       trade.entryPrice,
       trade.avgPrice,
       isLongTrade,
+      isGridOrCombo,
+      intervalMs,
+      windowStart,
+      windowEnd,
     ]);
+
+    // Fill markers match the TradingView chart's: rings sized against the
+    // deal's typical order, unless the chart menu turned that off.
+    const fillReference = useMemo(() => typicalFillNotional(orders), [orders]);
+    const fillSizeByValue = useChartFillMarkerStore((s) => s.sizeByValue);
+
+    // X-axis ticks: evenly spaced over the window, the last one reads "now".
+    const xTicks = useMemo(
+      () => timeTicks(windowStart, windowEnd),
+      [windowStart, windowEnd]
+    );
+    const formatXTick = useCallback(
+      (ts: number) => {
+        if (ts >= windowEnd) return 'now';
+        const d = new Date(ts);
+        return windowEnd - windowStart <= 2 * 24 * 60 * 60 * 1000
+          ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+          : d.toLocaleDateString([], { month: 'short', day: 'numeric' });
+      },
+      [windowStart, windowEnd]
+    );
 
     // Y-axis domain. Zoom from the TOP anchor (entry / TP / evolving TP / candle
     // high, whichever is highest) to the BOTTOM anchor (lowest candle price or
     // next DCA/buy line), so every line — including the early, higher TP — fits.
-    const { yMin, yMax } = useMemo(() => {
+    // Average entry price, drawn as a quiet line on the chart.
+    const avgLinePrice = Number(trade.avgPrice || trade.entryPrice || 0);
+    const { yMin, yMax, scale, yTicks, canCut, showAvg } = useMemo(() => {
+      const isPrice = (v: unknown): v is number =>
+        typeof v === 'number' && Number.isFinite(v) && v > 0;
       const candle = chartData
-        .map((d) => d.price)
-        .filter((p) => Number.isFinite(p) && p > 0);
-      const tps = chartData
-        .map((d) => d.tp)
-        .filter(
-          (v): v is number =>
-            typeof v === 'number' && Number.isFinite(v) && v > 0
-        );
+        .flatMap((d) => [
+          d.price,
+          d.ohlc?.high,
+          d.ohlc?.low,
+          d.buyMarker,
+          d.sellMarker,
+        ])
+        .filter(isPrice);
+      const tps = chartData.map((d) => d.tp).filter(isPrice);
       const entry = Number(trade.entryPrice || trade.avgPrice || 0);
-      const tops = [
-        topLine,
-        entry > 0 ? entry : undefined,
-        ...tps,
-        ...candle,
-      ].filter(
-        (v): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0
+      const levels = [topLine, bottomLine, entry, avgLinePrice, ...tps].filter(
+        isPrice
       );
-      const bottoms = [bottomLine, ...candle].filter(
-        (v): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0
-      );
-      if (tops.length === 0 || bottoms.length === 0) {
-        return { yMin: 0, yMax: 1 };
+      const all = [...candle, ...levels];
+      if (all.length === 0) {
+        return {
+          yMin: 0,
+          yMax: 1,
+          scale: brokenScale([], 0),
+          yTicks: [0, 1],
+          canCut: false,
+          showAvg: false,
+        };
       }
-      const top = Math.max(...tops);
-      const bottom = Math.min(...bottoms);
-      const span = top - bottom;
+      const top = Math.max(...all);
+      const bottom = Math.min(...all);
+      // A level far from the candles is cut out of the axis (Telegram chart
+      // rule), unless the user opened the full range.
+      const cuts =
+        candle.length === 0
+          ? []
+          : axisBreaks(Math.min(...candle), Math.max(...candle), levels, 0.15);
+      const breaks = fullRange ? [] : cuts;
+      const cut = breaks.reduce((a, b) => a + (b.end - b.start), 0);
+      const scale = brokenScale(breaks, top - bottom - cut);
+      const lo = scale.toAxis(bottom);
+      const hi = scale.toAxis(top);
+      const span = hi - lo;
       // Tight zoom: small relative padding so TP sits near the top and DCA near
       // the bottom. Magnitude-relative so sub-$1 assets aren't blown out.
-      const pad = span > 0 ? span * 0.08 : Math.max(Math.abs(top) * 0.02, 1e-9);
-      let yMin = bottom - pad;
-      const yMax = top + pad;
-      if (bottom >= 0 && yMin < 0) yMin = 0; // prices are never negative
-      return { yMin, yMax };
-    }, [chartData, topLine, bottomLine, trade.entryPrice, trade.avgPrice]);
+      const pad = span > 0 ? span * 0.08 : Math.max(Math.abs(hi) * 0.02, 1e-9);
+      let yMin = lo - pad;
+      const yMax = hi + pad;
+      if (lo >= 0 && yMin < 0) yMin = 0; // prices are never negative
 
-    // Evenly-spaced grey Y-axis ticks across the full domain (Cornix-style).
-    const yTicks = useMemo(() => {
+      // Evenly spaced grey ticks, minus any that would sit in a cut or touch
+      // a line's price pill (the pill plus a tick label need about a fifth
+      // of the card's short plot either side).
+      const lineYs = [topLine, bottomLine]
+        .filter(isPrice)
+        .map((v) => scale.toAxis(v));
+      const near = (yMax - yMin) * 0.09;
+      // The average price, unless it would run through a line's name (the
+      // name sits just above its line, ~15px of the card's short plot).
+      const avgY = isPrice(avgLinePrice) ? scale.toAxis(avgLinePrice) : null;
+      const showAvg =
+        avgY !== null &&
+        !lineYs.some((y) => Math.abs(avgY - y) < (yMax - yMin) * 0.16);
+      const nearLine = (yMax - yMin) * 0.22;
       const steps = 4;
-      return Array.from(
+      const yTicks = Array.from(
         { length: steps + 1 },
         (_, i) => yMin + ((yMax - yMin) * i) / steps
+      ).filter(
+        (t) =>
+          !scale.gaps.some((g) => t > g.start - near && t < g.end + near) &&
+          !lineYs.some((y) => Math.abs(t - y) < nearLine) &&
+          !(showAvg && Math.abs(t - (avgY as number)) < near * 1.5)
       );
-    }, [yMin, yMax]);
+      return {
+        yMin,
+        yMax,
+        scale,
+        yTicks,
+        canCut: cuts.length > 0,
+        showAvg,
+      };
+    }, [
+      avgLinePrice,
+      chartData,
+      topLine,
+      bottomLine,
+      trade.entryPrice,
+      trade.avgPrice,
+      fullRange,
+    ]);
+
+    const showChartControls = hasPriceData && (zoomLevels > 1 || canCut);
 
     // Quote-denominated cost basis used as the ROI denominator and the
     // "Cost (Invested)" display. A SHORT spot position holds BASE (its
@@ -686,6 +920,45 @@ const EnhancedCard = React.memo(
       trade.unrealizedProfit,
       trade.profit?.totalUsd,
     ]);
+    // The open TP and SL as P/L % on the Worst/Best bar's own basis, moved
+    // from the live P/L by the price distance (open deals only).
+    const exitLevels = useMemo(
+      () => deriveExitLevels(trade, orders, currentPrice ?? null),
+      [trade, orders, currentPrice]
+    );
+    const rangeLevels = useMemo<RangeLevel[]>(() => {
+      if (isClosedDeal || typeof currentPrice !== 'number') return [];
+      const out: RangeLevel[] = [];
+      for (const name of ['TP', 'SL'] as const) {
+        const level = exitLevels[name];
+        if (!level) continue;
+        const roi = roiAtPrice({
+          price: level.price,
+          current: currentPrice,
+          currentRoi: rangeRoi,
+          positionSize,
+          basis: trade.rangeBasis || investedAmount || 0,
+          isLong: isLongTrade,
+        });
+        // Coloured like its line on the chart: by order side.
+        const color =
+          level.side === 'SELL' ? colors.destructive : colors.success;
+        if (roi !== null) out.push({ name, roi, color });
+      }
+      return out;
+    }, [
+      isClosedDeal,
+      currentPrice,
+      exitLevels,
+      rangeRoi,
+      positionSize,
+      trade.rangeBasis,
+      investedAmount,
+      isLongTrade,
+      colors.destructive,
+      colors.success,
+    ]);
+
     // On that scale zero is where the whole deal breaks even, which is no
     // longer the average buy price once something was banked, so only name the
     // price on the break-even tick while nothing has been.
@@ -935,6 +1208,7 @@ const EnhancedCard = React.memo(
                           avgPriceDisplay={
                             hasBankedProfit ? undefined : avgPriceDisplay
                           }
+                          levels={rangeLevels}
                         />
                       </>
                     )}
@@ -942,37 +1216,49 @@ const EnhancedCard = React.memo(
                 </div>
 
                 {/* Financial Price Chart */}
-                {showChart && hasPriceData && (
-                  <div className="h-32 mb-2 relative">
+                {showChart && (
+                  <div
+                    ref={chartRef}
+                    // No focus ring when a click on the chart (a cut) focuses
+                    // recharts' SVG; keyboard focus still shows one.
+                    className="h-32 mb-2 relative [&_.recharts-surface:focus:not(:focus-visible)]:outline-none [&_.recharts-wrapper:focus:not(:focus-visible)]:outline-none"
+                  >
+                    {hasPriceData ? (
                     <ResponsiveContainer width="100%" height="100%">
                       <ComposedChart
                         data={chartData}
-                        margin={{ top: 10, right: 6, left: 2, bottom: 10 }}
-                      >
-                        <defs>
-                          <linearGradient
-                            id={`spark-fill-${trade.id}`}
-                            x1="0"
-                            y1="0"
-                            x2="0"
-                            y2="1"
+                          // A strip above the plot for the zoom / range control,
+                          // so it never covers a line's % tag.
+                          margin={{
+                            top: showChartControls ? 26 : 10,
+                            right: 6,
+                            left: 2,
+                            bottom: 10,
+                          }}
                           >
-                            <stop
-                              offset="0%"
-                              stopColor={colors.chart3}
-                              stopOpacity={0.18}
+                          {/* The cut sits under the lines so their names
+                              stay readable where it runs next to one. */}
+                          <DealAxisBreaks
+                            gaps={scale.gaps}
+                            onExpand={() => setFullRange(true)}
                             />
-                            <stop
-                              offset="100%"
-                              stopColor={colors.chart3}
-                              stopOpacity={0}
-                            />
-                          </linearGradient>
-                        </defs>
-
+                        {showAvg && (
+                          <ReferenceLine
+                            y={scale.toAxis(avgLinePrice)}
+                            stroke="var(--color-muted-foreground)"
+                            strokeOpacity={0.6}
+                            strokeWidth={1}
+                            strokeDasharray="3 3"
+                            label={
+                              <AvgLineLabel
+                                priceText={formatAxisPrice(avgLinePrice)}
+                              />
+                            }
+                          />
+                        )}
                         {typeof takeProfitPrice === 'number' && (
                           <ReferenceLine
-                            y={takeProfitPrice}
+                              y={scale.toAxis(takeProfitPrice)}
                             stroke={topColor}
                             strokeWidth={2}
                             strokeDasharray="none"
@@ -980,6 +1266,7 @@ const EnhancedCard = React.memo(
                               <ReferenceLineLabel
                                 priceText={formatAxisPrice(takeProfitPrice)}
                                 pctText={pctToReach(takeProfitPrice)}
+                                  name={topName}
                                 color={topColor}
                               />
                             }
@@ -987,7 +1274,7 @@ const EnhancedCard = React.memo(
                         )}
                         {typeof stopLossPrice === 'number' && (
                           <ReferenceLine
-                            y={stopLossPrice}
+                              y={scale.toAxis(stopLossPrice)}
                             stroke={bottomColor}
                             strokeWidth={2}
                             strokeDasharray="none"
@@ -995,19 +1282,21 @@ const EnhancedCard = React.memo(
                               <ReferenceLineLabel
                                 priceText={formatAxisPrice(stopLossPrice)}
                                 pctText={pctToReach(stopLossPrice)}
+                                  name={bottomName}
                                 color={bottomColor}
                               />
                             }
                           />
                         )}
 
-                        <Area
-                          type="monotone"
-                          dataKey="price"
-                          stroke="none"
-                          fill={`url(#spark-fill-${trade.id})`}
-                          isAnimationActive={false}
-                          activeDot={false}
+                          <DealCandles
+                            rows={chartData}
+                            intervalMs={intervalMs}
+                            toAxis={scale.toAxis}
+                            padLeft={6}
+                            padRight={6}
+                            upColor={colors.success}
+                            downColor={colors.destructive}
                         />
 
                         {/* Evolving take-profit (DCA only): steps DOWN as buys
@@ -1015,8 +1304,10 @@ const EnhancedCard = React.memo(
                         {!isGridOrCombo && (
                           <Line
                             type="stepAfter"
-                            dataKey="tp"
-                            stroke={topColor}
+                              dataKey={(r: DealChartRow) =>
+                                r.tp === null ? null : scale.toAxis(r.tp)
+                              }
+                              stroke={isLongTrade ? topColor : bottomColor}
                             strokeWidth={1.5}
                             strokeDasharray="4 3"
                             strokeOpacity={0.85}
@@ -1033,95 +1324,66 @@ const EnhancedCard = React.memo(
                             batch of cards unmounting mid-animation (e.g.
                             closing deals from card view) trips React's
                             nested-update limit (minified error #185). */}
+                          {/* Invisible close series: gives the tooltip a value
+                            to read on candle rows; the candles draw the price. */}
                         <Line
-                          type="monotone"
-                          dataKey="price"
-                          stroke={colors.chart3}
-                          strokeWidth={2}
-                          dot={false}
-                          isAnimationActive={false}
-                          activeDot={{
-                            r: 4,
-                            fill: colors.chart3,
-                            stroke: 'white',
-                            strokeWidth: 2,
-                          }}
-                        />
-
-                        {/* Markers where a DCA / base averaging order filled —
-                            BUYs on a long, SELLs on a short. */}
-                        <Line
-                          type="monotone"
-                          dataKey="fillMarker"
-                          stroke="none"
-                          isAnimationActive={false}
-                          activeDot={false}
-                          dot={(props: {
-                            cx?: number;
-                            cy?: number;
-                            value?: number | null;
-                            index?: number;
-                          }) => {
-                            const { cx, cy, value, index } = props;
-                            if (
-                              value == null ||
-                              typeof cx !== 'number' ||
-                              typeof cy !== 'number'
-                            ) {
-                              return <g key={index} />;
+                            type="linear"
+                            dataKey={(r: DealChartRow) =>
+                              r.price === null ? null : scale.toAxis(r.price)
                             }
-                            return (
-                              <g key={index}>
-                                <circle
-                                  cx={cx}
-                                  cy={cy}
-                                  r={3.5}
-                                  fill={colors.success}
-                                  stroke="#ffffff"
-                                  strokeWidth={1.5}
-                                />
-                              </g>
-                            );
-                          }}
+                            stroke="none"
+                          dot={false}
+                            activeDot={false}
+                          isAnimationActive={false}
                         />
 
-                        {/* Grid/combo: markers where a SELL order filled. */}
-                        {isGridOrCombo && (
-                          <Line
-                            type="monotone"
-                            dataKey="sellMarker"
+                          {/* Fill markers at the time and price the orders
+                            filled: one per candle and side, larger when
+                            several orders filled in it. BUY = green,
+                            SELL = red, like the level lines. */}
+                          {(['buy', 'sell'] as const).map((side) => (
+                        <Line
+                              key={side}
+                              type="linear"
+                              dataKey={(r: DealChartRow) => {
+                                const v =
+                                  side === 'buy' ? r.buyMarker : r.sellMarker;
+                                return v === null ? null : scale.toAxis(v);
+                          }}
                             stroke="none"
                             isAnimationActive={false}
                             activeDot={false}
                             dot={(props: {
                               cx?: number;
                               cy?: number;
-                              value?: number | null;
+                                payload?: DealChartRow;
                               index?: number;
                             }) => {
-                              const { cx, cy, value, index } = props;
+                                const { cx, cy, payload, index } = props;
+                                const group = payload?.[side];
                               if (
-                                value == null ||
+                                  !group ||
                                 typeof cx !== 'number' ||
                                 typeof cy !== 'number'
                               ) {
-                                return <g key={index} />;
+                                  // No fill on this row: render nothing at all,
+                                  // not an empty node per candle.
+                                  return <React.Fragment key={index} />;
                               }
                               return (
-                                <g key={index}>
-                                  <circle
+                                  <DealFillMarker
+                                    key={index}
                                     cx={cx}
                                     cy={cy}
-                                    r={3.5}
-                                    fill={colors.destructive}
-                                    stroke="#ffffff"
-                                    strokeWidth={1.5}
+                                    side={side}
+                                    notional={group.notional}
+                                    reference={fillReference}
+                                    sizeByValue={fillSizeByValue}
                                   />
-                                </g>
                               );
                             }}
                           />
-                        )}
+                          ))}
 
                         <Tooltip
                           wrapperStyle={{ zIndex: 30, outline: 'none' }}
@@ -1133,18 +1395,23 @@ const EnhancedCard = React.memo(
                             if (!active || !payload || payload.length === 0) {
                               return null;
                             }
-                            // Multiple series share the tooltip (price, tp,
-                            // fillMarker) — pick the price series explicitly.
-                            const pricePoint =
-                              payload.find((p) => p.dataKey === 'price') ??
-                              payload[0];
-                            const price = Number(pricePoint?.value);
-                            if (!Number.isFinite(price)) return null;
-                            // The axis is keyed on the row index, so read the
-                            // display time off the row rather than the label.
-                            const when =
-                              (pricePoint?.payload as { time?: string })
-                                ?.time || '';
+                              const row = payload[0]?.payload as
+                                DealChartRow | undefined;
+                              if (!row) return null;
+                              const price =
+                                row.price ?? row.buy?.price ?? row.sell?.price;
+                              if (
+                                typeof price !== 'number' ||
+                                !Number.isFinite(price)
+                              )
+                                return null;
+                              const when = row.time;
+                              const fillLines = (
+                                [
+                                  ['Bought', row.buy, colors.success],
+                                  ['Sold', row.sell, colors.destructive],
+                                ] as const
+                              ).filter(([, g]) => g);
                             const pnl = isLongTrade
                               ? (price - avgEntry) * positionSize
                               : (avgEntry - price) * positionSize;
@@ -1159,6 +1426,21 @@ const EnhancedCard = React.memo(
                                 <div className="text-[10px] text-muted-foreground">
                                   {when}
                                 </div>
+                                  {fillLines.map(([label, g, color]) => (
+                                    <div
+                                      key={label}
+                                      className="flex items-center justify-between gap-3"
+                                    >
+                                      <span style={{ color }}>
+                                        {label}
+                                        {g && g.count > 1 ? ` ×${g.count}` : ''}
+                                      </span>
+                                      <span className="font-medium tabular-nums">
+                                        {g ? formatAxisPrice(g.price) : ''}
+                                      </span>
+                                    </div>
+                                  ))}
+                                  {row.price !== null && (
                                 <div className="flex items-center justify-between gap-3">
                                   <span className="text-muted-foreground">
                                     Price
@@ -1167,6 +1449,7 @@ const EnhancedCard = React.memo(
                                     {formatAxisPrice(price)}
                                   </span>
                                 </div>
+                                  )}
                                 <div className="flex items-center justify-between gap-3">
                                   <span className="text-muted-foreground">
                                     P/L
@@ -1192,7 +1475,15 @@ const EnhancedCard = React.memo(
                         />
 
                         <XAxis
-                          {...axisIndexProps(chartData, (point) => point.time)}
+                            dataKey="ts"
+                            type="number"
+                            scale="time"
+                            domain={[windowStart, windowEnd]}
+                            allowDataOverflow
+                            // Room for a fill marker on the first or last candle.
+                            padding={{ left: 6, right: 6 }}
+                            ticks={xTicks}
+                            tickFormatter={formatXTick}
                           axisLine={false}
                           tickLine={false}
                           tick={{
@@ -1212,17 +1503,89 @@ const EnhancedCard = React.memo(
                             fontSize: 11,
                             fill: 'var(--color-muted-foreground)',
                           }}
-                          tickFormatter={(value) => formatAxisPrice(value)}
+                            tickFormatter={(value) =>
+                              formatAxisPrice(scale.fromAxis(value))
+                            }
                           width={44}
                         />
                       </ComposedChart>
                     </ResponsiveContainer>
+                    ) : candlesLoading || !chartInView ? (
+                      <div className="h-full rounded bg-muted/30 animate-pulse" />
+                    ) : (
+                      <div className="h-full flex items-center justify-center text-xs text-muted-foreground border border-dashed border-border rounded">
+                        Chart data unavailable
+                      </div>
+                    )}
+                    {showChartControls && (
+                      <div
+                        // Shown on card hover like the ⋮ menu (it sits over
+                        // the newest prices); always on touch, and while
+                        // zoomed so the current window stays readable.
+                        className={cn(
+                          'absolute top-0 right-0 z-10 flex items-center rounded-md border border-border bg-background/80 backdrop-blur-sm text-muted-foreground transition-opacity focus-within:opacity-100',
+                          zoom === 0 &&
+                            !fullRange &&
+                            'sm:opacity-0 sm:group-hover/card:opacity-100 sm:group-focus-within/card:opacity-100'
+                        )}
+                        onClick={(e) => e.stopPropagation()}
+                        onPointerDown={(e) => e.stopPropagation()}
+                      >
+                        {canCut && (
+                          <button
+                            type="button"
+                            aria-label={
+                              fullRange
+                                ? 'Cut empty price range'
+                                : 'Show full price range'
+                            }
+                            title={
+                              fullRange
+                                ? 'Cut empty price range'
+                                : 'Show full price range'
+                            }
+                            onClick={() => setFullRange((f) => !f)}
+                            className={cn(
+                              'h-4 w-4 flex items-center justify-center hover:text-foreground',
+                              zoomLevels > 1 && 'border-r border-border'
+                            )}
+                          >
+                            {fullRange ? (
+                              <FoldVertical className="h-3 w-3" />
+                            ) : (
+                              <UnfoldVertical className="h-3 w-3" />
+                            )}
+                          </button>
+                        )}
+                        {zoomLevels > 1 && (
+                          <>
+                            <button
+                              type="button"
+                              aria-label="Zoom out"
+                              disabled={zoom === 0}
+                              onClick={() => setZoom((z) => Math.max(0, z - 1))}
+                              className="h-4 w-4 flex items-center justify-center hover:text-foreground disabled:opacity-30 disabled:cursor-default"
+                            >
+                              <Minus className="h-3 w-3" />
+                            </button>
+                            <span className="px-0.5 text-[9px] leading-none tabular-nums min-w-[20px] text-center">
+                              {windowLabel}
+                            </span>
+                            <button
+                              type="button"
+                              aria-label="Zoom in"
+                              disabled={zoom >= zoomLevels - 1}
+                              onClick={() =>
+                                setZoom((z) => Math.min(zoomLevels - 1, z + 1))
+                              }
+                              className="h-4 w-4 flex items-center justify-center hover:text-foreground disabled:opacity-30 disabled:cursor-default"
+                            >
+                              <Plus className="h-3 w-3" />
+                            </button>
+                          </>
+                        )}
                   </div>
                 )}
-
-                {showChart && !hasPriceData && (
-                  <div className="h-32 mb-2 flex items-center justify-center text-xs text-muted-foreground border border-dashed border-border rounded">
-                    Chart data unavailable
                   </div>
                 )}
               </div>
@@ -1496,9 +1859,7 @@ const SimpleCard = React.memo(
                 <div className="text-xs text-muted-foreground">Unrealized</div>
                 <div
                   className={`text-sm font-semibold ${
-                    openUnrealized < 0
-                      ? 'text-loss'
-                      : 'text-profit'
+                    openUnrealized < 0 ? 'text-loss' : 'text-profit'
                   }`}
                 >
                   <PendingLiveValue pending={trade.unrealizedPending}>
@@ -1755,10 +2116,7 @@ export const TradeCard: React.FC<TradeCardProps> = React.memo((props) => {
           startBlocked={trade.startBlocked}
           className="mb-2"
         />
-        <DealOrderBlockedNotice
-          orderBlocked={orderBlocked}
-          className="mb-2"
-        />
+        <DealOrderBlockedNotice orderBlocked={orderBlocked} className="mb-2" />
         {enableEnhancedView ? (
           <EnhancedCard
             {...props}
