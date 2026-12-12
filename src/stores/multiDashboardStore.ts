@@ -2,6 +2,10 @@ import { getDashboardShortcutId } from '@/lib/dashboardShortcuts';
 import { logger } from '@/lib/loggerInstance';
 import { track as analyticsTrack } from '@/lib/analytics';
 import { createIndexedDBStorage } from '@/lib/zustand-indexeddb-storage';
+import {
+  bindServerDashboardReload,
+  createServerDashboardStorage,
+} from '@/lib/serverDashboardStorage';
 import { pouchdbSync } from '@/lib/zustand-pouchdb-middleware';
 import type { Layout } from 'react-grid-layout';
 import { create } from 'zustand';
@@ -1792,7 +1796,12 @@ export const useMultiDashboardStore = create<MultiDashboardState>()(
         }),
         {
           name: 'multi-dashboard-store',
-          storage: createIndexedDBStorage('multi-dashboard-store'),
+          // Spec 424: kept on the server; IndexedDB is the offline copy.
+          storage: createServerDashboardStorage(
+            'multi-dashboard-store',
+            createIndexedDBStorage('multi-dashboard-store'),
+            { dashboards: [], currentDashboardId: '' }
+          ),
           partialize: (state) => ({
             dashboards: state.dashboards,
             currentDashboardId: state.currentDashboardId,
@@ -1815,4 +1824,8 @@ export const useMultiDashboardStore = create<MultiDashboardState>()(
       debounceMs: 1000,
     }
   )
+);
+
+bindServerDashboardReload('multi-dashboard-store', () =>
+  useMultiDashboardStore.persist.rehydrate()
 );

@@ -1,4 +1,9 @@
 import { pouchdbSync } from '@/lib/zustand-pouchdb-middleware';
+import {
+  bindServerDashboardReload,
+  createServerDashboardStorage,
+  localStorageCopy,
+} from '@/lib/serverDashboardStorage';
 import { create } from 'zustand';
 import { devtools, persist } from 'zustand/middleware';
 import {
@@ -238,6 +243,12 @@ export const useWidgetSettingsStore = create<WidgetSettingsState>()(
         }),
         {
           name: 'widget-settings-store',
+          // Spec 424: kept on the server; localStorage is the offline copy.
+          storage: createServerDashboardStorage(
+            'widget-settings-store',
+            localStorageCopy(),
+            { settings: {} }
+          ),
           partialize: (state) => ({
             settings: state.settings,
           }),
@@ -257,6 +268,10 @@ export const useWidgetSettingsStore = create<WidgetSettingsState>()(
       debounceMs: 1500,
     }
   )
+);
+
+bindServerDashboardReload('widget-settings-store', () =>
+  useWidgetSettingsStore.persist.rehydrate()
 );
 
 /**

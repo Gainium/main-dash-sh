@@ -6,6 +6,7 @@ import { exchangeQueries } from './GraphQLQueries-exchange-queries';
 import { otherQueries } from './GraphQLQueries-other-queries';
 import { variableQueries } from './GraphQLQueries-variables';
 import { coinListQueries } from './GraphQLQueries-coinLists';
+import { userDashboardQueries } from './GraphQLQueries-userDashboards';
 
 const GraphQlQuery = {
   ...fragments,
@@ -16,6 +17,7 @@ const GraphQlQuery = {
   ...otherQueries,
   ...variableQueries,
   ...coinListQueries,
+  ...userDashboardQueries,
 };
 
 export default GraphQlQuery;
