@@ -12,9 +12,11 @@ import { IS_CLOUD } from "@/config/mode";
 
 // Public site key (also served on gainium.io's contact form); overridable.
 const CLOUD_SITE_KEY = "0x4AAAAAAErBhJeM2Co_1Gbk";
+// Dev builds (npm run dev, local e2e) skip the check unless a key is set on
+// purpose, e.g. Cloudflare's always-pass test key 1x00000000000000000000AA.
 export const TURNSTILE_SITE_KEY: string =
   (import.meta.env["VITE_TURNSTILE_SITE_KEY"] as string | undefined) ||
-  (IS_CLOUD ? CLOUD_SITE_KEY : "");
+  (IS_CLOUD && import.meta.env.PROD ? CLOUD_SITE_KEY : "");
 
 /** Must match TURNSTILE_ACTION on the server. */
 const ACTION = "auth";
