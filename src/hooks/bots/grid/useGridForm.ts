@@ -100,7 +100,10 @@ export const useGridForm = (): GridFormContext => {
 
     const unique = new Map<string, TradingPair>();
     rawPairs.forEach((pairKey) => {
-      const normalized = pairKey?.toUpperCase?.();
+      // `pairMetadata` is keyed by `normalizePairKey` (`SOLUSD`). A form seeded
+      // from a stored bot (clone, edit) keeps the venue's dashed `SOL-USD`.
+      const normalized =
+        typeof pairKey === 'string' ? normalizePairKey(pairKey) : undefined;
       if (!normalized) {
         return;
       }
