@@ -247,7 +247,13 @@ export const useWidgetSettingsStore = create<WidgetSettingsState>()(
           storage: createServerDashboardStorage(
             'widget-settings-store',
             localStorageCopy(),
-            { settings: {} }
+            { settings: {} },
+            (server, local) => ({
+              settings: {
+                ...((local as { settings?: object }).settings ?? {}),
+                ...((server as { settings?: object }).settings ?? {}),
+              },
+            })
           ),
           partialize: (state) => ({
             settings: state.settings,

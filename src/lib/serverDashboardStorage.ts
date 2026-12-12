@@ -24,19 +24,19 @@ import {
   createJSONStorage,
   type PersistStorage,
   type StorageValue,
-} from "zustand/middleware";
-import { GraphQLClient, type ReturnResult } from "@/lib/api";
-import GraphQlQuery from "@/lib/api/GraphQLQueries";
-import { isDemoMode } from "@/lib/demoMode";
-import logger from "@/lib/loggerInstance";
+} from 'zustand/middleware';
+import { GraphQLClient, type ReturnResult } from '@/lib/api';
+import GraphQlQuery from '@/lib/api/GraphQLQueries';
+import { isDemoMode } from '@/lib/demoMode';
+import logger from '@/lib/loggerInstance';
 import {
   createPersistWriter,
   type PersistedValue,
-} from "@/lib/persistWriteScheduler";
-import { useAuthStore } from "@/stores/authStore";
+} from '@/lib/persistWriteScheduler';
+import { useAuthStore } from '@/stores/authStore';
 
 export type ServerDashboardKey =
-  "multi-dashboard-store" | "widget-settings-store";
+  'multi-dashboard-store' | 'widget-settings-store';
 
 export interface UserDashboardDoc {
   key: string;
@@ -51,20 +51,20 @@ interface SaveResult {
   dashboard: UserDashboardDoc;
 }
 
-const OWNER_KEY = "gainium:dashboards-owner";
+const OWNER_KEY = 'gainium:dashboards-owner';
 const SERVER_THROTTLE_MS = 2000;
 
 const session = () => {
   const { tokens, user } = useAuthStore.getState();
   const token = tokens?.accessToken;
-  if (!token || token === "demo" || isDemoMode()) return null;
+  if (!token || token === 'demo' || isDemoMode()) return null;
   return { token, userId: user?.id ?? null };
 };
 
 const client = (token: string) =>
   new GraphQLClient(
-    import.meta.env["VITE_API_ENDPOINT"] || "http://localhost:4000",
-    token,
+    import.meta.env['VITE_API_ENDPOINT'] || 'http://localhost:4000',
+    token
   );
 
 /** Both stores hydrate together: one request answers both. */
@@ -75,12 +75,12 @@ const fetchDashboards = (token: string): Promise<UserDashboardDoc[]> => {
   const p = client(token)
     .request<{ getUserDashboards: ReturnResult<UserDashboardDoc[]> }>(
       query,
-      variables,
+      variables
     )
     .then((r) => {
       const res = r.getUserDashboards;
-      if (!res || res.status !== "OK") {
-        throw new Error(res?.reason || "Could not load dashboards");
+      if (!res || res.status !== 'OK') {
+        throw new Error(res?.reason || 'Could not load dashboards');
       }
       return res.data ?? [];
     })
@@ -142,7 +142,7 @@ const reloaders = new Map<ServerDashboardKey, Reloader>();
  */
 export const bindServerDashboardReload = (
   key: ServerDashboardKey,
-  reload: Reloader,
+  reload: Reloader
 ) => {
   reloaders.set(key, reload);
 };
@@ -151,7 +151,7 @@ const reload = (key: ServerDashboardKey) => {
   const r = reloaders.get(key);
   if (!r) return;
   Promise.resolve(r()).catch((e) =>
-    logger.warn(`[serverDashboards] reload of ${key} failed`, e),
+    logger.warn(`[serverDashboards] reload of ${key} failed`, e)
   );
 };
 
@@ -174,6 +174,12 @@ export function createServerDashboardStorage<S>(
    * current state, which would keep the previous account's dashboards.
    */
   empty: S,
+  /**
+   * Folds a browser copy that was never synced into the server copy, so the
+   * first load after the move to server-side dashboards keeps what this
+   * browser had alongside what another device uploaded first.
+   */
+  mergeUnsynced?: (server: S, local: S) => S
 ): PersistStorage<S> {
   const emptyValue = (): StorageValue<S> => ({ state: empty });
 
@@ -181,6 +187,8 @@ export function createServerDashboardStorage<S>(
   let baseVersion: number | null = null;
   /** The account `baseVersion` belongs to. */
   let baseUser: string | null = null;
+  /** The accounts this store has already read from the server. */
+  const synced = new Set<string | null>();
 
   const writer = createPersistWriter({
     name: `server:${key}`,
@@ -198,16 +206,16 @@ export function createServerDashboardStorage<S>(
           saveUserDashboard: ReturnResult<SaveResult>;
         }>(query, variables);
         const res = r.saveUserDashboard;
-        if (!res || res.status !== "OK" || !res.data) {
+        if (!res || res.status !== 'OK' || !res.data) {
           logger.warn(
-            `[serverDashboards] ${key} not saved: ${res?.reason ?? "no answer"}`,
+            `[serverDashboards] ${key} not saved: ${res?.reason ?? 'no answer'}`
           );
           return;
         }
         baseVersion = res.data.dashboard.version;
         if (!res.data.saved) {
           logger.info(
-            `[serverDashboards] ${key} changed on another device; loading it`,
+            `[serverDashboards] ${key} changed on another device; loading it`
           );
           reload(key);
         }
@@ -240,7 +248,7 @@ export function createServerDashboardStorage<S>(
       } catch (e) {
         logger.warn(
           `[serverDashboards] server read failed; using this browser's copy`,
-          e,
+          e
         );
         baseVersion = null;
         writer.markHydrated(null);
@@ -263,12 +271,25 @@ export function createServerDashboardStorage<S>(
           await Promise.resolve(local.removeItem(name)).catch(() => {});
           return emptyValue();
         }
+        const firstRead = !synced.has(s.userId);
+        synced.add(s.userId);
+        if (firstRead && !owner && localValue && mergeUnsynced) {
+          // This browser has never synced: keep its dashboards too.
+          const merged: StorageValue<S> = {
+            ...serverValue,
+            state: mergeUnsynced(serverValue.state, localValue.state),
+          };
+          await Promise.resolve(local.setItem(name, merged)).catch(() => {});
+          void writer.setItem(merged as PersistedValue);
+          return merged;
+        }
         await Promise.resolve(local.setItem(name, serverValue)).catch(() => {});
         return serverValue;
       }
 
       // Nothing on the server yet: upload this browser's copy once, if it is
       // this account's (or predates the owner mark).
+      synced.add(s.userId);
       baseVersion = 0;
       const mine = !owner || owner === s.userId;
       writer.markHydrated(null);

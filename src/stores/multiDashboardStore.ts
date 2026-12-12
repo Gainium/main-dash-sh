@@ -1800,7 +1800,19 @@ export const useMultiDashboardStore = create<MultiDashboardState>()(
           storage: createServerDashboardStorage(
             'multi-dashboard-store',
             createIndexedDBStorage('multi-dashboard-store'),
-            { dashboards: [], currentDashboardId: '' }
+            { dashboards: [], currentDashboardId: '' },
+            (server, local) => {
+              const srv = server as { dashboards?: DashboardConfig[] };
+              const loc = local as { dashboards?: DashboardConfig[] };
+              const have = new Set((srv.dashboards ?? []).map((d) => d.id));
+              return {
+                ...(server as object),
+                dashboards: [
+                  ...(srv.dashboards ?? []),
+                  ...(loc.dashboards ?? []).filter((d) => !have.has(d.id)),
+                ],
+              };
+            }
           ),
           partialize: (state) => ({
             dashboards: state.dashboards,
