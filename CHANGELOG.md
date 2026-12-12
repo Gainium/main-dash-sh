@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.153.3] - 2026-12-12
+
+### Fixed
+
+- Dashboards on a phone stack every widget full width, including widgets resized on desktop, and opening one there no longer changes the desktop layout
+
 ## [2.153.2] - 2026-12-12
 
 ### Fixed
