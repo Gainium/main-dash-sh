@@ -1,5 +1,15 @@
 # Changelog
 
+## [2.153.0] - 2026-12-12
+
+### Added
+
+- Dashboards and widget settings are saved to your account, so they follow you to every browser and device
+
+### Security
+
+- Sign-in link and password-reset requests carry a bot-check token when the edition has a Turnstile site key configured.
+
 ## [2.152.0] - 2026-12-12
 
 ### Added
