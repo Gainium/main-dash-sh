@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.151.5] - 2026-12-12
+
+### Changed
+
+- Grid bot cards split transactions into sells as the price rose and buys as it fell
+
 ## [2.151.4] - 2026-12-12
 
 ### Fixed
