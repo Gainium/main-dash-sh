@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.150.7] - 2026-12-12
+
+### Fixed
+
+- Session indicator: the Session selector can go back to All day after a market session was chosen, and picking Custom from a market session keeps its hours on UTC instead of snapping back to the session
+
 ## [2.150.6] - 2026-12-12
 
 ### Fixed
