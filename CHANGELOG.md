@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.150.6] - 2026-12-12
+
+### Fixed
+
+- Cloning a bot keeps its Profit Currency instead of resetting it to the quote currency
+
 ## [2.150.5] - 2026-12-12
 
 ### Fixed
