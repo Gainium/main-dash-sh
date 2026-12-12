@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.153.4] - 2026-12-12
+
+### Fixed
+
+- Unit tests run again under the standalone Playwright runner instead of aborting while loading test files
+
 ## [2.153.3] - 2026-12-12
 
 ### Fixed
