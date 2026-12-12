@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.153.1] - 2026-12-12
+
+### Changed
+
+- Development builds skip the sign-in bot check unless a Turnstile site key is set.
+
 ## [2.153.0] - 2026-12-12
 
 ### Added
