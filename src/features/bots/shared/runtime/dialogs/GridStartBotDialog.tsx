@@ -35,7 +35,11 @@ import {
   getEstimateGridBalance,
 } from '@/utils/bots/dca/example-orders-core';
 import { math } from '@/utils/math';
-import { resolveGridStartPrices } from './gridStartPrices';
+import {
+  findGridStartLatestPrice,
+  gridStartBuyAmount,
+  resolveGridStartPrices,
+} from './gridStartPrices';
 import { normalizePairKey } from '@/utils/pairs';
 import { PlayCircle } from 'lucide-react';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
@@ -74,6 +78,8 @@ export type PrepareStarDialog = {
   notEnoughBalance: boolean;
   mainAsset: string;
   secondaryAsset: string;
+  /** Price the amounts were computed at; 0 when no live price was known. */
+  lp: number;
 };
 
 export interface GridStartBotDialogProps {
@@ -117,6 +123,7 @@ const defaultPrepareDialog: PrepareStarDialog = {
   notEnoughBalance: false,
   mainAsset: '',
   secondaryAsset: '',
+  lp: 0,
 };
 
 const defaultSelectedIndex = BuyTypeEnum.all;
@@ -206,16 +213,6 @@ export const GridStartBotDialog: React.FC<GridStartBotDialogProps> = ({
     };
   }, []);
 
-  const latestPrice = useMemo(() => {
-    return (
-      latestPrices.find(
-        (p) =>
-          p.symbol === [formData.pair].flat()[0] &&
-          p.exchange === currentExchange?.provider
-      )?.price || 0
-    );
-  }, [latestPrices, currentExchange, formData.pair]);
-
   const settings = useMemo(() => formData.grid, [formData.grid]);
   const isShort = useMemo(
     () => settings.strategy === StrategyEnum.short,
@@ -270,6 +267,18 @@ export const GridStartBotDialog: React.FC<GridStartBotDialogProps> = ({
             maxOrders: 200,
           };
   }, [formData.pairMetadata, formData.pair, bot]);
+
+  // The price feed keys a pair by its exchange-native symbol (`SOL-USD`),
+  // while a new bot's form stores the separator-free key (`SOLUSD`). Look the
+  // price up through the resolved metadata pair, the same way `symbol` does.
+  const latestPrice = useMemo(
+    () =>
+      findGridStartLatestPrice(latestPrices, currentExchange?.provider, [
+        symbol.pair,
+        [formData.pair].flat()[0],
+      ]),
+    [latestPrices, currentExchange?.provider, symbol.pair, formData.pair]
+  );
 
   const baseName = useMemo(
     () => symbol?.baseAsset.name ?? '',
@@ -542,6 +551,7 @@ export const GridStartBotDialog: React.FC<GridStartBotDialogProps> = ({
       show: true,
       mainAsset,
       secondaryAsset,
+      lp,
     };
     const secondaryAssetBalance = !isShort
       ? +confirmDialog.quoteBalance
@@ -549,7 +559,10 @@ export const GridStartBotDialog: React.FC<GridStartBotDialogProps> = ({
     const mainAssetBalance = !isShort
       ? +confirmDialog.baseBalance
       : +confirmDialog.quoteBalance;
-    if (bot || botCreated) {
+    // Diff, sell-diff and buy-for-all amounts are all priced at `lp`; without
+    // a live price they are meaningless, so none of them is offered.
+    const priceKnown = lp > 0;
+    if ((bot || botCreated) && priceKnown) {
       const diffMainAsset =
         confirmDialog.estimatedMainAssetTotal - mainAssetBalance; /*  *
           (1 - (userFee ?? 0)) */
@@ -598,7 +611,8 @@ export const GridStartBotDialog: React.FC<GridStartBotDialogProps> = ({
       secondaryAssetBalance >=
         confirmDialog.orderSwapTotalInSecondaryAsset +
           confirmDialog.estimatedSecondaryNow &&
-      confirmDialog.orderSwapTotalInSecondaryAsset > 0
+      confirmDialog.orderSwapTotalInSecondaryAsset > 0 &&
+      priceKnown
     ) {
       confirmDialog.actions.add('buyForAll');
     }
@@ -770,12 +784,18 @@ export const GridStartBotDialog: React.FC<GridStartBotDialogProps> = ({
     onConfirm(
       selectedIndex,
       '',
-      !isShort ? startDialog.diffMainAsset : startDialog.diffSecondaryAsset
+      gridStartBuyAmount(
+        startDialog.lp,
+        isShort,
+        startDialog.diffMainAsset,
+        startDialog.diffSecondaryAsset
+      )
     );
   }, [
     onConfirm,
     selectedIndex,
     isShort,
+    startDialog.lp,
     startDialog.diffMainAsset,
     startDialog.diffSecondaryAsset,
   ]);

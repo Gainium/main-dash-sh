@@ -1,3 +1,6 @@
+import type { Prices } from '@/types';
+import { normalizePairKey } from '@/utils/pairs';
+
 type StartPriceSettings = {
   startPrice?: string;
   useStartPrice?: boolean;
@@ -30,3 +33,42 @@ export const resolveGridStartPrices = (
   const lp = customStart ?? latestPrice;
   return { lp, startPrice: customStart ?? (storedInitialPrice || lp) };
 };
+
+/**
+ * The live price the grid Start dialog previews at, or 0 when the feed has none.
+ *
+ * The feed keys a pair by its exchange-native symbol (`SOL-USD` on Coinbase,
+ * `SOL-USDT` on OKX/KuCoin), while a new bot's form stores the
+ * separator-stripped key (`SOLUSD`). Pass the native symbol from the pair's
+ * metadata first. Exact matches win; otherwise the pair is compared on
+ * `normalizePairKey`, the key `pairMetadata` itself is indexed by.
+ */
+export const findGridStartLatestPrice = (
+  prices: Prices,
+  exchange: string | undefined,
+  pairCandidates: readonly (string | undefined | null)[]
+): number => {
+  if (!exchange) return 0;
+  const onExchange = prices.filter((p) => p.exchange === exchange);
+  const wanted = pairCandidates.filter((p): p is string => !!p);
+  const keys = new Set(wanted.map(normalizePairKey));
+  const row =
+    wanted
+      .map((pair) => onExchange.find((p) => p.symbol === pair))
+      .find(Boolean) ??
+    onExchange.find((p) => keys.has(normalizePairKey(p.symbol)));
+  const price = Number(row?.price);
+  return Number.isFinite(price) && price > 0 ? price : 0;
+};
+
+/**
+ * The amount the Start dialog forwards with the chosen funding action. Every
+ * such amount is derived from the live price, so none is sent without one.
+ */
+export const gridStartBuyAmount = (
+  lp: number,
+  isShort: boolean,
+  diffMainAsset: number,
+  diffSecondaryAsset: number
+): number | undefined =>
+  lp > 0 ? (!isShort ? diffMainAsset : diffSecondaryAsset) : undefined;
