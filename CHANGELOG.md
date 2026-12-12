@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.152.0] - 2026-12-12
+
+### Added
+
+- Grid bot range, levels and take profit / stop loss fields can be handed to an AI assistant extension, like DCA fields
+
 ## [2.151.6] - 2026-12-12
 
 ### Added
