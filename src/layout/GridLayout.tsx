@@ -27,7 +27,6 @@ import { Plus } from 'lucide-react';
 import React, { useCallback, useMemo, useRef } from 'react';
 import {
   Responsive as ResponsiveGridLayout,
-  WidthProvider,
   type Layout,
 } from 'react-grid-layout';
 import { Button } from '../components/ui/button';
@@ -56,13 +55,17 @@ import {
 } from '../components/widgets/DefaultWidgetSizes';
 import { useGridLayout } from '../hooks/useGridLayout';
 import { useGridMargins } from '../hooks/useSpacing';
+import { useObservedWidth } from '../hooks/useObservedWidth';
 import { cn } from '../lib/utils';
 import { type WidgetConfig } from '../stores/dashboardStore';
 import { useWidgetSettingsStore } from '../stores/widgetSettingsStore';
 
 // Import react-grid-layout CSS
 import 'react-grid-layout/css/styles.css';
-const ResponsiveGrid = WidthProvider(ResponsiveGridLayout);
+// The grid's width is measured by useObservedWidth, not react-grid-layout's
+// WidthProvider: that one lost track of the grid's element and left the grid at
+// its 1280 px default, so phones got the desktop layout (see the hook).
+const ResponsiveGrid = ResponsiveGridLayout;
 
 /**
  * Every widget rendered through React.memo, and a memoised Slot. Most default
@@ -144,6 +147,13 @@ const GridLayout: React.FC<GridLayoutProps> = ({
   // This prevents saving auto-rearranged layouts during responsive breakpoint transitions
   const isBreakpointChanging = useRef(false);
 
+  // Pixel width of the box the grid fills; decides the breakpoint.
+  const [gridWidthRef, gridWidth] = useObservedWidth();
+  // Below the `sm` breakpoint the grid is a phone: one column, read-only.
+  // The dashboard stores ONE layout (synced across devices); a phone's
+  // stacked arrangement must never be written over it.
+  const isPhoneGrid = gridWidth < gridConfig.breakpoints.sm;
+
   /**
    * Generate responsive layouts for each breakpoint
    * Uses default sizes from DefaultWidgetSizes unless user has customized
@@ -171,7 +181,16 @@ const GridLayout: React.FC<GridLayoutProps> = ({
         // Get default size for this breakpoint
         const defaultSize = getDefaultWidgetSize(widget.type, breakpoint);
 
-        if (hasCustom && storedLayout) {
+        const isPhoneBreakpoint =
+          breakpoint === 'xs' || breakpoint === 'xxs';
+
+        if (hasCustom && storedLayout && isPhoneBreakpoint) {
+          // A phone has no room for widgets side by side: a width resized
+          // on desktop would squeeze it next to its neighbour. Full phone
+          // width; the resized height is kept.
+          widgetWidth = defaultSize.w;
+          widgetHeight = storedLayout.h;
+        } else if (hasCustom && storedLayout) {
           // User has customized - use the stored layout dimensions
           widgetWidth = storedLayout.w;
           widgetHeight = storedLayout.h;
@@ -235,9 +254,14 @@ const GridLayout: React.FC<GridLayoutProps> = ({
       if (isBreakpointChanging.current) {
         return;
       }
+      // Nor a phone's stacked layout: it would replace the desktop layout
+      // every device shares.
+      if (isPhoneGrid) {
+        return;
+      }
       handleLayoutChange(layout);
     },
-    [handleLayoutChange]
+    [handleLayoutChange, isPhoneGrid]
   );
 
   // Render widget content
@@ -561,33 +585,36 @@ const GridLayout: React.FC<GridLayoutProps> = ({
           display: none !important;
         }
       `}</style>
-      <ResponsiveGrid
-        className="layout"
-        layouts={responsiveLayouts}
-        breakpoints={breakpoints}
-        cols={gridConfig.cols}
-        rowHeight={80}
-        onLayoutChange={wrappedHandleLayoutChange}
-        onBreakpointChange={handleBreakpointChange}
-        isDraggable={!isGridLayoutLocked}
-        isResizable={!isGridLayoutLocked}
-        draggableHandle="[data-drag-handle]"
-        compactType="vertical"
-        preventCollision={false}
-        margin={currentMargin}
-        containerPadding={containerPadding}
-        useCSSTransforms={true}
-        transformScale={1}
-        allowOverlap={false}
-        isBounded={false}
-        autoSize={true}
-        maxRows={Infinity}
-        style={{ minHeight: 'calc(100vh - 120px)' }}
-        onResizeStart={handleResizeStart}
-        onResizeStop={handleResizeStop}
-      >
-        {widgets.map(renderWidget)}
-      </ResponsiveGrid>
+      <div ref={gridWidthRef} className="w-full">
+        <ResponsiveGrid
+          className="layout"
+          width={gridWidth}
+          layouts={responsiveLayouts}
+          breakpoints={breakpoints}
+          cols={gridConfig.cols}
+          rowHeight={80}
+          onLayoutChange={wrappedHandleLayoutChange}
+          onBreakpointChange={handleBreakpointChange}
+          isDraggable={!isGridLayoutLocked && !isPhoneGrid}
+          isResizable={!isGridLayoutLocked && !isPhoneGrid}
+          draggableHandle="[data-drag-handle]"
+          compactType="vertical"
+          preventCollision={false}
+          margin={currentMargin}
+          containerPadding={containerPadding}
+          useCSSTransforms={true}
+          transformScale={1}
+          allowOverlap={false}
+          isBounded={false}
+          autoSize={true}
+          maxRows={Infinity}
+          style={{ minHeight: 'calc(100vh - 120px)' }}
+          onResizeStart={handleResizeStart}
+          onResizeStop={handleResizeStop}
+        >
+          {widgets.map(renderWidget)}
+        </ResponsiveGrid>
+      </div>
 
       {/* Render any additional children outside the grid */}
       {children}
