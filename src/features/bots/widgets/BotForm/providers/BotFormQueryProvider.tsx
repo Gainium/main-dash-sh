@@ -418,7 +418,7 @@ export const BotFormQueryProvider: React.FC<BotFormQueryProviderProps> = ({
 
   // Sync the market-type flags (`futures`/`coinm`) and the profit-currency
   // default off the selected exchange. Derive all three together, once per
-  // provider change, and write them unconditionally — mirroring how legacy
+  // provider change — mirroring how legacy
   // main-dash seeds a fresh bot (`futures: isFutures`, `coinm: isCoinm`,
   // `profitCurrency: isCoinm ? 'base' : 'quote'`).
   //
@@ -470,7 +470,13 @@ export const BotFormQueryProvider: React.FC<BotFormQueryProviderProps> = ({
     if (exchangeProviderRef.current !== provider) {
       const previousProvider = exchangeProviderRef.current;
       exchangeProviderRef.current = provider;
-      updateFormData('profitCurrency', coinm ? 'base' : 'quote');
+      // The first pass sees the form as the page seeded it — a clone's
+      // (`?load=`) saved choice, or the `quote` form default on a fresh bot —
+      // so only coin-m, whose default differs, needs a write there. Writing
+      // unconditionally replaced a cloned bot's `base` with `quote`.
+      if (previousProvider !== null || coinm) {
+        updateFormData('profitCurrency', coinm ? 'base' : 'quote');
+      }
       // A futures exchange forces a grid's `orderFixedIn` to the margin asset
       // (`base` on linear), and nothing put it back when the user moved to a
       // spot exchange: the spot form then sized every level in base coin,
