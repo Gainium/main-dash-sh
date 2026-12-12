@@ -219,16 +219,24 @@ export const sessionPresetParams = (
       sessionTimezone: preset.timezone,
     };
   }
+  // `undefined`, not '': `mergeIndicatorParams` ignores empty strings and
+  // unsets `undefined` keys. No hours stored is the whole day to the engine.
   if (value === SESSION_ALL_DAY) {
-    return { sessionStart: '', sessionEnd: '' };
+    return { sessionStart: undefined, sessionEnd: undefined };
   }
+  const current = resolveSessionPreset(params);
   // Custom from all day starts from a plain working day to edit.
-  if (resolveSessionPreset(params) === SESSION_ALL_DAY) {
+  if (current === SESSION_ALL_DAY) {
     return {
       sessionStart: '09:00',
       sessionEnd: '17:00',
       sessionTimezone: params.sessionTimezone || 'UTC',
     };
+  }
+  // Custom from a preset keeps its hours on UTC, so they stop matching the
+  // preset (none is in UTC) and stay Custom until edited.
+  if (current !== SESSION_CUSTOM) {
+    return { sessionTimezone: 'UTC' };
   }
   return {};
 };
