@@ -51,6 +51,12 @@ export interface CoinPairProps {
    * reveal the full name without changing the compact ticker layout. Optional.
    */
   baseName?: string;
+  /**
+   * Small mark pinned to the bottom-right corner of the pair icons (single
+   * pair, horizontal and stacked layouts), e.g. the venue in
+   * `PairWithExchange`.
+   */
+  iconBadge?: React.ReactNode;
 }
 
 // Known dash characters (ASCII hyphen and common Unicode dashes/minus)
@@ -78,6 +84,7 @@ const CoinPair: React.FC<CoinPairProps> = ({
   reverseOrder = false,
   onPairClick,
   baseName,
+  iconBadge,
 }) => {
   const [isPopoverOpen, setIsPopoverOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -344,6 +351,9 @@ const CoinPair: React.FC<CoinPairProps> = ({
                 <CoinIcon symbol={quote} size={sizes.quote} isQuote={true} />
               </div>
             )}
+            {iconBadge ? (
+              <span className="absolute -bottom-1 -right-2">{iconBadge}</span>
+            ) : null}
           </div>
           {showText && (
             <span className="font-mono text-xs font-medium text-foreground whitespace-nowrap">
@@ -357,7 +367,7 @@ const CoinPair: React.FC<CoinPairProps> = ({
     // Horizontal layout (default) - base to the left, quote behind/right
     return (
       <div
-        className="flex items-center gap-1 px-1 py-1 bg-background rounded-md border border-border/30"
+        className={`flex items-center ${iconBadge ? 'gap-2.5' : 'gap-1'} px-1 py-1 bg-background rounded-md border border-border/30`}
         title={singleMeta.displayName || undefined}
       >
         <div className="relative flex items-center">
@@ -373,6 +383,9 @@ const CoinPair: React.FC<CoinPairProps> = ({
               <CoinIcon symbol={quote} size={sizes.quote} isQuote={true} />
             </div>
           )}
+          {iconBadge ? (
+            <span className="absolute -bottom-1 -right-2">{iconBadge}</span>
+          ) : null}
         </div>
         {showText && (
           <span className="font-mono text-xs font-medium text-foreground whitespace-nowrap">
@@ -381,7 +394,7 @@ const CoinPair: React.FC<CoinPairProps> = ({
         )}
       </div>
     );
-  }, [layout, base, quote, sizes, showText, singleMeta]);
+  }, [layout, base, quote, sizes, showText, singleMeta, iconBadge]);
 
   // Render icons for multi mode - now renders full pairs (BASE/QUOTE) individually
   const renderIconsMulti = () => {

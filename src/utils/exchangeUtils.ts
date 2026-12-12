@@ -702,3 +702,7 @@ export const unifiedLegName = (leg: { name: string; provider: string }) =>
   leg.name.match(/\(([^)]+)\)\s*$/)?.[1] ??
   formatExchangeProvider(leg.provider).split('\n')[1] ??
   leg.name;
+
+/** One-line venue name, e.g. "Bybit · Futures (USDM)". */
+export const exchangeDisplayName = (provider: string): string =>
+  formatExchangeProvider(provider).replace('\n', ' · ').trim();

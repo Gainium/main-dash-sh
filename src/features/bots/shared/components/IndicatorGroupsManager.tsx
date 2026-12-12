@@ -1,4 +1,5 @@
 import { IndicatorGroupCard } from '@/components/indicators/IndicatorGroupCard';
+import { indicatorDataExchange } from '@/utils/indicators/indicatorSource';
 import SettingsAlert from '@/components/ui/SettingsAlert';
 import { LogicPill } from '@/components/indicators/LogicPill';
 import { InlineIndicatorConfig } from '@/components/indicators/InlineIndicatorConfig';
@@ -425,7 +426,7 @@ export const IndicatorGroupsManager: React.FC<IndicatorGroupsManagerProps> = ({
                           ...(indicator as IndicatorParamsState),
                         },
                         request,
-                        exchange,
+                        exchange: indicatorDataExchange(indicator, exchange),
                         minIntervalMs,
                       })
                     );
@@ -450,7 +451,7 @@ export const IndicatorGroupsManager: React.FC<IndicatorGroupsManagerProps> = ({
                           {...(allowVariableBinding
                             ? { indicatorUuid: indicator.uuid }
                             : {})}
-                          exchange={exchange}
+                          exchange={indicatorDataExchange(indicator, exchange)}
                           minIntervalMs={minIntervalMs}
                           fieldsFooter={
                             <IndicatorEdgeMatchBadge

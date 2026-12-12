@@ -144,7 +144,13 @@ async function loadBars(probe: DCABacktesting, input: EngineInput) {
     );
     bars.push({ bar, interval: oi.interval });
   }
-  return bars;
+  // Indicators that read another pair or exchange (spec 419) need that
+  // series too; the worker hands it to the engine beside the bot's bars.
+  const series = probe.getSourceSeries();
+  const sourceBars = series.length
+    ? await probe._loadSourceData(series, period)
+    : [];
+  return { bars, sourceBars };
 }
 
 export async function startRandomBand(source: RandomTestSource) {
@@ -169,7 +175,7 @@ export async function startRandomBand(source: RandomTestSource) {
   );
   active = { result, worker: null, probe };
   try {
-    const bars = await loadBars(probe, runInput);
+    const { bars, sourceBars } = await loadBars(probe, runInput);
     if (active?.result !== result) return;
     if (loadError || !bars.some((b) => b.bar.length)) {
       set(result, { status: 'failed' });
@@ -211,6 +217,7 @@ export async function startRandomBand(source: RandomTestSource) {
     const job: RandomRunsJob = {
       input: runInput,
       bars,
+      sourceBars,
       entries: entriesOf(engine),
       from: input.from ?? 0,
       to: input.to ?? Date.now(),

@@ -12,6 +12,7 @@ import type {
   ExchangeIntervals,
   FullBar,
 } from '@gainium/backtester/dist/types';
+import type { IndicatorSourceBars } from '@gainium/backtester';
 
 import {
   BAND_EVERY,
@@ -29,6 +30,8 @@ export interface RandomRunsJob {
   /** the run's own engine input, start condition already replaced */
   input: DCABacktestingInput;
   bars: { bar: FullBar[]; interval: ExchangeIntervals }[];
+  /** candles of indicators reading another pair or exchange (spec 419) */
+  sourceBars: IndicatorSourceBars[];
   entries: Entry[];
   from: number;
   to: number;
@@ -64,7 +67,12 @@ async function runDraw(job: RandomRunsJob, offset: number) {
         ctx.positionEntry ? true : gate.approve(ctx.symbol, ctx.time),
     },
   });
-  const result = await engine.test(job.bars);
+  const result = await engine.test(
+    job.bars,
+    undefined,
+    undefined,
+    job.sourceBars.length ? job.sourceBars : undefined
+  );
   const { missed } = gate.finish();
   const deals = (result?.deals ?? []).filter((d) => d.startTime >= job.from);
   return {

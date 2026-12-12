@@ -219,6 +219,9 @@ export function selectActiveChartIndicators(
   } = context;
 
   const active = indicators
+    // A condition reading another pair (spec 419) is not drawn: the chart
+    // computes studies on the candles it shows, which are the bot's pair.
+    .filter((i) => !i.sourceSymbol)
     .filter(
       (i) =>
         !i.groupId || (i.groupId && indicatorGroupsToUse.includes(i.groupId))

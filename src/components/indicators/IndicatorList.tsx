@@ -13,6 +13,8 @@ import type { EdgeSide } from '@/utils/indicatorEdge';
 import { buildIndicatorSummary } from '@/utils/indicators/indicatorFormatting';
 import { useIndicatorVarValues } from '@/hooks/bots/global-variables/useIndicatorVarValues';
 import { useIndicatorChartToggle } from '@/hooks/bots/useIndicatorChartToggle';
+import { useIndicatorSource } from '@/hooks/bots/useIndicatorSource';
+import { IndicatorSourcePicker } from '@/components/indicators/IndicatorSourcePicker';
 import { Eye, EyeOff, Pencil, Star, Trash2 } from 'lucide-react';
 import React from 'react';
 
@@ -75,6 +77,8 @@ export const IndicatorList: React.FC<IndicatorListProps> = ({
   // section renders it; it applies to every copy of the same chart study.
   const formChartToggle = useIndicatorChartToggle();
   const onToggleChart = onToggleChartProp ?? formChartToggle;
+  // Data source (spec 419): the bot's own pair, or another pair/exchange.
+  const sourceEditor = useIndicatorSource();
 
   if (!indicators.length) {
     return (
@@ -137,8 +141,20 @@ export const IndicatorList: React.FC<IndicatorListProps> = ({
                   )}
                 >
                   <div className="min-w-0" title={definition.label}>
-                    <div className="truncate text-sm font-semibold">
-                      {definition.shortLabel || definition.label}
+                    {/* The source wraps to its own row rather than squeezing the name. */}
+                    <div className="flex flex-wrap items-center gap-x-sm gap-y-xs">
+                      <div className="max-w-full truncate text-sm font-semibold">
+                        {definition.shortLabel || definition.label}
+                      </div>
+                      {sourceEditor && sourceEditor.allowed(indicator) ? (
+                        // The source's own clicks must not open the row.
+                        <div className="ml-auto shrink-0" onClick={stop}>
+                          <IndicatorSourcePicker
+                            indicator={indicator}
+                            editor={sourceEditor}
+                          />
+                        </div>
+                      ) : null}
                     </div>
                     {summary.length > 0 ? (
                       <div className="text-xs text-muted-foreground">
@@ -197,7 +213,7 @@ export const IndicatorList: React.FC<IndicatorListProps> = ({
                         Change indicator
                       </Button>
                     ) : null}
-                    {onToggleChart ? (
+                    {onToggleChart && !indicator.sourceSymbol ? (
                       <Tooltip
                         tooltip={
                           indicator.hideOnChart

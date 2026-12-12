@@ -23,7 +23,20 @@ const loadFn = (
   ) => Promise<Bar[]>;
   stop: () => void;
 } => {
-  const instance = new Candles(exchange);
+  // One candle loader per exchange: the bot's, plus any exchange an
+  // indicator reads from (spec 419), which the engine passes as `ex`.
+  const instances = new Map<ExchangeEnum, Candles>([
+    [exchange, new Candles(exchange)],
+  ]);
+  const instanceFor = (ex?: ExchangeEnum) => {
+    const key = ex ?? exchange;
+    let found = instances.get(key);
+    if (!found) {
+      found = new Candles(key);
+      instances.set(key, found);
+    }
+    return found;
+  };
   return {
     load: async (
       name: string,
@@ -31,11 +44,11 @@ const loadFn = (
       quoteAsset: string,
       resolution: ResolutionString,
       periodParams: PeriodParams,
-      _ex?: ExchangeEnum,
+      ex?: ExchangeEnum,
       index?: number,
       total?: number
     ) =>
-      instance.getCandles({
+      instanceFor(ex).getCandles({
         symbol: name,
         period: periodParams,
         // eslint-disable-next-line @typescript-eslint/ban-ts-comment
@@ -50,7 +63,9 @@ const loadFn = (
         backtest: true,
       }),
     stop: () => {
-      instance.stop = true;
+      instances.forEach((instance) => {
+        instance.stop = true;
+      });
     },
   };
 };

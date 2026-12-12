@@ -1723,6 +1723,13 @@ export type SettingsIndicators = {
   /** Keep this indicator off the chart; it still trades. */
   hideOnChart?: boolean;
   /**
+   * Data source (spec 419): compute this condition on another pair, in the
+   * source exchange's native symbol. Unset = the pair the bot trades.
+   */
+  sourceSymbol?: string;
+  /** Real (non-paper) exchange of `sourceSymbol`. Unset = the bot's exchange. */
+  sourceExchange?: ExchangeEnum;
+  /**
    * DCA level this start-DCA condition belongs to. Unset = the indicator is
    * a level of its own (bots saved before per-level groups).
    */

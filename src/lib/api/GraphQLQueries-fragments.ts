@@ -374,6 +374,8 @@ pair
                     groupId
                     dcaLevel
                     hideOnChart
+                    sourceSymbol
+                    sourceExchange
                     indicatorInterval
                     signal
                     checkLevel
@@ -730,6 +732,8 @@ pair
                     groupId
                     dcaLevel
                     hideOnChart
+                    sourceSymbol
+                    sourceExchange
                     signal
                     checkLevel
                     condition
@@ -1033,6 +1037,8 @@ pairs
                     groupId
                     dcaLevel
                     hideOnChart
+                    sourceSymbol
+                    sourceExchange
                     signal
                     checkLevel
                     condition

@@ -207,6 +207,8 @@ const normalizeIndicatorParamsRecord = (
     'pcValue2',
     'riskAtrMult',
     'dynamicArFactor',
+    'sourceSymbol',
+    'sourceExchange',
   ];
   const result = Object.entries(rest).reduce<Record<string, unknown>>(
     (acc, [key, value]) => {
