@@ -34,7 +34,7 @@ const PRIMARY: readonly DealActionId[] = [
 const SHORT_LABEL: Partial<Record<DealActionId, string>> = {
   reduceFunds: 'Reduce',
   executeNextDca: 'Next DCA',
-  close: 'Close',
+  close: 'Close Deal',
 };
 
 export interface DealActionBarProps {
