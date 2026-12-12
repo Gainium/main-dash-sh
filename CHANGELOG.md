@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.150.2] - 2026-12-12
+
+### Fixed
+
+- Grid bots: the Start confirmation previews a never-started bot's orders and required balances from the current price, instead of exchange-minimum orders.
+
 ## [2.150.1] - 2026-12-11
 
 ### Fixed
