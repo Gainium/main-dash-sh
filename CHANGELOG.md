@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.153.5] - 2026-12-13
+
+### Fixed
+
+- Help article images no longer fail type checking when an image source is not a plain string
+
 ## [2.153.4] - 2026-12-12
 
 ### Fixed
