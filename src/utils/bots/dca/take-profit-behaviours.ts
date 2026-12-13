@@ -437,7 +437,9 @@ export const deriveTimerAvailabilityEffects = ({
 
 export const resolveVariableBindingEffects = (
   field: TakeProfitBindableField,
-  variable: GlobalVariable | null
+  variable: GlobalVariable | null,
+  /** Top of the trailing distance range (a Combo take profit allows more). */
+  trailingTpMax: number = TRAILING_TP_MAX
 ): VariableBindingEffect | null => {
   if (!variable || variable.value === undefined || variable.value === null) {
     return null;
@@ -468,7 +470,7 @@ export const resolveVariableBindingEffects = (
               sanitizePercentageInput(
                 nextValue,
                 TRAILING_TP_MIN,
-                TRAILING_TP_MAX
+                trailingTpMax
               ),
               3
             ),

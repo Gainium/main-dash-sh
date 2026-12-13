@@ -84,6 +84,22 @@ export const EXECUTION_LIMITS = {
   trailExpireMin: { min: 0, max: 10_080 },
 } as const;
 
+/**
+ * A Combo take profit trails the deal's net profit in percentage points
+ * (spec 408 §6.3), and that profit is on margin: at 20x leverage a 10-point
+ * trail is only about 0.5% of price. Its trailing distance therefore goes up
+ * to 250 points; every other trail keeps `EXECUTION_LIMITS.trailPerc`.
+ */
+export const COMBO_TP_TRAIL_PERC_MAX = 250;
+
+/** The trailing-distance range for a stage: the Combo take profit's or the default. */
+export const trailPercLimits = (
+  comboTp: boolean
+): { readonly min: number; readonly max: number } =>
+  comboTp
+    ? { min: EXECUTION_LIMITS.trailPerc.min, max: COMBO_TP_TRAIL_PERC_MAX }
+    : EXECUTION_LIMITS.trailPerc;
+
 /** Defaults a field takes when the user first switches into a mode. */
 export const EXECUTION_MODE_DEFAULTS: Record<ExecutionMode, OrderExecution> = {
   market: { mode: 'market' },

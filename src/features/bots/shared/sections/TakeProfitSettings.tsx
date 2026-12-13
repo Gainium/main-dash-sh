@@ -139,6 +139,7 @@ import {
   ExitExecutionRow,
   TRAILING_IN_EXECUTION_BLOCK,
 } from '../components/OrderExecutionSettings';
+import { COMBO_TP_TRAIL_PERC_MAX } from '@/types/orderExecution';
 
 const MAX_MULTI_TP_TARGETS = 10;
 // Position-allocation ceiling: the % of the position closed across all targets
@@ -705,6 +706,8 @@ export const TakeProfitSettings: React.FC = () => {
   );
 
   const isComboBot = formType === 'combo';
+  // A Combo take profit trails net profit points (spec 408 §6.3): wider range.
+  const trailingTpMax = isComboBot ? COMBO_TP_TRAIL_PERC_MAX : TRAILING_TP_MAX;
   const isHedgeBot = formType === 'hedgeCombo' || formType === 'hedgeDca';
   const isInsideHedgeForm = useHedgeBotFormOptional() !== undefined;
   const closeConditionIsTp = closeCondition === CloseConditionEnum.tp;
@@ -2390,7 +2393,7 @@ export const TakeProfitSettings: React.FC = () => {
   const applyVariableToField = useCallback(
     (field: TakeProfitBindableField, variable: GlobalVariable | null) => {
       const effect = variable
-        ? resolveVariableBindingEffects(field, variable)
+        ? resolveVariableBindingEffects(field, variable, trailingTpMax)
         : null;
 
       if (!effect) {
@@ -2420,7 +2423,13 @@ export const TakeProfitSettings: React.FC = () => {
         scheduleFocus(focusTimerInput);
       }
     },
-    [applyUpdates, focusTimerInput, handleTimerValueChange, scheduleFocus]
+    [
+      applyUpdates,
+      focusTimerInput,
+      handleTimerValueChange,
+      scheduleFocus,
+      trailingTpMax,
+    ]
   );
 
   // Removed broken self-comparison check that always evaluated to false
@@ -2471,7 +2480,7 @@ export const TakeProfitSettings: React.FC = () => {
       sanitizePercentageInput(
         trailingTpPerc ?? TRAILING_TP_MIN,
         TRAILING_TP_MIN,
-        TRAILING_TP_MAX
+        trailingTpMax
       ),
       3
     );
@@ -2479,7 +2488,7 @@ export const TakeProfitSettings: React.FC = () => {
     if (sanitized !== String(trailingTpPerc ?? '')) {
       updateFormData('trailingTpPerc', sanitized);
     }
-  }, [trailingTpPerc, trailingTp, updateFormData]);
+  }, [trailingTpPerc, trailingTp, trailingTpMax, updateFormData]);
 
   useEffect(() => {
     // Spec 410 §3.4: a combo below its floor gets an inline error, never a
@@ -3346,7 +3355,7 @@ export const TakeProfitSettings: React.FC = () => {
                     <SettingsRow
                       key="trailing-tp"
                       name="Trailing take profit"
-                      tooltip={`Follow the price after the initial target is reached, by the deviation set here (${TRAILING_TP_MIN}%–${TRAILING_TP_MAX}%).`}
+                      tooltip={`Follow the price after the initial target is reached, by the deviation set here (${TRAILING_TP_MIN}%–${trailingTpMax}%).`}
                       tooltipURL="/help/trailing-take-profit"
                       colSpan="full"
                       className={interactionDisabledClass}
@@ -3385,22 +3394,22 @@ export const TakeProfitSettings: React.FC = () => {
                               value={sanitizePercentageInput(
                                 trailingTpPerc || TRAILING_TP_MIN,
                                 TRAILING_TP_MIN,
-                                TRAILING_TP_MAX
+                                trailingTpMax
                               )}
                               onChange={(value) => {
                                 const next = sanitizePercentageInput(
                                   value,
                                   TRAILING_TP_MIN,
-                                  TRAILING_TP_MAX
+                                  trailingTpMax
                                 );
-                                const clamped = Math.min(TRAILING_TP_MAX, next);
+                                const clamped = Math.min(trailingTpMax, next);
                                 updateFormData(
                                   'trailingTpPerc',
                                   clamped.toString()
                                 );
                               }}
                               min={TRAILING_TP_MIN}
-                              max={TRAILING_TP_MAX}
+                              max={trailingTpMax}
                               step={0.1}
                               className="w-full"
                               disabled={isTrailingBound}
@@ -3426,9 +3435,9 @@ export const TakeProfitSettings: React.FC = () => {
                                 const next = sanitizePercentageInput(
                                   value,
                                   TRAILING_TP_MIN,
-                                  TRAILING_TP_MAX
+                                  trailingTpMax
                                 );
-                                const clamped = Math.min(TRAILING_TP_MAX, next);
+                                const clamped = Math.min(trailingTpMax, next);
                                 updateFormData(
                                   'trailingTpPerc',
                                   clamped.toString()
@@ -3436,7 +3445,7 @@ export const TakeProfitSettings: React.FC = () => {
                               }}
                               className="w-full"
                               min={TRAILING_TP_MIN}
-                              max={TRAILING_TP_MAX}
+                              max={trailingTpMax}
                               step={0.1}
                               showControls={false}
                               disabled={isTrailingBound}

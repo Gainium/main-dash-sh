@@ -23,6 +23,7 @@ import type { GlobalVariable } from '@/types/globalVariables';
 import { unitAdornment } from '@/features/bots/shared/utils/unit-adornment';
 import {
   EXECUTION_LIMITS,
+  trailPercLimits,
   availableExecutionModes,
   availableSliceModes,
   limitTimeoutSupported,
@@ -520,7 +521,7 @@ export const OrderExecutionSettings: React.FC<OrderExecutionSettingsProps> = ({
                   onChange={(v) => set({ trailPerc: v })}
                   unit="%"
                   step={0.1}
-                  {...EXECUTION_LIMITS.trailPerc}
+                  {...trailPercLimits(comboTp)}
                   disabled={disabled || !!trailPercBinding?.bound}
                 />
               )}
@@ -807,7 +808,7 @@ export const ExitExecutionRow: React.FC<ExitExecutionRowProps> = ({
   const applyTrailVar = (variable: GlobalVariable | null) => {
     const n = Number(variable?.value);
     if (!variable || !Number.isFinite(n)) return;
-    const { min, max } = EXECUTION_LIMITS.trailPerc;
+    const { min, max } = trailPercLimits(isCombo && stage === 'tp');
     setValue({
       ...value,
       trail: true,
