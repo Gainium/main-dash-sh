@@ -123,7 +123,7 @@ export const articleMarkdownComponents: Partial<Components> = {
   ),
   img: ({ src, alt, ...props }) => (
     <img
-      src={transformImageSrc(src)}
+      src={transformImageSrc(typeof src === 'string' ? src : undefined)}
       alt={alt || ''}
       className="rounded-lg border border-border/40 max-w-full my-4"
       loading="lazy"
