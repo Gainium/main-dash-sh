@@ -1565,6 +1565,10 @@ export const botQueries = {
     shareId?: string;
     category?: 'recent' | 'deals' | 'alerts';
     types?: string[];
+    /** Deal drawer: only this deal's events (+ pair-wide ones if dealSymbol). */
+    dealId?: string;
+    dealSymbol?: string;
+    dealFrom?: number;
   }) => {
     const query = `query getBotEvents($input: getBotEventsInput!) {
       getBotEvents(input: $input) {

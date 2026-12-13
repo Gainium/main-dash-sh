@@ -50,6 +50,12 @@ export interface UseBotEventsOptions {
   filterModel?: GridFilterModel;
   /** Union of event types (e.g. orders + errors), AND-ed with filterModel. */
   types?: string[];
+  /**
+   * Deal drawer: only this deal's events. With `dealSymbol`, untagged events
+   * naming the pair since `dealFrom` (ms) are included too (the backend's
+   * botEventDealCond). `botId` must then be the deal's own (leg) bot.
+   */
+  deal?: { id: string; symbol?: string; from?: number };
 }
 
 const EMPTY_COUNTS: BotEventCounts = { recent: 0, deals: 0, alerts: 0 };
@@ -79,6 +85,7 @@ export function useBotEvents(
     sortModel,
     filterModel,
     types,
+    deal,
   } = options;
 
   const derivedFilterModel: GridFilterModel | undefined = eventType
@@ -105,8 +112,19 @@ export function useBotEvents(
     ...(category ? { category } : {}),
     ...(types?.length ? { types } : {}),
     combo: botType === BotTypesEnum.combo,
+    // A deal belongs to one (leg) bot, so a deal query never fans out to the
+    // hedge wrapper's legs.
     hedge:
-      botType === BotTypesEnum.hedgeCombo || botType === BotTypesEnum.hedgeDca,
+      !deal &&
+      (botType === BotTypesEnum.hedgeCombo ||
+        botType === BotTypesEnum.hedgeDca),
+    ...(deal
+      ? {
+          dealId: deal.id,
+          ...(deal.symbol ? { dealSymbol: deal.symbol } : {}),
+          ...(deal.from ? { dealFrom: deal.from } : {}),
+        }
+      : {}),
     ...(shareId ? { shareId } : {}),
   };
 

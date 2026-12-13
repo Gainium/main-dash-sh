@@ -108,6 +108,14 @@ export interface DrawerBotEventsProps {
   widgetId: string;
   botId?: string;
   bot?: DrawerBot;
+  /**
+   * Deal drawer mode: only this deal's events, plus (with `symbol`) untagged
+   * pair-wide events such as "market is closed" since the deal opened.
+   * `botId` is then the deal's own bot and `bot` may be absent.
+   */
+  deal?: { id: string; symbol?: string; from?: number };
+  /** Bot type when no `bot` is passed (deal mode). */
+  botType?: BotTypesEnum;
 }
 
 // Event interface removed - not needed without real events
@@ -116,6 +124,8 @@ export const DrawerBotEvents: React.FC<DrawerBotEventsProps> = ({
   widgetId,
   botId,
   bot: botProp,
+  deal,
+  botType: botTypeProp,
 }) => {
   const { id: paramBotId } = useParams<{ id: string }>();
   const actualBotId = botId || paramBotId;
@@ -158,9 +168,11 @@ export const DrawerBotEvents: React.FC<DrawerBotEventsProps> = ({
   // const [selectedEvent, setSelectedEvent] = useState<BotEvent | null>(null);
 
   // Determine bot type from prop
-  const botType = botProp?.type || 'dca';
-  // Grid bots have no deals, so "Deals" is not a type they can filter on.
+  const botType = botProp?.type || botTypeProp || 'dca';
+  // Grid bots have no deals, so "Deals" is not a type they can filter on —
+  // nor is it a useful one inside a single deal.
   const isGrid = botType === 'grid';
+  const hideDealsType = isGrid || !!deal;
 
   // Get bot data
   /* const { bots: dcaBots, isLoading: dcaLoading } = useDcaBots({
@@ -208,7 +220,10 @@ export const DrawerBotEvents: React.FC<DrawerBotEventsProps> = ({
     hedgeComboLoading; */
 
   // Determine bot type from bot data
-  const botTypeEnum = useMemo(() => bot?.type, [bot]);
+  const botTypeEnum = useMemo(
+    () => bot?.type ?? botTypeProp,
+    [bot, botTypeProp]
+  );
 
   // Server-side paging: fetch a handful and let "Load more" grow the page
   // size. Reset whenever the filters change.
@@ -243,13 +258,17 @@ export const DrawerBotEvents: React.FC<DrawerBotEventsProps> = ({
     setVisibleCount(PAGE_SIZE);
   }, [queryFilters]);
 
-  const pairOptions = useMemo(() => pairOptionsFromBot(bot), [bot]);
+  // A deal has one pair, so its feed has no pair picker.
+  const pairOptions = useMemo(
+    () => (deal ? [] : pairOptionsFromBot(bot)),
+    [bot, deal]
+  );
   const typeOptions = useMemo(
     () =>
-      isGrid
+      hideDealsType
         ? BOT_EVENT_TYPE_OPTIONS.filter((o) => o.value !== 'deals')
         : BOT_EVENT_TYPE_OPTIONS,
-    [isGrid]
+    [hideDealsType]
   );
   const isFiltered =
     !!debouncedSearch || countActiveBotEventFilters(queryFilters) > 0;
@@ -267,6 +286,7 @@ export const DrawerBotEvents: React.FC<DrawerBotEventsProps> = ({
     ...(category ? { category } : {}),
     ...(filterModel ? { filterModel } : {}),
     ...(typesUnion ? { types: typesUnion } : {}),
+    ...(deal ? { deal } : {}),
   });
 
   const handleLoadMore = useCallback(() => {
@@ -294,8 +314,16 @@ export const DrawerBotEvents: React.FC<DrawerBotEventsProps> = ({
         ...(typesUnion ? { types: typesUnion } : {}),
         combo: botTypeEnum === BotTypesEnum.combo,
         hedge:
-          botTypeEnum === BotTypesEnum.hedgeCombo ||
-          botTypeEnum === BotTypesEnum.hedgeDca,
+          !deal &&
+          (botTypeEnum === BotTypesEnum.hedgeCombo ||
+            botTypeEnum === BotTypesEnum.hedgeDca),
+        ...(deal
+          ? {
+              dealId: deal.id,
+              ...(deal.symbol ? { dealSymbol: deal.symbol } : {}),
+              ...(deal.from ? { dealFrom: deal.from } : {}),
+            }
+          : {}),
       });
       const config = getGraphQLConfig(tokens, isLiveTrading);
       const client = new GraphQLClient(
@@ -318,7 +346,7 @@ export const DrawerBotEvents: React.FC<DrawerBotEventsProps> = ({
       link.href = url;
       link.setAttribute(
         'download',
-        `bot-events-${actualBotId}-${new Date().toISOString().slice(0, 10)}.csv`
+        `${deal ? `deal-events-${deal.id}` : `bot-events-${actualBotId}`}-${new Date().toISOString().slice(0, 10)}.csv`
       );
       document.body.appendChild(link);
       link.click();
@@ -340,6 +368,7 @@ export const DrawerBotEvents: React.FC<DrawerBotEventsProps> = ({
     filterModel,
     typesUnion,
     botTypeEnum,
+    deal,
     tokens,
     isLiveTrading,
   ]);
@@ -396,7 +425,9 @@ export const DrawerBotEvents: React.FC<DrawerBotEventsProps> = ({
           symbol: event.symbol,
           ids: [
             ...(orderId ? [{ id: orderId, label: 'Order ID' }] : []),
-            ...(event.deal ? [{ id: event.deal, label: 'Deal ID' }] : []),
+            ...(event.deal && !deal
+              ? [{ id: event.deal, label: 'Deal ID' }]
+              : []),
           ],
           description: event.description,
           ...(event.metadata
@@ -413,20 +444,20 @@ export const DrawerBotEvents: React.FC<DrawerBotEventsProps> = ({
             : {}),
         };
       }),
-    [events]
+    [events, deal]
   );
 
   if (/* botsLoading || */ eventsLoading) {
     return (
       <div className="w-full">
         <div className="text-center text-muted-foreground py-8">
-          Loading bot events...
+          {deal ? 'Loading deal events...' : 'Loading bot events...'}
         </div>
       </div>
     );
   }
 
-  if (!bot) {
+  if (!bot && !deal) {
     return (
       <div className="w-full">
         <div className="text-center text-muted-foreground py-8">
@@ -442,7 +473,9 @@ export const DrawerBotEvents: React.FC<DrawerBotEventsProps> = ({
         <Alert className="border-destructive/50 text-destructive dark:border-destructive [&>svg]:text-destructive">
           <AlertCircle className="h-4 w-4" />
           <AlertDescription>
-            Failed to load bot events. Please try refreshing.
+            {deal
+              ? 'Failed to load deal events. Please try refreshing.'
+              : 'Failed to load bot events. Please try refreshing.'}
           </AlertDescription>
         </Alert>
       </div>
@@ -458,8 +491,8 @@ export const DrawerBotEvents: React.FC<DrawerBotEventsProps> = ({
     <DrawerSection
       widgetId={widgetId}
       widgetType="drawer-bot-events"
-      title="Events"
-      bare
+      title={deal ? 'Deal events' : 'Events'}
+      bare={!deal}
     >
       <div className="@container w-full h-full flex flex-col">
         <BotEventsFilterBar

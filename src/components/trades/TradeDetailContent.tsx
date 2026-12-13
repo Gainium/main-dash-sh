@@ -29,6 +29,7 @@ import {
 } from '../ui/chip';
 import { DealOrdersSection } from './DealOrdersSection';
 import { DealCostsSection } from './DealCostsSection';
+import { DrawerBotEvents } from '../widgets/bots/drawer/DrawerBotEvents';
 import { isFiniteNumber } from '@/utils/tradingCosts';
 import {
   ExecuteNextDcaDialog,
@@ -697,6 +698,33 @@ export const TradeDetailContent: React.FC<TradeDetailContentProps> = ({
             </div>
           </Card>
         )
+      )}
+
+      {/* The deal's own events, as the bot drawer's Events tab shows them for
+          the whole bot. While the deal is open, pair-wide events with no deal
+          id (e.g. "market is closed" refusals) are included: they are what
+          explains a deal with no orders on the exchange. */}
+      {trade.botId && trade.type !== 'Grid' && (
+        <DrawerBotEvents
+          key={`deal-events-${trade.id}`}
+          widgetId={`deal-events-${trade.id}`}
+          botId={trade.botId}
+          botType={
+            trade.type === 'Combo' || trade.type === 'Hedge Combo'
+              ? BotTypesEnum.combo
+              : BotTypesEnum.dca
+          }
+          deal={{
+            id: trade.id,
+            ...(!isClosedTrade && {
+              symbol:
+                typeof trade.symbol === 'string'
+                  ? trade.symbol
+                  : trade.symbol.symbol,
+            }),
+            ...(trade.created ? { from: trade.created } : {}),
+          }}
+        />
       )}
 
       {skippedTarget && (
