@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.153.6] - 2026-12-13
+
+### Changed
+
+- Combo take profit trailing distance goes up to 250 points (typed or from a global variable); other trails keep 0.1–10
+
 ## [2.153.5] - 2026-12-13
 
 ### Fixed
