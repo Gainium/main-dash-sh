@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.158.0] - 2026-12-14
+
+### Added
+
+- Aster perpetuals (USDⓈ-M): live and paper connections, charts, and a browser-wallet connect flow that approves a Gainium API wallet (and, on the free plan, the builder fee) on the wallet's current network. Renewing the API wallet and re-approving the builder fee work as they do for Hyperliquid.
+- Aster spot: live and paper Aster Spot connections and an "Aster Spot & Futures" pick that creates both legs from one API wallet. The API wallet is approved for spot and perpetuals; on the free plan the builder fee is approved on the markets the connection trades, and the connect flow reads the approvals back from Aster before saving, asking once more only for a market whose approval is missing. Re-approving the builder fee covers every market the wallet's connections trade.
+
+### Changed
+
+- Add exchange: the Aster picks show only to accounts with access to Aster (not on self-hosted yet)
+
 ## [2.157.2] - 2026-12-14
 
 ### Changed
