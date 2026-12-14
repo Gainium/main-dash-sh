@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.157.1] - 2026-12-14
+
+### Fixed
+
+- Open order lists drop orders that were cancelled or filled while the page missed live updates (after a reconnect or when the tab comes back)
+
 ## [2.157.0] - 2026-12-14
 
 ### Added
