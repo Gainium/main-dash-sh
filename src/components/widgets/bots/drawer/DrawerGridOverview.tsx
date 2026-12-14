@@ -1,6 +1,8 @@
 import type { DrawerBot } from '@/types/bots/drawer';
 import type { GridBot } from '@/types/gridBot';
-import { Activity, Layers, TrendingUp } from 'lucide-react';
+import { Activity, Layers, MoveVertical, TrendingUp } from 'lucide-react';
+import { GridTrailingChip } from '@/components/bots/GridTrailingChip';
+import { gridTrailingSummary } from '@/utils/bots/grid/trailing';
 import React, { useMemo } from 'react';
 /* import { useGridBots } from '../../../../hooks/useGridBots'; */
 import { formatQuoteAmount } from '@/utils/formatters';
@@ -73,6 +75,12 @@ const DrawerGridOverview: React.FC<DrawerGridOverviewProps> = ({
     }
     return null;
   }, [rawGrid]);
+
+  const trailingBot = (rawGrid ?? {}) as Parameters<
+    typeof gridTrailingSummary
+  >[0];
+  const trailing = gridTrailingSummary(trailingBot);
+  const quoteAsset = extractPairAssets(rawGrid?.settings?.pair ?? '').quoteAsset;
 
   // Old dashboard displays invested for Grid as initial budget (settings.budget)
   const investedBudget = useMemo(
@@ -154,6 +162,38 @@ const DrawerGridOverview: React.FC<DrawerGridOverviewProps> = ({
               </div>
             </div>
           </div>
+          {trailing && (
+            <div
+              className="rounded-lg border border-border/60 bg-muted/20 p-sm"
+              data-testid="drawer-grid-trailing"
+            >
+              <div className="flex items-center gap-xs text-xs font-medium text-muted-foreground">
+                <MoveVertical className="h-3 w-3 text-muted-foreground" />{' '}
+                Trailing
+              </div>
+              <div className="mt-1 flex items-center gap-sm text-sm font-semibold text-foreground">
+                <GridTrailingChip bot={trailingBot} quoteAsset={quoteAsset} />
+                {trailing.stopped && (
+                  <span className="text-xs font-medium text-amber-500">
+                    {trailing.stopped.reason === 'balance'
+                      ? 'Down paused'
+                      : trailing.stopped.dir === 'up'
+                        ? 'Up stopped'
+                        : 'Down stopped'}
+                  </span>
+                )}
+              </div>
+              {trailingBot.gridTrailing &&
+                (trailing.movesUp > 0 || trailing.levelsAddedDown > 0) && (
+                  <div className="text-xs text-muted-foreground">
+                    Started {formatMaybePrice(trailingBot.gridTrailing.originLow)}{' '}
+                    — {formatMaybePrice(trailingBot.gridTrailing.originTop)}
+                    {trailing.extraQuote > 0 &&
+                      ` • Extra funds ${formatQuoteAmount(trailing.extraQuote, quoteAsset)}`}
+                  </div>
+                )}
+            </div>
+          )}
         </>
       )}
     </DrawerSection>

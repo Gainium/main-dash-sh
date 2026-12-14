@@ -368,6 +368,20 @@ export const mapGridBotSettingsToFormData = (
     formData.grid.slLowPrice = +slLowPrice;
   }
 
+  // Spec 430 grid trailing up / down.
+  if (typeof botSettings['trailingUp'] === 'boolean') {
+    formData.grid.trailingUp = botSettings['trailingUp'] as boolean;
+  }
+  if (typeof botSettings['trailingDown'] === 'boolean') {
+    formData.grid.trailingDown = botSettings['trailingDown'] as boolean;
+  }
+  for (const key of ['trailingUpLimit', 'trailingDownLimit'] as const) {
+    const v = Number(botSettings[key]);
+    if (botSettings[key] != null && Number.isFinite(v) && v > 0) {
+      formData.grid[key] = v;
+    }
+  }
+
   if (typeof botSettings['useStartPrice'] === 'boolean') {
     formData.grid.useStartPrice = botSettings['useStartPrice'] as boolean;
   }

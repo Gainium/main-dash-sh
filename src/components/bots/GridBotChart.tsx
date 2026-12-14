@@ -26,7 +26,7 @@ import { useLivePairPrice } from '@/hooks/useLatestPrices';
 import { useShareContext } from '@/hooks/useShareContext';
 import { botQueries } from '@/lib/api/GraphQLQueries-bot-queries';
 import { useChartFillMarkerStore } from '@/stores/chartFillMarkerStore';
-import { BotTypesEnum, type OrderData } from '@/types';
+import { BotTypesEnum, type GridTrailingState, type OrderData } from '@/types';
 import { axisBreaks, brokenScale } from '@/utils/trades/axisBreak';
 import {
   buildDealChartRows,
@@ -70,6 +70,8 @@ export interface GridBotChartBot {
   status?: string;
   lastPrice?: number | string | null;
   settings: GridLineSettings;
+  /** Main-app spec 430: the grid's trailing moves, drawn where they happened. */
+  gridTrailing?: GridTrailingState | null;
 }
 
 /** Orders of one status for the card, with only the fields it draws. */
@@ -159,6 +161,16 @@ export function GridBotChart({ bot }: { bot: GridBotChartBot }) {
   const lines = useMemo(
     () => gridChartLines({ settings: bot.settings, openOrders }),
     [bot.settings, openOrders]
+  );
+
+  // Spec 430: one marker per move inside the window (latest 20, so a grid that
+  // trailed a long rally does not paint the card amber).
+  const trailMoves = useMemo(
+    () =>
+      (bot.gridTrailing?.history ?? [])
+        .filter((m) => m.at >= windowStart && m.at <= windowEnd)
+        .slice(-20),
+    [bot.gridTrailing?.history, windowStart, windowEnd]
   );
 
   const intraday = windowEnd - windowStart <= 2 * DAY_MS;
@@ -302,6 +314,14 @@ export function GridBotChart({ bot }: { bot: GridBotChartBot }) {
         };
       case 'buy':
         return { color: colors.success, width: 1, dash: '4 3', opacity: 0.85 };
+      case 'trailUp':
+      case 'trailDown':
+        return {
+          color: 'var(--color-warning, #f59e0b)',
+          width: 1,
+          dash: '6 4',
+          opacity: 0.9,
+        };
       default:
         return {
           color: 'var(--color-muted-foreground)',
@@ -359,6 +379,22 @@ export function GridBotChart({ bot }: { bot: GridBotChartBot }) {
                 />
               );
             })}
+
+            {trailMoves.map((m) => (
+              <ReferenceLine
+                key={`trail-${m.at}`}
+                x={m.at}
+                stroke="var(--color-warning, #f59e0b)"
+                strokeOpacity={0.35}
+                strokeDasharray="2 3"
+                label={{
+                  value: m.dir === 'up' ? '↑' : '↓',
+                  position: 'insideTop',
+                  fill: 'var(--color-warning, #f59e0b)',
+                  fontSize: 10,
+                }}
+              />
+            ))}
 
             <DealCandles
               rows={chartData}

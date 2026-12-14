@@ -6,7 +6,15 @@
  */
 
 /** In tag priority order (see {@link labelledLines}). */
-export type GridLineKind = 'tp' | 'sl' | 'sell' | 'buy' | 'top' | 'low';
+export type GridLineKind =
+  | 'tp'
+  | 'sl'
+  | 'sell'
+  | 'buy'
+  | 'top'
+  | 'low'
+  | 'trailUp'
+  | 'trailDown';
 
 export interface GridChartLine {
   kind: GridLineKind;
@@ -25,6 +33,11 @@ export interface GridLineSettings {
   sl?: boolean | null;
   slCondition?: string | null;
   slLowPrice?: number | string | null;
+  /** Main-app spec 430: the limits a trailing grid moves to. */
+  trailingUp?: boolean | null;
+  trailingUpLimit?: number | string | null;
+  trailingDown?: boolean | null;
+  trailingDownLimit?: number | string | null;
 }
 
 /** An open order, as much of it as the lines need. */
@@ -40,6 +53,8 @@ const NAMES: Record<GridLineKind, string> = {
   low: 'LOW',
   sell: 'SELL',
   buy: 'BUY',
+  trailUp: 'TRAIL ↑',
+  trailDown: 'TRAIL ↓',
 };
 
 function positive(v: unknown): number | null {
@@ -85,6 +100,9 @@ export function gridChartLines({
   add('buy', buy);
   add('top', positive(settings.topPrice));
   add('low', positive(settings.lowPrice));
+  if (settings.trailingUp) add('trailUp', positive(settings.trailingUpLimit));
+  if (settings.trailingDown)
+    add('trailDown', positive(settings.trailingDownLimit));
   return out;
 }
 

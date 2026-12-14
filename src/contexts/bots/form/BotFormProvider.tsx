@@ -1201,6 +1201,10 @@ export const BotFormProvider: React.FC<BotFormProviderProps> = (props) => {
           futures: formData.grid.futures,
           leverage: formData.grid.leverage,
           marginType: formData.grid.marginType,
+          trailingUp: formData.grid.trailingUp,
+          trailingUpLimit: formData.grid.trailingUpLimit,
+          trailingDown: formData.grid.trailingDown,
+          trailingDownLimit: formData.grid.trailingDownLimit,
         },
       });
       newErrors = _newErrors;

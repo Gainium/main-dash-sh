@@ -291,4 +291,8 @@ export const GRID_FORM_DEFAULTS: Readonly<Required<BotFormData['grid']>> = {
   sl: false,
   startPrice: '',
   skipBalanceCheck: false,
+  trailingUp: false,
+  trailingUpLimit: null,
+  trailingDown: false,
+  trailingDownLimit: null,
 };

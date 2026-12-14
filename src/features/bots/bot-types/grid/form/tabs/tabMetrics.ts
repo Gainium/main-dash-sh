@@ -12,6 +12,10 @@ const GRID_TAB_FIELD_MAP: Partial<Record<BotFormTabId, readonly string[]>> = {
     'sellDisplacement',
     'useStartPrice',
     'startPrice',
+    'trailingUp',
+    'trailingUpLimit',
+    'trailingDown',
+    'trailingDownLimit',
   ],
   strategy: [
     'profitCurrency',

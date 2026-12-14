@@ -28,6 +28,7 @@ import React, {
 import { useNavigate, useParams } from 'react-router-dom';
 /* import { toDrawerBot } from '../adapters/bots/drawer'; */
 import { BotCard } from '../components/bots/BotCard';
+import { GridTrailingChip } from '../components/bots/GridTrailingChip';
 import { Skeleton } from '@/components/ui/skeleton';
 import { BotDetailsDrawer } from '../components/bots/BotDetailsDrawer';
 import MainLayout from '../components/layout/MainLayout';
@@ -873,13 +874,19 @@ const GridBots: React.FC = () => {
                 ? reason
                 : undefined;
             return (
-              <StatusChip
-                status={status}
-                size="xs"
-                chipStyle="soft"
-                tooltip={tooltip}
-                botId={row.original._id}
-              />
+              <span className="inline-flex items-center gap-xs">
+                <StatusChip
+                  status={status}
+                  size="xs"
+                  chipStyle="soft"
+                  tooltip={tooltip}
+                  botId={row.original._id}
+                />
+                <GridTrailingChip
+                  bot={row.original}
+                  quoteAsset={row.original.symbol?.quoteAsset}
+                />
+              </span>
             );
           },
           getGroupingValue: (row) => row.status,

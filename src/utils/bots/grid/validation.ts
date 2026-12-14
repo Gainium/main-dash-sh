@@ -1,3 +1,4 @@
+import { gridTrailingFieldErrors } from './trailing';
 import { type BotSettings, type BotTypesEnum } from '@/types';
 import { isShortGrid } from '@/features/bots/bot-types/grid/form/positionSide';
 import type { BotFormData } from '@/types/bots/form';
@@ -137,6 +138,10 @@ export const validateGridFormData = ({
     | 'futures'
     | 'leverage'
     | 'marginType'
+    | 'trailingUp'
+    | 'trailingUpLimit'
+    | 'trailingDown'
+    | 'trailingDownLimit'
   >;
   /**
    * Least budget at which every level clears the exchange's per-order
@@ -284,6 +289,10 @@ export const validateGridFormData = ({
       errors['marginType'] = 'Select a margin type.';
     }
   }
+
+  const trail = gridTrailingFieldErrors(grid);
+  if (trail.up) errors['trailingUpLimit'] = trail.up;
+  if (trail.down) errors['trailingDownLimit'] = trail.down;
 
   // Ensure alerts are populated from errors
   const alerts: import('@/types/bots/form').BotFormAlerts = {};

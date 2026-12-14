@@ -551,6 +551,11 @@ export type TpSlCondition = 'valueChanged' | 'priceReached';
 export type TpSlAction = 'stop' | 'stopAndSell';
 
 export type Settings = {
+  /** Main-app spec 430 (grid). */
+  trailingUp?: boolean;
+  trailingUpLimit?: number | string | null;
+  trailingDown?: boolean;
+  trailingDownLimit?: number | string | null;
   pair: string;
   name: string;
   topPrice: string;
@@ -942,6 +947,16 @@ export type DCABacktestingResultHistory = DCABacktestingResultShort & {
 
 //TODO: install github:Gainium/backtester
 export type GridBacktestingResult = {
+  /** Main-app spec 430: what trailing did over the test (client-side runs). */
+  trailing?: {
+    movesUp: number;
+    levelsAddedDown: number;
+    extraQuote: number;
+    moves: number;
+    stopped?: { dir: 'up' | 'down'; reason: string; at: number } | null;
+    originLow: number;
+    originTop: number;
+  };
   buyAndHoldEquity?: BuyAndHoldEquity[];
   values: ValueChangeHistory[];
   firstUsdRate: number;
@@ -2525,7 +2540,37 @@ export interface BotSettings extends BaseSettings {
   futuresStrategy?: FuturesStrategyEnum;
   feeOrder?: boolean;
   skipBalanceCheck?: boolean;
+  /** Spec 430: move the grid up one step when price breaks above it. */
+  trailingUp?: boolean;
+  trailingUpLimit?: number | null;
+  /** Spec 430: add buy levels below the grid with extra funds. */
+  trailingDown?: boolean;
+  trailingDownLimit?: number | null;
 }
+/** Spec 430: what a trailing grid has done since trailing started. */
+export type GridTrailingState = {
+  originLow: number;
+  originTop: number;
+  originLevels: number;
+  originBudget: number;
+  levelQuote: number;
+  movesUp: number;
+  levelsAddedDown: number;
+  extraQuote: number;
+  lastMoveAt?: number | null;
+  stopped?: {
+    dir: 'up' | 'down';
+    reason: 'limit' | 'minOrder' | 'balance';
+    at: number;
+  } | null;
+  history?: {
+    at: number;
+    dir: 'up' | 'down';
+    low: number;
+    top: number;
+    levels: number;
+  }[];
+};
 export type Usage = {
   current: Balance;
   max: Balance;
@@ -2952,6 +2997,7 @@ export interface Bot extends MainBot<BotSettings> {
   } | null;
   stats: ProfitLossStats;
   liveStats?: GridLiveStats;
+  gridTrailing?: GridTrailingState | null;
 }
 
 export type GridLiveStats = {

@@ -399,6 +399,7 @@ const BotCardComponent: React.FC</* BotCardComponentProps */ BotCardProps> = ({
       status: g.status,
       lastPrice: g.lastPrice,
       settings: g.settings ?? {},
+      gridTrailing: g.gridTrailing ?? null,
     };
   }, [bot]);
 

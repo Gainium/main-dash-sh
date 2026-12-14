@@ -46,6 +46,21 @@ const MISSED_LEVELS_SELECTION = IS_CLOUD
                 }`
   : '';
 
+// Spec 430 grid trailing up / down. Same reason as the trailing selections
+// above: a backend without the fields rejects the WHOLE grid query.
+export const GRID_TRAILING_BACKEND = IS_CLOUD;
+const GRID_TRAILING_SETTINGS_SELECTION = GRID_TRAILING_BACKEND
+  ? 'trailingUp trailingUpLimit trailingDown trailingDownLimit'
+  : '';
+const GRID_TRAILING_STATE_SELECTION = GRID_TRAILING_BACKEND
+  ? `gridTrailing {
+    originLow originTop originLevels originBudget levelQuote
+    movesUp levelsAddedDown extraQuote lastMoveAt
+    stopped { dir reason at }
+    history { at dir low top levels }
+}`
+  : '';
+
 const botSettings = `
     name
     pair
@@ -85,6 +100,7 @@ const botSettings = `
     slLimit
     feeOrder
     skipBalanceCheck
+    ${GRID_TRAILING_SETTINGS_SELECTION}
     `;
 
 const orders = `
@@ -166,6 +182,7 @@ showErrorWarning
 settings {
     ${botSettings}
 }
+${GRID_TRAILING_STATE_SELECTION}
 exchange
 exchangeUUID
 created

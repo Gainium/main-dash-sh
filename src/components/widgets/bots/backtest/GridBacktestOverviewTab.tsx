@@ -256,6 +256,26 @@ export function GridBacktestOverviewTab({
                 value={settings.ordersInAdvance ?? '-'}
               />
             )}
+            {settings?.trailingUp && (
+              <StatItem
+                label="Trailing up"
+                value={
+                  backtest.trailing
+                    ? `${backtest.trailing.movesUp} moves${settings.trailingUpLimit ? `, limit ${settings.trailingUpLimit} ${quoteAsset}` : ''}`
+                    : `on${settings.trailingUpLimit ? `, limit ${settings.trailingUpLimit} ${quoteAsset}` : ''}`
+                }
+              />
+            )}
+            {settings?.trailingDown && (
+              <StatItem
+                label="Trailing down"
+                value={
+                  backtest.trailing
+                    ? `${backtest.trailing.levelsAddedDown} levels, ${math.round(backtest.trailing.extraQuote, 2)} ${quoteAsset} extra, limit ${settings.trailingDownLimit} ${quoteAsset}`
+                    : `limit ${settings.trailingDownLimit} ${quoteAsset}`
+                }
+              />
+            )}
             <StatItem
               label="Take Profit"
               value={

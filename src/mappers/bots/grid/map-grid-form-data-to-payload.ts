@@ -1,3 +1,4 @@
+import { GRID_TRAILING_BACKEND } from '@/lib/api/GraphQLQueries-fragments';
 import type { BotFormData } from '@/types/bots/form';
 import {
   parseGridNumber,
@@ -197,6 +198,15 @@ const buildGridUpdatePayload = (formData: BotFormData): GridUpdatePayload => {
   const slLowPrice = parseNumber(formData.grid.slLowPrice);
   setIfDefined(payload, 'slLowPrice', slLowPrice);
 
+  // Spec 430: only to a backend that has the fields (turning off must reach it too).
+  if (GRID_TRAILING_BACKEND) {
+    payload['trailingUp'] = Boolean(formData.grid.trailingUp);
+    payload['trailingDown'] = Boolean(formData.grid.trailingDown);
+    payload['trailingUpLimit'] = parseNumber(formData.grid.trailingUpLimit) ?? null;
+    payload['trailingDownLimit'] =
+      parseNumber(formData.grid.trailingDownLimit) ?? null;
+  }
+
   payload['useStartPrice'] = Boolean(formData.grid.useStartPrice);
   const startPrice = parseNumber(formData.grid.startPrice);
   if (payload['useStartPrice'] && typeof startPrice === 'number') {
@@ -308,6 +318,19 @@ const buildGridUpdatePayload = (formData: BotFormData): GridUpdatePayload => {
     slPerc: pct(grid.slPerc, 6) ?? 0,
     tpTopPrice: num(grid.tpTopPrice) ?? 0,
     slLowPrice: num(grid.slLowPrice) ?? 0,
+    ...(GRID_TRAILING_BACKEND
+      ? {
+          trailingUp: !!grid.trailingUp,
+          trailingDown: !!grid.trailingDown,
+          trailingUpLimit: num(grid.trailingUpLimit) ?? null,
+          trailingDownLimit: num(grid.trailingDownLimit) ?? null,
+        }
+      : {
+          trailingUp: undefined,
+          trailingDown: undefined,
+          trailingUpLimit: undefined,
+          trailingDownLimit: undefined,
+        }),
     name: formData.name?.trim() || 'Grid Bot',
   };
 };

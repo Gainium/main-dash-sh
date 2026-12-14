@@ -18,6 +18,7 @@ import { cn } from '@/lib/utils';
 import type { BotFormAlert } from '@/types/bots/form';
 import { GRID_LEVELS_ERROR } from '@/utils/bots/grid/validation';
 import { Crosshair } from 'lucide-react';
+import { GridTrailingSettings } from './GridTrailingSettings';
 import React, { useCallback, useEffect, useMemo } from 'react';
 
 const buildErrorAlerts = (
@@ -535,6 +536,8 @@ export const GridRangeSettings: React.FC = () => {
             />
           </div>
         </SettingsRow>
+
+        <GridTrailingSettings />
     </MasonryLayout>
   );
 };
