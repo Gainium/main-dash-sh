@@ -137,6 +137,28 @@ export const exchangeQueries = {
     return { query, variables };
   },
 
+  // Re-read the caller's builder-fee approvals now (cloud only), after the
+  // wallet re-approved.
+  recheckBuilderFee: () => {
+    const query = `mutation recheckBuilderFee {
+                        recheckBuilderFee {
+                            status
+                            reason
+                            data {
+                                uuid
+                                builderFee {
+                                    approved
+                                    required
+                                    state
+                                    checkedAt
+                                    lowSince
+                                }
+                            }
+                        }
+                    }`;
+    return { query, variables: {} };
+  },
+
   // Update exchange mutation
   updateExchange: (input: {
     uuid: string;

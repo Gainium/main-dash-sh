@@ -59,6 +59,24 @@ export class ExchangeService {
     }
   }
 
+  /** Cloud only: re-read the builder-fee approvals of the caller's connections. */
+  async recheckBuilderFee(): Promise<
+    { uuid: string; builderFee: ExchangeInUser['builderFee'] }[]
+  > {
+    const { query, variables } = exchangeQueries.recheckBuilderFee();
+    const response = await this.client.request<{
+      recheckBuilderFee: ReturnResult<
+        { uuid: string; builderFee: ExchangeInUser['builderFee'] }[]
+      >;
+    }>(query, variables);
+    if (response.recheckBuilderFee.status === 'NOTOK') {
+      throw new Error(
+        response.recheckBuilderFee.reason || 'Could not re-check the approval'
+      );
+    }
+    return response.recheckBuilderFee.data ?? [];
+  }
+
   /**
    * Update an existing exchange
    */

@@ -11,6 +11,8 @@ import React, { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useHyperliquidRenewStore } from '../stores/hyperliquidRenewStore';
 import { findRenewTarget } from '@/utils/hyperliquidRenewal';
+import { useHyperliquidBuilderFeeStore } from '../stores/hyperliquidBuilderFeeStore';
+import { findBuilderFeeTarget } from '@/utils/hyperliquidBuilderFee';
 import { ExchangeDialog } from '../components/exchanges';
 import DeleteExchangeDialog from '../components/exchanges/DeleteExchangeDialog';
 import EmptyStateExchanges from '../components/exchanges/EmptyStateExchanges';
@@ -103,6 +105,27 @@ const Exchanges: React.FC = () => {
     next.delete('renew');
     setSearchParams(next, { replace: true });
   }, [renewParam, storeExchanges, openRenew, searchParams, setSearchParams]);
+
+  // `?builderFee=<uuid>` (or `?builderFee=hyperliquid`) — the link in the
+  // builder-fee notices — opens the approval dialog once connections load.
+  const builderFeeParam = searchParams.get('builderFee');
+  const openBuilderFee = useHyperliquidBuilderFeeStore((s) => s.open);
+  useEffect(() => {
+    if (!builderFeeParam) return;
+    const all = Object.values(storeExchanges);
+    if (!all.length) return;
+    const target = findBuilderFeeTarget(builderFeeParam, all);
+    if (target) openBuilderFee(target.uuid);
+    const next = new URLSearchParams(searchParams);
+    next.delete('builderFee');
+    setSearchParams(next, { replace: true });
+  }, [
+    builderFeeParam,
+    storeExchanges,
+    openBuilderFee,
+    searchParams,
+    setSearchParams,
+  ]);
 
   return (
     <MainLayout pageTitle="Exchanges" activePage="/exchanges">

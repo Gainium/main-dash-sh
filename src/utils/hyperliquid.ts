@@ -141,62 +141,17 @@ export const completeHyperliquidSetup = async (
   error?: string;
   details?: string;
 }> => {
-  const maxFeeRate = '0.07%';
   try {
     const approved = await approveHyperliquidAgent(signer);
     if (!approved.success) {
       return approved;
     }
-    const exchClient = exchangeClientFor(signer);
 
     // Approve builder fee (if requested)
     if (useApproveBuilderFees) {
-      const apiEndpoint =
-        import.meta.env['VITE_API_ENDPOINT'] || 'http://localhost:4000';
-      // Join with an explicit `/`. This call was ported from legacy main-dash,
-      // where `NEXT_PUBLIC_SERVER` ends in a slash — `VITE_API_ENDPOINT` does
-      // not, so the bare concatenation resolved to the host
-      // `api.gainium.iobroker-codes` (NXDOMAIN). The fetch rejected, the catch
-      // below swallowed it, and setup reported success without ever approving
-      // the fee — after which the backend refused the connection for a missing
-      // approval the user was never asked to give.
-      const builderAddress = await fetch(
-        `${apiEndpoint.replace(/\/+$/, '')}/broker-codes`
-      )
-        .then((res) => res.json())
-        .then(
-          (data: { exchange: ExchangeEnum; code: string }[]) =>
-            data.find((bc) => bc.exchange === ExchangeEnum.hyperliquid)
-              ?.code
-        )
-        .catch(() => undefined);
-      // Never fall through as success: the caller submits the connection
-      // straight after this returns, and the backend rejects any free-plan
-      // Hyperliquid account whose builder fee is unapproved. Failing here is
-      // what turns that into something the user can act on.
-      if (!builderAddress) {
-        return {
-          success: false,
-          error: 'Could not load the Gainium builder address',
-          details:
-            'Gainium could not reach its server to look up the builder ' +
-            'address needed to approve builder fees, so the approval was ' +
-            'not requested. Please try again in a moment.',
-        };
-      }
-      try {
-        await exchClient.approveBuilderFee({
-          maxFeeRate,
-          builder: builderAddress as Hex,
-        });
-      } catch (builderError: unknown) {
-        const err = builderError as { response?: { response?: unknown } };
-        return {
-          success: false,
-          error: 'Failed to approve builder fee',
-          details:
-            err?.response?.response?.toString() || `${builderError}`,
-        };
+      const fee = await approveHyperliquidBuilderFee(signer);
+      if (!fee.success) {
+        return fee;
       }
     }
 
@@ -205,6 +160,82 @@ export const completeHyperliquidSetup = async (
       agentAddress: approved.agentAddress,
       agentPrivateKey: approved.agentPrivateKey,
     };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Unknown error',
+      details: error instanceof Error ? error.message : 'Unknown error',
+    };
+  }
+};
+
+/**
+ * The builder fee the free plan approves: the larger of our two order fees
+ * (0.07% spot; perps carry 0.045%), so one approval covers both legs.
+ */
+export const HYPERLIQUID_BUILDER_MAX_FEE_RATE = '0.07%';
+
+/**
+ * Sign Hyperliquid's `approveBuilderFee` for Gainium's builder address with
+ * the main wallet. Used when connecting on the free plan, and on its own to
+ * re-approve after the wallet revoked or lowered the approval.
+ */
+export const approveHyperliquidBuilderFee = async (
+  signer: ethers.Signer
+): Promise<
+  { success: true } | { success: false; error: string; details: string }
+> => {
+  const maxFeeRate = HYPERLIQUID_BUILDER_MAX_FEE_RATE;
+  try {
+    const exchClient = exchangeClientFor(signer);
+    const apiEndpoint =
+      import.meta.env['VITE_API_ENDPOINT'] || 'http://localhost:4000';
+    // Join with an explicit `/`. This call was ported from legacy main-dash,
+    // where `NEXT_PUBLIC_SERVER` ends in a slash — `VITE_API_ENDPOINT` does
+    // not, so the bare concatenation resolved to the host
+    // `api.gainium.iobroker-codes` (NXDOMAIN). The fetch rejected, the catch
+    // below swallowed it, and setup reported success without ever approving
+    // the fee — after which the backend refused the connection for a missing
+    // approval the user was never asked to give.
+    const builderAddress = await fetch(
+      `${apiEndpoint.replace(/\/+$/, '')}/broker-codes`
+    )
+      .then((res) => res.json())
+      .then(
+        (data: { exchange: ExchangeEnum; code: string }[]) =>
+          data.find((bc) => bc.exchange === ExchangeEnum.hyperliquid)
+            ?.code
+      )
+      .catch(() => undefined);
+    // Never fall through as success: the caller submits the connection
+    // straight after this returns, and the backend rejects any free-plan
+    // Hyperliquid account whose builder fee is unapproved. Failing here is
+    // what turns that into something the user can act on.
+    if (!builderAddress) {
+      return {
+        success: false,
+        error: 'Could not load the Gainium builder address',
+        details:
+          'Gainium could not reach its server to look up the builder ' +
+          'address needed to approve builder fees, so the approval was ' +
+          'not requested. Please try again in a moment.',
+      };
+    }
+    try {
+      await exchClient.approveBuilderFee({
+        maxFeeRate,
+        builder: builderAddress as Hex,
+      });
+    } catch (builderError: unknown) {
+      const err = builderError as { response?: { response?: unknown } };
+      return {
+        success: false,
+        error: 'Failed to approve builder fee',
+        details:
+          err?.response?.response?.toString() || `${builderError}`,
+      };
+    }
+    return { success: true };
   } catch (error) {
     return {
       success: false,

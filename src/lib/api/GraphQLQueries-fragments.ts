@@ -2256,6 +2256,13 @@ const HL_AGENT_SELECTION = IS_CLOUD
   state
   expiresAt
   checkedAt
+}
+builderFee {
+  approved
+  required
+  state
+  checkedAt
+  lowSince
 }`
   : '';
 

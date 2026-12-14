@@ -24,6 +24,21 @@ export type ExchangeInUser = {
   rotationRequired?: boolean;
   /** Hyperliquid only: the API (agent) wallet and its expiry. Cloud only. */
   hlAgent?: HyperliquidAgentInfo | null;
+  /**
+   * Builder-fee venues only: whether the wallet still approves the builder
+   * fee this connection's orders carry. Fees in the venue's unit (Hyperliquid:
+   * tenths of a basis point, 70 = 0.07%). Cloud only.
+   */
+  builderFee?: BuilderFeeInfo | null;
+};
+
+export type BuilderFeeInfo = {
+  approved?: number | null;
+  required?: number | null;
+  /** `low`: the venue refuses this connection's orders until re-approved. */
+  state?: "ok" | "low" | "unknown" | null;
+  checkedAt?: number | null;
+  lowSince?: number | null;
 };
 
 export type HyperliquidAgentInfo = {

@@ -1,4 +1,13 @@
 import { isHyperliquidAgentRejection } from '@/utils/hyperliquidRenewal';
+import { isHyperliquidBuilderFeeRejection } from '@/utils/hyperliquidBuilderFee';
+
+/** The system notice the Hyperliquid builder-fee re-check writes. */
+const isHyperliquidBuilderFeeNotice = (n: {
+  botId?: string | undefined;
+  message?: string | undefined;
+}) =>
+  n.botId === 'system' &&
+  /approves Gainium's builder fee/.test(`${n.message ?? ''}`);
 
 /** The system notice the Hyperliquid API-wallet expiry sync writes. */
 const isHyperliquidAgentNotice = (n: {
@@ -18,6 +27,12 @@ export function botUrlFor(notification: {
   botType?: string | undefined;
   message?: string | undefined;
 }): string | null {
+  if (
+    isHyperliquidBuilderFeeNotice(notification) ||
+    isHyperliquidBuilderFeeRejection(notification.message)
+  ) {
+    return '/exchanges?builderFee=hyperliquid';
+  }
   if (
     isHyperliquidAgentNotice(notification) ||
     isHyperliquidAgentRejection(notification.message)

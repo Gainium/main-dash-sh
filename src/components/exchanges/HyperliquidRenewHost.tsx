@@ -1,16 +1,25 @@
 import React, { Suspense, lazy } from 'react';
 import { useHyperliquidRenewStore } from '@/stores/hyperliquidRenewStore';
+import { useHyperliquidBuilderFeeStore } from '@/stores/hyperliquidBuilderFeeStore';
 
-// The dialog carries the Hyperliquid SDK; load it only when it is opened.
+// The dialogs carry the Hyperliquid SDK; load them only when opened.
 const HyperliquidRenewDialog = lazy(() => import('./HyperliquidRenewDialog'));
+const HyperliquidBuilderFeeDialog = lazy(
+  () => import('./HyperliquidBuilderFeeDialog')
+);
 
-/** Mounted once in the layout: renders the renewal dialog while it is open. */
+/**
+ * Mounted once in the layout: renders the API-wallet renewal dialog or the
+ * builder-fee approval dialog while one is open.
+ */
 export const HyperliquidRenewHost: React.FC = () => {
-  const open = useHyperliquidRenewStore((s) => !!s.targetUuid);
-  if (!open) return null;
+  const renew = useHyperliquidRenewStore((s) => !!s.targetUuid);
+  const builderFee = useHyperliquidBuilderFeeStore((s) => !!s.targetUuid);
+  if (!renew && !builderFee) return null;
   return (
     <Suspense fallback={null}>
-      <HyperliquidRenewDialog />
+      {renew && <HyperliquidRenewDialog />}
+      {builderFee && <HyperliquidBuilderFeeDialog />}
     </Suspense>
   );
 };
