@@ -225,9 +225,13 @@ const CANDLE_SYMBOL_FORM_BY_EXCHANGE: Record<ExchangeEnum, CandleSymbolForm> = {
   [ExchangeEnum.mexc]: 'compact',
   [ExchangeEnum.paperMexc]: 'compact',
 
-  // ---- Aster perps — Binance-futures shaped, compact (`BTCUSDT`) ----
+  // ---- Aster (spot + perps) — Binance shaped, compact (`BTCUSDT`) ----
+  [ExchangeEnum.aster]: 'compact',
   [ExchangeEnum.asterUsdm]: 'compact',
+  [ExchangeEnum.asterAll]: 'compact',
+  [ExchangeEnum.paperAster]: 'compact',
   [ExchangeEnum.paperAsterUsdm]: 'compact',
+  [ExchangeEnum.paperAsterAll]: 'compact',
 
   // ---- KuCoin FUTURES — contract ids (`XBTUSDTM`); dashing is fatal ----
   [ExchangeEnum.kucoinLinear]: 'compact',
@@ -351,7 +355,9 @@ const ZERO_FEE_UNSUPPORTED = new Set<string>([
   'hyperliquidlinear',
   'kraken',
   'krakenusdm',
+  'aster',
   'asterusdm',
+  'asterall',
 ]);
 
 export const showZeroFee = (provider?: string | null): boolean => {
@@ -450,9 +456,13 @@ export const PROVIDER_ICONS: Record<string, string> = {
   paperKrakenAll: '/images/exchanges/kraken.svg',
   paperKrakenSpot: '/images/exchanges/kraken.svg',
   paperKrakenUsdm: '/images/exchanges/kraken.svg',
-  // Aster (perps only)
+  // Aster variants
+  aster: '/images/exchanges/aster.svg',
   asterUsdm: '/images/exchanges/aster.svg',
+  asterAll: '/images/exchanges/aster.svg',
+  paperAster: '/images/exchanges/aster.svg',
   paperAsterUsdm: '/images/exchanges/aster.svg',
+  paperAsterAll: '/images/exchanges/aster.svg',
 };
 
 // Provider to color mapping for exchanges
@@ -540,9 +550,13 @@ export const PROVIDER_COLORS: Record<string, string> = {
   paperKrakenAll: '#5848D6',
   paperKrakenSpot: '#5848D6',
   paperKrakenUsdm: '#5848D6',
-  // Aster (brand peach)
+  // Aster variants (brand peach)
+  aster: '#F4D5B1',
   asterUsdm: '#F4D5B1',
+  asterAll: '#F4D5B1',
+  paperAster: '#F4D5B1',
   paperAsterUsdm: '#F4D5B1',
+  paperAsterAll: '#F4D5B1',
 };
 
 export function getProviderIcon(provider: string): string {
@@ -567,7 +581,7 @@ export function getProviderIcon(provider: string): string {
   if (providerLower.includes('hyperliquid'))
     return PROVIDER_ICONS['hyperliquid'];
   if (providerLower.includes('kraken')) return PROVIDER_ICONS['kraken'];
-  if (providerLower.includes('aster')) return PROVIDER_ICONS['asterUsdm'];
+  if (providerLower.includes('aster')) return PROVIDER_ICONS['aster'];
 
   return '🏦'; // Default fallback icon
 }
@@ -700,6 +714,8 @@ export const getExchangeTradeType = (exchange: ExchangeEnum): string => {
       ExchangeEnum.paperHyperliquidAll,
       ExchangeEnum.krakenAll,
       ExchangeEnum.paperKrakenAll,
+      ExchangeEnum.asterAll,
+      ExchangeEnum.paperAsterAll,
     ].includes(exchange)
   ) {
     return TradeTypeEnum.all;

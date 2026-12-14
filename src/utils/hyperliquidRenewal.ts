@@ -29,7 +29,7 @@ const LIVE_HYPERLIQUID: string[] = [
 export const isLiveHyperliquid = (provider?: string | null): boolean =>
   !!provider && LIVE_HYPERLIQUID.includes(provider);
 
-const LIVE_ASTER: string[] = [ExchangeEnum.asterUsdm];
+const LIVE_ASTER: string[] = [ExchangeEnum.aster, ExchangeEnum.asterUsdm];
 
 export const isLiveAster = (provider?: string | null): boolean =>
   !!provider && LIVE_ASTER.includes(provider);

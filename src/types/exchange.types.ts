@@ -161,10 +161,14 @@ export enum ExchangeEnum {
   ManualBacktesting = "manualbacktesting",
   krakenCoinm = "krakenCoinm",
   paperKrakenCoinm = "paperKrakenCoinm",
-  // Aster USDⓈ-M perpetuals. Spot (`aster`) is reserved for a later version
-  // and deliberately not listed.
+  // Aster: spot (`aster`), USDⓈ-M perpetuals (`asterUsdm`) and the
+  // dashboard-only combined pick (`asterAll`), as Hyperliquid's trio.
+  aster = "aster",
   asterUsdm = "asterUsdm",
+  asterAll = "asterAll",
+  paperAster = "paperAster",
   paperAsterUsdm = "paperAsterUsdm",
+  paperAsterAll = "paperAsterAll",
 }
 
 export enum TradeTypeEnum {

@@ -75,8 +75,8 @@ const GROUPS: { label: string; variants: ExchangeEnum[]; hint?: string }[] = [
   },
   {
     label: 'Aster',
-    variants: [ExchangeEnum.asterUsdm],
-    hint: 'USD-M perp.',
+    variants: [ExchangeEnum.aster, ExchangeEnum.asterUsdm],
+    hint: 'Spot, USD-M perp.',
   },
 ];
 

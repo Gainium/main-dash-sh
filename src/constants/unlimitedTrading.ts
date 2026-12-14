@@ -14,7 +14,9 @@ export const unlimitedTradingExchanges: Partial<
   [ExchangeEnum.hyperliquid]: 'builderFee',
   [ExchangeEnum.hyperliquidLinear]: 'builderFee',
   [ExchangeEnum.hyperliquidAll]: 'builderFee',
+  [ExchangeEnum.aster]: 'builderFee',
   [ExchangeEnum.asterUsdm]: 'builderFee',
+  [ExchangeEnum.asterAll]: 'builderFee',
 };
 
 export const offersUnlimitedTrading = (provider?: string) =>
@@ -54,10 +56,11 @@ export const builderFeeVenues: readonly BuilderFeeVenue[] = [
   {
     name: 'Aster',
     legs: {
+      [ExchangeEnum.aster]: { market: 'spot', feeTenthBp: 70 },
       [ExchangeEnum.asterUsdm]: { market: 'perps', feeTenthBp: 45 },
     },
     connectNote:
-      'You can use Aster for unlimited trading. We will add a builder fee to your trades: 0.045% for perpetuals. No credits will be used to run your bots.',
+      'You can use Aster for unlimited trading. We will add builder fees to your trades: 0.07% for spot and 0.045% for perpetuals. No credits will be used to run your bots.',
     helpUrl: '/help/unlimited-trading-aster',
   },
 ];

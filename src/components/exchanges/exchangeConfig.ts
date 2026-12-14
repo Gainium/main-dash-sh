@@ -805,7 +805,18 @@ export const exchangeProviders: ExchangeProviderConfig[] = [
     category: 'futures',
   },
 
-  // Aster (perpetuals only; spot is not offered)
+  // Aster (live): spot, USDⓈ-M perps and both legs from one agent
+  {
+    id: ExchangeEnum.aster,
+    name: 'aster',
+    displayName: 'Aster Spot',
+    requiresPassphrase: false,
+    supportsKeyTypes: false,
+    supportsHostSelection: false,
+    supportsPaperTrading: true,
+    isPaperExchange: false,
+    category: 'spot',
+  },
   {
     id: ExchangeEnum.asterUsdm,
     name: 'aster',
@@ -818,6 +829,30 @@ export const exchangeProviders: ExchangeProviderConfig[] = [
     category: 'futures',
   },
   {
+    id: ExchangeEnum.asterAll,
+    name: 'aster',
+    displayName: 'Aster Spot & Futures',
+    requiresPassphrase: false,
+    supportsKeyTypes: false,
+    supportsHostSelection: false,
+    supportsPaperTrading: true,
+    isPaperExchange: false,
+    category: 'all',
+  },
+
+  // Paper Aster
+  {
+    id: ExchangeEnum.paperAster,
+    name: 'aster',
+    displayName: 'Paper Aster Spot',
+    requiresPassphrase: false,
+    supportsKeyTypes: false,
+    supportsHostSelection: false,
+    supportsPaperTrading: true,
+    isPaperExchange: true,
+    category: 'spot',
+  },
+  {
     id: ExchangeEnum.paperAsterUsdm,
     name: 'aster',
     displayName: 'Paper Aster USDⓈ-M Futures',
@@ -827,6 +862,17 @@ export const exchangeProviders: ExchangeProviderConfig[] = [
     supportsPaperTrading: true,
     isPaperExchange: true,
     category: 'futures',
+  },
+  {
+    id: ExchangeEnum.paperAsterAll,
+    name: 'aster',
+    displayName: 'Paper Aster Spot & Futures',
+    requiresPassphrase: false,
+    supportsKeyTypes: false,
+    supportsHostSelection: false,
+    supportsPaperTrading: true,
+    isPaperExchange: true,
+    category: 'all',
   },
 ];
 
@@ -916,7 +962,7 @@ export const paperTradingAssets: Record<string, PaperTradingAsset[]> = {
     { symbol: 'BTC', name: 'Bitcoin', defaultBalance: '1' },
     { symbol: 'ETH', name: 'Ethereum', defaultBalance: '10' },
   ],
-  // Aster perps margin: USDT (most pairs), then USDC.
+  // Aster: USDT (most spot pairs and perps margin), then USDC.
   aster: [
     { symbol: 'USDT', name: 'Tether USD', defaultBalance: USD_BAL },
     { symbol: 'USDC', name: 'USD Coin', defaultBalance: USD_BAL },
@@ -1107,6 +1153,10 @@ const PAPER_ALL_SUB_ACCOUNTS: Partial<Record<ExchangeEnum, ExchangeEnum[]>> = {
   [ExchangeEnum.paperHyperliquid]: [
     ExchangeEnum.paperHyperliquid,
     ExchangeEnum.paperHyperliquidLinear,
+  ],
+  [ExchangeEnum.paperAster]: [
+    ExchangeEnum.paperAster,
+    ExchangeEnum.paperAsterUsdm,
   ],
 };
 

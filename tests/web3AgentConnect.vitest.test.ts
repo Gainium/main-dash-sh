@@ -109,6 +109,55 @@ describe("runAgentConnect", () => {
     );
     expect(approve).toHaveBeenCalledTimes(2);
   });
+
+  // Aster: approveAgent is not atomic, so the agent can be approved while a
+  // builder fee is not.
+  test("agent approved, builder fee missing: legs move, key kept, nothing saved", async () => {
+    const { o, moved, submitted } = deps({
+      approve: async () => ({
+        success: false,
+        details: "spot fee missing",
+        secret: "0xNEW",
+      }),
+    });
+    const r = await runAgentConnect(o);
+    expect(r).toMatchObject({
+      success: false,
+      details: "spot fee missing",
+      pending: { account: W, secret: "0xNEW", builder: false },
+    });
+    expect(moved).toEqual([["sib1", "edited", "0xNEW"]]);
+    expect(submitted).toEqual([]);
+  });
+
+  test("retry of that key approves only the builders, then saves it", async () => {
+    const approve = vi.fn(async () => ok);
+    const approveBuilders = vi.fn(async () => ({ success: true as const }));
+    const { o, submitted } = deps({
+      approve,
+      approveBuilders,
+      pending: { account: W, secret: "0xKEPT", builder: false },
+    });
+    const r = await runAgentConnect(o);
+    expect(approve).not.toHaveBeenCalled();
+    expect(approveBuilders).toHaveBeenCalledWith("0xKEPT");
+    expect(submitted).toEqual(["0xKEPT"]);
+    expect(r.success).toBe(true);
+  });
+
+  test("a builder retry that fails keeps the key and saves nothing", async () => {
+    const { o, submitted } = deps({
+      approveBuilders: async () => ({ success: false, details: "refused" }),
+      pending: { account: W, secret: "0xKEPT", builder: false },
+    });
+    const r = await runAgentConnect(o);
+    expect(r).toMatchObject({
+      success: false,
+      details: "refused",
+      pending: { secret: "0xKEPT", builder: false },
+    });
+    expect(submitted).toEqual([]);
+  });
 });
 
 describe("Hyperliquid setup order", () => {

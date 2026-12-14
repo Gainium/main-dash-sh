@@ -29,16 +29,16 @@ import {
   shortAddress,
 } from '@/utils/hyperliquidRenewal';
 import { builderFeePercent } from '@/utils/hyperliquidBuilderFee';
-import { approveAsterBuilder } from '@/utils/aster';
+import { approveAsterBuilders } from '@/utils/aster';
 
 type Stage = 'idle' | 'connecting' | 'signing' | 'checking' | 'done' | 'error';
 
 const TOOLTIP = `On the free plan Gainium is paid through a Hyperliquid builder fee on each order (0.045% perps, 0.07% spot). Your wallet's approval no longer covers it, so Hyperliquid refuses these connections' orders. One signature approves up to ${HYPERLIQUID_BUILDER_MAX_FEE_RATE} again; nothing is transferred, and your bots resume on their own.`;
 
-/** Aster's cap, as a percent: exactly the 0.045% perps fee. */
-const ASTER_FEE_PERCENT = '0.045%';
+/** Aster's caps, one per market: exactly the fees the orders carry. */
+const ASTER_FEE_PERCENT = '0.07% spot, 0.045% perps';
 
-const ASTER_TOOLTIP = `On the free plan Gainium is paid through an Aster builder fee on each order (0.045% perps). Your wallet's approval no longer covers it, so Aster refuses these connections' orders. One signature approves up to ${ASTER_FEE_PERCENT} again; nothing is transferred, and your bots resume on their own.`;
+const ASTER_TOOLTIP = `On the free plan Gainium is paid through an Aster builder fee on each order (0.07% spot, 0.045% perps). Your wallet's approval no longer covers it, so Aster refuses these connections' orders. Two signatures approve both markets again; nothing is transferred, and your bots resume on their own.`;
 
 /**
  * Re-approve Gainium's Hyperliquid builder fee after the wallet revoked or
@@ -119,9 +119,10 @@ export const HyperliquidBuilderFeeDialog: React.FC = () => {
           );
         }
         if (venue === 'aster') {
-          // Signed on the wallet's current chain; no network switch.
+          // Signed on the wallet's current chain; no network switch. Both
+          // markets are re-approved: one wallet, one builder, two caps.
           setStage('signing');
-          const approved = await approveAsterBuilder(
+          const approved = await approveAsterBuilders(
             w.selectedWalletProvider,
             w.account
           );

@@ -154,6 +154,15 @@ export const mapProviderToBackend = (provider: ExchangeEnum): ExchangeEnum => {
     return ExchangeEnum.paperHyperliquid;
   }
 
+  // Aster mappings: like Hyperliquid, the spot id with trade type `all`
+  // creates both legs.
+  if ([ExchangeEnum.asterAll].includes(provider)) {
+    return ExchangeEnum.aster;
+  }
+  if ([ExchangeEnum.paperAsterAll].includes(provider)) {
+    return ExchangeEnum.paperAster;
+  }
+
   // Kraken mappings — backend's `Exchange` enum only exposes the base
   // umbrella + per-market types (kraken, krakenUsdm, krakenCoinm); the
   // frontend's `krakenAll` / `krakenSpot` are synthetic UX shortcuts.

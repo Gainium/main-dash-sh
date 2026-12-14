@@ -33,6 +33,8 @@ export type AgentConnectResult =
       details: string;
       /** Set when the agent is approved: retry the save with it. */
       pending?: PendingAgentKey;
+      /** Legs that could not be moved to an approved key. */
+      failedLegs?: LegMoveFailure[];
     };
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -44,10 +46,23 @@ export async function runAgentConnect(o: {
   wantBuilder: boolean;
   /** A key kept from an earlier attempt, reused instead of signing again. */
   pending?: PendingAgentKey | null;
-  /** Sign the venue approvals; the agent approval must be the last step. */
+  /**
+   * Sign the venue approvals; the agent approval must be the last step that
+   * can replace the old agent. A failure that still carries `secret` means
+   * the agent IS approved (only a builder fee is missing): the other legs
+   * move to it all the same, and the key is kept for a retry.
+   */
   approve: () => Promise<
-    { success: true; secret: string } | { success: false; details: string }
+    | { success: true; secret: string }
+    | { success: false; details: string; secret?: string }
   >;
+  /**
+   * Approve only the builder fees for a kept key whose agent is already
+   * approved. Without it a retry approves a whole new agent.
+   */
+  approveBuilders?: (
+    secret: string
+  ) => Promise<{ success: true } | { success: false; details: string }>;
   /** Other connections sharing the agent, plus the edited one in edit mode. */
   legsToMove: string[];
   moveLegs: (
@@ -57,17 +72,49 @@ export async function runAgentConnect(o: {
   /** Save this connection with the key. */
   submit: (secret: string) => Promise<void>;
 }): Promise<AgentConnectResult> {
-  const reuse =
-    !!o.pending &&
-    o.pending.account.toLowerCase() === o.account.toLowerCase() &&
-    (o.pending.builder || !o.wantBuilder);
+  const moveLegs = async (secret: string): Promise<LegMoveFailure[]> => {
+    if (!o.legsToMove.length) return [];
+    try {
+      return (await o.moveLegs(o.legsToMove, secret)).failed;
+    } catch (e) {
+      return o.legsToMove.map((uuid) => ({
+        uuid,
+        name: uuid,
+        error: message(e),
+      }));
+    }
+  };
+
+  const sameAccount =
+    !!o.pending && o.pending.account.toLowerCase() === o.account.toLowerCase();
   let pending: PendingAgentKey;
-  if (reuse && o.pending) {
+  if (sameAccount && o.pending && (o.pending.builder || !o.wantBuilder)) {
     pending = o.pending;
+  } else if (sameAccount && o.pending && o.approveBuilders) {
+    const fees = await o.approveBuilders(o.pending.secret);
+    if (!fees.success) {
+      return { success: false, details: fees.details, pending: o.pending };
+    }
+    pending = { ...o.pending, builder: true };
   } else {
     const approved = await o.approve();
     if (!approved.success) {
-      return { success: false, details: approved.details };
+      if (!approved.secret) {
+        return { success: false, details: approved.details };
+      }
+      // The agent replaced the one the other legs hold: they move now.
+      const kept = {
+        account: o.account,
+        secret: approved.secret,
+        builder: false,
+      };
+      const failedLegs = await moveLegs(kept.secret);
+      return {
+        success: false,
+        details: approved.details,
+        pending: kept,
+        ...(failedLegs.length ? { failedLegs } : {}),
+      };
     }
     pending = {
       account: o.account,
@@ -76,18 +123,7 @@ export async function runAgentConnect(o: {
     };
   }
 
-  let failedLegs: LegMoveFailure[] = [];
-  if (o.legsToMove.length) {
-    try {
-      failedLegs = (await o.moveLegs(o.legsToMove, pending.secret)).failed;
-    } catch (e) {
-      failedLegs = o.legsToMove.map((uuid) => ({
-        uuid,
-        name: uuid,
-        error: message(e),
-      }));
-    }
-  }
+  const failedLegs = await moveLegs(pending.secret);
 
   try {
     await o.submit(pending.secret);

@@ -10,11 +10,11 @@ import { binanceHandler } from './binance';
 import { isAsterTestnet } from '@/utils/aster';
 
 /**
- * Aster perpetuals. Its market streams are Binance futures' (same kline
- * payload, same interval names), served from Aster's own host — so the
- * resolutions and pagination are Binance's, the WebSocket is Aster's. Without
- * this entry Aster charts would fall back to the Binance handler and tick
- * with Binance's prices.
+ * Aster spot and perpetuals. Its market streams are Binance's (same kline
+ * payload, same interval names), served from Aster's own hosts (`sstream`
+ * for spot, `fstream` for perps) — so the resolutions and pagination are
+ * Binance's, the WebSocket is Aster's. Without this entry Aster charts would
+ * fall back to the Binance handler and tick with Binance's prices.
  */
 const config: ExchangeConfig = {
   name: 'aster',
@@ -23,6 +23,9 @@ const config: ExchangeConfig = {
   resolutionMap: binanceHandler.config.resolutionMap,
   maxLimit: 1500,
   websocketUrls: {
+    spot: isAsterTestnet()
+      ? 'wss://sstream.asterdex-testnet.com/ws'
+      : 'wss://sstream.asterdex.com/ws',
     usdm: isAsterTestnet()
       ? 'wss://fstream.asterdex-testnet.com/ws'
       : 'wss://fstream.asterdex.com/ws',
@@ -39,8 +42,11 @@ const subscribe = async (
 ): Promise<void> => {
   try {
     const interval = config.resolutionMap[resolution] || '1m';
+    const market = `${symbolInfo.exchange ?? ''}`.toLowerCase().includes('usdm')
+      ? 'usdm'
+      : 'spot';
     const ws = new WebSocket(
-      `${config.websocketUrls?.['usdm']}/${symbolInfo.name.toLowerCase()}@kline_${interval}`
+      `${config.websocketUrls?.[market]}/${symbolInfo.name.toLowerCase()}@kline_${interval}`
     );
     ws.onmessage = (event) => {
       try {

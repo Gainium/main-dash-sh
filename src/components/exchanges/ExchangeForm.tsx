@@ -4,6 +4,7 @@ import { getExchangeSignup } from '@/constants/affiliateLinks';
 import {
   builderFeeVenueOf,
   offersUnlimitedTrading,
+  tenthBpToPercent,
 } from '@/constants/unlimitedTrading';
 import { UnlimitedBadge } from './UnlimitedBadge';
 import { useWeb3Wallet, type WalletProvider } from '@/hooks/useWeb3Wallet';
@@ -18,7 +19,12 @@ import {
 } from '@/utils/hyperliquid';
 import { useHyperliquidAgentPropagation } from '@/hooks/useHyperliquidAgentPropagation';
 import { hlWalletHash } from '@/utils/hyperliquidRenewal';
-import { classifyAsterError, completeAsterSetup } from '@/utils/aster';
+import {
+  classifyAsterError,
+  completeAsterSetup,
+  ensureAsterBuilders,
+} from '@/utils/aster';
+import { Wallet as EvmWallet } from 'ethers';
 import {
   runAgentConnect,
   type LegMoveFailure,
@@ -265,14 +271,30 @@ const ExchangeForm: React.FC<ExchangeFormProps> = ({
     [formData.provider]
   );
 
-  // Aster perps (live): the same Web3 agent flow, signed on the wallet's own
-  // chain, one leg only.
-  const isAster = formData.provider === ExchangeEnum.asterUsdm;
+  // Aster (live spot, perps or both): the same Web3 agent flow, signed on
+  // the wallet's own chain. One agent covers both legs.
+  const isAster = [
+    ExchangeEnum.aster,
+    ExchangeEnum.asterUsdm,
+    ExchangeEnum.asterAll,
+  ].includes(formData.provider);
 
   // Venues connected through a browser wallet that approves an agent.
   const isWeb3Agent = isHyperliquid || isAster;
   const venueName = isAster ? 'Aster' : 'Hyperliquid';
   const builderFeeVenue = builderFeeVenueOf(formData.provider);
+  // "0.07% spot, 0.045% perps": the fees the wallet approves, spot first.
+  const builderFeeSummary = useMemo(
+    () =>
+      builderFeeVenue
+        ? Object.values(builderFeeVenue.legs)
+            .filter((l) => !!l)
+            .sort((a, b) => (a.market === 'spot' ? -1 : b.market === 'spot' ? 1 : 0))
+            .map((l) => `${tenthBpToPercent(l.feeTenthBp)} ${l.market}`)
+            .join(', ')
+        : '',
+    [builderFeeVenue]
+  );
 
   // Web3 wallet state for Hyperliquid and Aster
   const web3Wallet = useWeb3Wallet();
@@ -369,9 +391,24 @@ const ExchangeForm: React.FC<ExchangeFormProps> = ({
           pending: pendingAgentKey.current,
           approve: async () => {
             const r = await completeAsterSetup(provider, signer, wantBuilder);
+            // A failure with a key: the agent is approved, a builder fee is
+            // not (Aster's approveAgent is not atomic).
             return r.success
               ? { success: true, secret: r.agentPrivateKey }
-              : { success: false, details: r.details };
+              : {
+                  success: false,
+                  details: r.details,
+                  ...(r.agentPrivateKey ? { secret: r.agentPrivateKey } : {}),
+                };
+          },
+          // Retry with that key: only the missing builder fees.
+          approveBuilders: async (secret) => {
+            const agent = {
+              address: new EvmWallet(secret).address,
+              privateKey: secret,
+            };
+            const r = await ensureAsterBuilders(provider, signer, agent);
+            return r.success ? r : { success: false, details: r.details };
           },
           // The approval replaced the Gainium agent every other Aster
           // connection of this wallet holds — and, when editing, this one's.
@@ -397,6 +434,7 @@ const ExchangeForm: React.FC<ExchangeFormProps> = ({
           notifyUnmovedLegs(result.failedLegs);
           return;
         }
+        notifyUnmovedLegs(result.failedLegs ?? []);
         // A failure with a kept key is the save (e.g. a wallet that never
         // deposited); without one, the signing step, classified already.
         signed = !!result.pending;
@@ -811,7 +849,9 @@ const ExchangeForm: React.FC<ExchangeFormProps> = ({
       ExchangeEnum.hyperliquid,
       ExchangeEnum.hyperliquidAll,
       ExchangeEnum.hyperliquidLinear,
+      ExchangeEnum.aster,
       ExchangeEnum.asterUsdm,
+      ExchangeEnum.asterAll,
     ].includes(provider);
     if (!isHyperliquidProvider) {
       updates.useApproveBuilderFees = false;
@@ -920,7 +960,9 @@ const ExchangeForm: React.FC<ExchangeFormProps> = ({
       ExchangeEnum.hyperliquid,
       ExchangeEnum.hyperliquidAll,
       ExchangeEnum.hyperliquidLinear,
+      ExchangeEnum.aster,
       ExchangeEnum.asterUsdm,
+      ExchangeEnum.asterAll,
     ].includes(formData.provider);
     const skipApiKeysValidation =
       isHyperliquidProvider && formData.useApproveBuilderFees;
@@ -1673,7 +1715,12 @@ const ExchangeForm: React.FC<ExchangeFormProps> = ({
                     </li>
                     {isHyperliquid && <li>Switch to Arbitrum network</li>}
                     <li>Create and approve an agent wallet for trading</li>
-                    {formData.useApproveBuilderFees && <li>Approve builder fees</li>}
+                    {formData.useApproveBuilderFees && (
+                      <li>
+                        Approve builder fees
+                        {builderFeeSummary ? `: ${builderFeeSummary}` : ''}
+                      </li>
+                    )}
                   </ul>
 
                   <div className="flex gap-sm">

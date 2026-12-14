@@ -122,9 +122,13 @@ const exchangeHandlers: Record<string, ExchangeHandler> = {
   paperhyperliquidlinear: hyperliquidHandler,
   paperhyperliquidall: hyperliquidHandler,
 
-  // Aster — perps only; Binance-shaped streams on Aster's own host.
+  // Aster — spot + perps; Binance-shaped streams on Aster's own hosts.
+  aster: asterHandler,
   asterusdm: asterHandler,
+  asterall: asterHandler,
+  paperaster: asterHandler,
   paperasterusdm: asterHandler,
+  paperasterall: asterHandler,
 };
 
 interface ParsedSymbolName {

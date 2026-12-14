@@ -1,16 +1,23 @@
-import { Wallet } from 'ethers';
+import { Wallet, ZeroAddress } from 'ethers';
 import { ExchangeEnum } from '@/types/exchange.types';
 import { fetchBuilderAddress } from '@/utils/brokerCodes';
 
 /**
- * Aster perpetuals: the Web3 connect flow (spec 431 §3.6).
+ * Aster spot and perpetuals: the Web3 connect flow.
  *
  * A connection stores the user's main WALLET as `key` and the private key of
  * an AGENT (API wallet) that the wallet approved as `secret`. The agent is
- * generated here, in the browser; the wallet signs one EIP-712
- * `approveAgent` for it and, on the free plan, one `approveBuilder` for
- * Gainium's builder address. Both go straight from the browser to Aster
- * (its API answers CORS for any origin), as Hyperliquid's SDK does.
+ * generated here, in the browser, and always gets spot AND perps permission,
+ * so one agent serves both legs. On the free plan the wallet also approves
+ * Gainium's builder on both markets: the perps builder on its own
+ * signature, then the agent with the spot builder bundled into the same
+ * `approveAgent`. Everything goes straight from the browser to Aster (both
+ * hosts answer CORS for any origin), as Hyperliquid's SDK does.
+ *
+ * `approveAgent` is not atomic: a refused builder part can still create the
+ * agent. So success is never read from the HTTP status: the new agent reads
+ * back the agent list and both builder lists, and a builder that is still
+ * missing gets one separate approval.
  *
  * Unlike Hyperliquid there is no network switch: Aster accepts a management
  * signature on any chain id, as long as the signed domain's `chainId` and the
@@ -42,6 +49,14 @@ export const ASTER_AGENT_VALIDITY_DAYS = 360;
  */
 export const ASTER_BUILDER_MAX_FEE_RATE = '0.00045';
 
+/** The spot builder fee our spot orders carry on mainnet (0.07%). */
+export const ASTER_SPOT_BUILDER_MAX_FEE_RATE = '0.0007';
+
+/** Testnet refuses any spot builder approval above 0.01%. */
+export const ASTER_SPOT_BUILDER_MAX_FEE_RATE_TESTNET = '0.0001';
+
+export type AsterMarket = 'spot' | 'perps';
+
 export const ASTER_BUILDER_NAME = 'Gainium';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -52,12 +67,28 @@ export const isAsterTestnet = (
 ): boolean => env === 'demo';
 
 export const asterRestHost = (testnet = isAsterTestnet()): string =>
-  testnet
-    ? 'https://fapi.asterdex-testnet.com'
-    : 'https://fapi.asterdex.com';
+  testnet ? 'https://fapi.asterdex-testnet.com' : 'https://fapi.asterdex.com';
+
+export const asterSpotRestHost = (testnet = isAsterTestnet()): string =>
+  testnet ? 'https://sapi.asterdex-testnet.com' : 'https://sapi.asterdex.com';
 
 export const asterChainName = (testnet = isAsterTestnet()) =>
   testnet ? 'Testnet' : 'Mainnet';
+
+/** The builder-fee cap approved on `market`, as Aster's fraction string. */
+export const asterBuilderMaxFeeRate = (
+  market: AsterMarket,
+  testnet = isAsterTestnet()
+): string =>
+  market === 'perps'
+    ? ASTER_BUILDER_MAX_FEE_RATE
+    : testnet
+      ? ASTER_SPOT_BUILDER_MAX_FEE_RATE_TESTNET
+      : ASTER_SPOT_BUILDER_MAX_FEE_RATE;
+
+/** Chain id of the domain agent-signed (business) calls are signed under. */
+export const asterMessageChainId = (testnet = isAsterTestnet()): number =>
+  testnet ? 714 : 1666;
 
 /** The EIP-1193 surface of an injected wallet (window.ethereum & co). */
 export type AsterWalletProvider = {
@@ -165,6 +196,10 @@ export type AsterSetupErrorKind =
   | 'deposit'
   /** Aster could not be reached. */
   | 'network'
+  /** Aster does not list the new agent (with spot and perps permission). */
+  | 'agentMissing'
+  /** A market's builder approval is still missing after its own prompt. */
+  | 'builderMissing'
   | 'other';
 
 export type AsterSetupFailure = {
@@ -187,6 +222,21 @@ const MESSAGES: Record<Exclude<AsterSetupErrorKind, 'other'>, string> = {
   deposit:
     'Deposit to your Aster account first, then connect again. Aster accepts trading only after the first deposit.',
   network: 'Could not reach Aster. Check your connection and try again.',
+  agentMissing:
+    'Aster did not register the new API wallet. Nothing was changed; please try again.',
+  builderMissing: '',
+};
+
+/** The failure when a market's builder approval is still not on Aster. */
+export const asterBuilderMissing = (
+  markets: AsterMarket[],
+  readError?: string
+): AsterSetupFailure => {
+  const names = markets.map((m) => (m === 'spot' ? 'spot' : 'futures'));
+  const details = `Aster does not show your builder fee approval for ${names.join(
+    ' and '
+  )}${readError ? ` (${readError})` : ''}. Your API wallet is approved: connect again to approve the missing fee.`;
+  return { success: false, kind: 'builderMissing', error: details, details };
 };
 
 /**
@@ -230,7 +280,11 @@ export const classifyAsterError = (
         : 'Aster did not accept the signature. Select the wallet you are connecting and try again.'
     );
   }
-  if (/has no ASTER balance|not registered in Aster/i.test(raw)) {
+  if (
+    /has no ASTER balance|ASTER balance less than|not registered in Aster|exceed max builder fee rate/i.test(
+      raw
+    )
+  ) {
     return fail('builderSide', MESSAGES.builderSide);
   }
   if (/-5050|only be used after deposit|deposit to Aster first/i.test(raw)) {
@@ -251,29 +305,23 @@ class AsterStepError extends Error {
 
 const chainIdOf = async (wallet: AsterWalletProvider): Promise<number> => {
   const raw = await wallet.request({ method: 'eth_chainId' });
-  const id =
-    typeof raw === 'number' ? raw : parseInt(`${raw ?? ''}`, 16);
+  const id = typeof raw === 'number' ? raw : parseInt(`${raw ?? ''}`, 16);
   if (!Number.isInteger(id) || id <= 0) {
     throw new Error('Your wallet did not report its network.');
   }
   return id;
 };
 
-/**
- * Sign one management call with the wallet, on the wallet's current chain,
- * and send it to Aster. Resolves when Aster accepted it.
- */
-export const signAndSubmitAster = async (
+type SignedAster = { params: AsterParams; signature: string; chainId: number };
+
+/** Sign one management call with the wallet, on the wallet's current chain. */
+const signAster = async (
   wallet: AsterWalletProvider,
   user: string,
   primaryType: AsterPrimaryType,
   base: AsterParams,
-  opts: {
-    testnet?: boolean;
-    fetchImpl?: typeof fetch;
-    nonce?: number;
-  } = {}
-): Promise<void> => {
+  opts: { testnet?: boolean; nonce?: number } = {}
+): Promise<SignedAster> => {
   const testnet = opts.testnet ?? isAsterTestnet();
   const chainId = await chainIdOf(wallet);
   const params: AsterParams = {
@@ -287,26 +335,22 @@ export const signAndSubmitAster = async (
     method: 'eth_signTypedData_v4',
     params: [user, JSON.stringify(typed)],
   })}`;
-  const path =
-    primaryType === 'ApproveAgent'
-      ? '/fapi/v3/approveAgent'
-      : '/fapi/v3/approveBuilder';
-  const res = await (opts.fetchImpl ?? fetch)(
-    `${asterRestHost(testnet)}${path}?${asterQueryString(
-      params,
-      signature,
-      chainId
-    )}`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    }
-  );
-  const text = await res.text();
-  // Success is exactly HTTP 200 with `{"code":200,"msg":"success"}`;
-  // refusals come as `{"error": "…"}` or `{"code": -nnnn, "msg": "…"}`.
-  // Anything else (an empty body, a proxy page) is not proof of approval.
-  if (res.status === 200 && isAsterSuccessBody(text)) return;
+  return { params, signature, chainId };
+};
+
+/** Where a management call goes: the agent and perps builder on fapi, the spot builder on sapi. */
+const managementUrl = (
+  primaryType: AsterPrimaryType,
+  market: AsterMarket,
+  testnet: boolean
+): string =>
+  primaryType === 'ApproveAgent'
+    ? `${asterRestHost(testnet)}/fapi/v3/approveAgent`
+    : market === 'spot'
+      ? `${asterSpotRestHost(testnet)}/api/v3/approveBuilder`
+      : `${asterRestHost(testnet)}/fapi/v3/approveBuilder`;
+
+const refusalReason = (text: string, status: number): string => {
   let reason = text;
   try {
     const body = JSON.parse(text) as {
@@ -315,11 +359,243 @@ export const signAndSubmitAster = async (
       code?: number;
     };
     reason =
-      body.error ?? (body.code !== undefined ? `${body.code} ${body.msg ?? ''}` : text);
+      body.error ??
+      (body.code !== undefined ? `${body.code} ${body.msg ?? ''}` : text);
   } catch {
     // not JSON: keep the text
   }
-  throw new Error(reason || `Aster answered HTTP ${res.status}`);
+  return reason || `Aster answered HTTP ${status}`;
+};
+
+/**
+ * Send a signed management call. Resolves with Aster's verdict; throws only
+ * when Aster could not be reached.
+ *
+ * Success is exactly HTTP 200 with `{"code":200,"msg":"success"}` on fapi;
+ * the spot host answers its `approveBuilder` with an empty 200 body.
+ * Refusals come as `{"error": "…"}` or `{"code": -nnnn, "msg": "…"}`.
+ * Anything else (a proxy page, an unknown shape) is not proof of approval.
+ */
+const sendAster = async (
+  signed: SignedAster,
+  url: string,
+  spot: boolean,
+  fetchImpl: typeof fetch = fetch
+): Promise<{ ok: true } | { ok: false; reason: string }> => {
+  const res = await fetchImpl(
+    `${url}?${asterQueryString(signed.params, signed.signature, signed.chainId)}`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    }
+  );
+  const text = await res.text();
+  if (
+    res.status === 200 &&
+    (isAsterSuccessBody(text) || (spot && text.trim() === ''))
+  ) {
+    return { ok: true };
+  }
+  return { ok: false, reason: refusalReason(text, res.status) };
+};
+
+/**
+ * Sign one management call with the wallet, on the wallet's current chain,
+ * and send it to Aster. Resolves when Aster accepted it. `market: 'spot'`
+ * sends an `ApproveBuilder` to the spot host.
+ */
+export const signAndSubmitAster = async (
+  wallet: AsterWalletProvider,
+  user: string,
+  primaryType: AsterPrimaryType,
+  base: AsterParams,
+  opts: {
+    testnet?: boolean;
+    fetchImpl?: typeof fetch;
+    nonce?: number;
+    market?: AsterMarket;
+  } = {}
+): Promise<void> => {
+  const testnet = opts.testnet ?? isAsterTestnet();
+  const market = opts.market ?? 'perps';
+  const signed = await signAster(wallet, user, primaryType, base, opts);
+  const answer = await sendAster(
+    signed,
+    managementUrl(primaryType, market, testnet),
+    primaryType === 'ApproveBuilder' && market === 'spot',
+    opts.fetchImpl
+  );
+  if (!answer.ok) throw new Error(answer.reason);
+};
+
+/** The EIP-712 signature of an agent-signed call's query string. */
+export const signAsterAgentMessage = (
+  agentPrivateKey: string,
+  msg: string,
+  testnet = isAsterTestnet()
+): Promise<string> =>
+  new Wallet(agentPrivateKey).signTypedData(
+    {
+      name: 'AsterSignTransaction',
+      version: '1',
+      chainId: asterMessageChainId(testnet),
+      verifyingContract: ZeroAddress,
+    },
+    { Message: [{ name: 'msg', type: 'string' }] },
+    { msg }
+  );
+
+export type AsterAgentKey = { address: string; privateKey: string };
+
+/** A signed GET as the agent; resolves with the parsed body, throws Aster's reason. */
+const agentGet = async (
+  url: string,
+  user: string,
+  agent: AsterAgentKey,
+  opts: { testnet?: boolean; fetchImpl?: typeof fetch }
+): Promise<unknown> => {
+  const testnet = opts.testnet ?? isAsterTestnet();
+  const query = `user=${user}&signer=${agent.address}&nonce=${asterNonce()}`;
+  const signature = await signAsterAgentMessage(
+    agent.privateKey,
+    query,
+    testnet
+  );
+  const res = await (opts.fetchImpl ?? fetch)(
+    `${url}?${query}&signature=${signature}`,
+    { method: 'GET' }
+  );
+  const text = await res.text();
+  if (res.status === 200) {
+    try {
+      return JSON.parse(text) as unknown;
+    } catch {
+      // fall through: not a reading
+    }
+  }
+  throw new Error(refusalReason(text, res.status));
+};
+
+/** What the wallet has on Aster for this agent and Gainium's builder. */
+export type AsterApprovals = {
+  /**
+   * `ok`: listed with spot and perps permission. `limited`: listed without
+   * one of them. `missing`: not listed, or Aster does not know the signer.
+   */
+  agent: 'ok' | 'limited' | 'missing';
+  /** The approved max fee rate for our builder, null when not approved or unreadable. */
+  perpsBuilder: number | null;
+  spotBuilder: number | null;
+  /** Why a builder list could not be read, if it could not. */
+  readError?: string;
+};
+
+const sameAddress = (a: unknown, b: string) =>
+  typeof a === 'string' && a.toLowerCase() === b.toLowerCase();
+
+const builderRate = (list: unknown, builder: string): number | null => {
+  if (!Array.isArray(list)) return null;
+  const row = (
+    list as { builderAddress?: unknown; maxFeeRate?: unknown }[]
+  ).find((r) => sameAddress(r?.builderAddress, builder));
+  const rate = Number(row?.maxFeeRate);
+  return row && Number.isFinite(rate) ? rate : null;
+};
+
+/**
+ * Read back, as the new agent, whether Aster lists it (with both
+ * permissions) and, when `builder` is given, the builder approvals on both
+ * markets. Throws when the agent list itself cannot be read for any reason
+ * other than Aster not knowing the agent.
+ */
+export const readAsterApprovals = async (
+  user: string,
+  agent: AsterAgentKey,
+  builder: string | undefined,
+  opts: { testnet?: boolean; fetchImpl?: typeof fetch } = {}
+): Promise<AsterApprovals> => {
+  const testnet = opts.testnet ?? isAsterTestnet();
+  let agents: unknown;
+  try {
+    agents = await agentGet(
+      `${asterRestHost(testnet)}/fapi/v3/agent`,
+      user,
+      agent,
+      opts
+    );
+  } catch (e) {
+    if (/no agent found/i.test(e instanceof Error ? e.message : String(e))) {
+      return { agent: 'missing', perpsBuilder: null, spotBuilder: null };
+    }
+    throw e;
+  }
+  const row = Array.isArray(agents)
+    ? (
+        agents as {
+          agentAddress?: unknown;
+          canSpotTrade?: unknown;
+          canPerpTrade?: unknown;
+        }[]
+      ).find((a) => sameAddress(a?.agentAddress, agent.address))
+    : undefined;
+  const state: AsterApprovals['agent'] = !row
+    ? 'missing'
+    : row.canSpotTrade === true && row.canPerpTrade === true
+      ? 'ok'
+      : 'limited';
+  if (!builder || state === 'missing') {
+    return { agent: state, perpsBuilder: null, spotBuilder: null };
+  }
+  let readError: string | undefined;
+  const read = (url: string) =>
+    agentGet(url, user, agent, opts).then(
+      (list) => builderRate(list, builder),
+      (e: unknown) => {
+        readError = e instanceof Error ? e.message : String(e);
+        return null;
+      }
+    );
+  const [perpsBuilder, spotBuilder] = await Promise.all([
+    read(`${asterRestHost(testnet)}/fapi/v3/builder`),
+    read(`${asterSpotRestHost(testnet)}/api/v3/builder`),
+  ]);
+  return {
+    agent: state,
+    perpsBuilder,
+    spotBuilder,
+    ...(readError ? { readError } : {}),
+  };
+};
+
+/** Approved at least `cap`? (Aster echoes the rate as a JSON number.) */
+const covers = (approved: number | null, cap: string) =>
+  approved !== null && approved + 1e-12 >= Number(cap);
+
+export type AsterApprovalCheck =
+  | { next: 'done' }
+  /** Approve these builders separately, then read back again. */
+  | { next: 'approveBuilders'; markets: AsterMarket[] }
+  | { next: 'fail'; reason: 'agentMissing' | 'agentLimited' };
+
+/** What a read-back means for the connect flow. Pure. */
+export const checkAsterApprovals = (
+  a: AsterApprovals,
+  wantBuilder: boolean,
+  testnet = isAsterTestnet()
+): AsterApprovalCheck => {
+  if (a.agent === 'missing') return { next: 'fail', reason: 'agentMissing' };
+  if (a.agent === 'limited') return { next: 'fail', reason: 'agentLimited' };
+  if (!wantBuilder) return { next: 'done' };
+  const markets: AsterMarket[] = [];
+  if (!covers(a.perpsBuilder, asterBuilderMaxFeeRate('perps', testnet))) {
+    markets.push('perps');
+  }
+  if (!covers(a.spotBuilder, asterBuilderMaxFeeRate('spot', testnet))) {
+    markets.push('spot');
+  }
+  return markets.length
+    ? { next: 'approveBuilders', markets }
+    : { next: 'done' };
 };
 
 export const generateAsterAgent = (): {
@@ -331,15 +607,41 @@ export const generateAsterAgent = (): {
 };
 
 /**
- * Approve a new Gainium agent: perps trading only, no spot, no withdrawals,
- * valid {@link ASTER_AGENT_VALIDITY_DAYS} days. Approving under the same
- * name replaces the wallet's previous Gainium agent.
+ * The `approveAgent` parameters, in signing order: spot and perps trading,
+ * no withdrawals, valid {@link ASTER_AGENT_VALIDITY_DAYS} days; with
+ * `spotBuilder`, Gainium's spot builder is approved in the same signature
+ * (`maxSpotFeeRate` is its own cap, required by Aster).
+ */
+export const asterAgentParams = (
+  agentAddress: string,
+  expiresAt: number,
+  spotBuilder?: { builder: string; maxFeeRate: string }
+): AsterParams => ({
+  agentName: ASTER_AGENT_NAME,
+  agentAddress,
+  expired: expiresAt,
+  canSpotTrade: true,
+  canPerpTrade: true,
+  canWithdraw: false,
+  ...(spotBuilder
+    ? {
+        spotBuilder: spotBuilder.builder,
+        maxSpotFeeRate: spotBuilder.maxFeeRate,
+        spotBuilderName: ASTER_BUILDER_NAME,
+      }
+    : {}),
+});
+
+/**
+ * Approve a new Gainium agent with spot and perps permission and no
+ * withdrawals. Approving under the same name replaces the wallet's previous
+ * Gainium agent (used by the renewal; builder approvals stay as they are).
  */
 export const approveAsterAgent = async (
   wallet: AsterWalletProvider,
   user: string,
   /** Pass one in to show its address before the wallet asks to sign. */
-  agent: { address: string; privateKey: string } = generateAsterAgent(),
+  agent: AsterAgentKey = generateAsterAgent(),
   opts: { testnet?: boolean; fetchImpl?: typeof fetch; now?: number } = {}
 ): Promise<
   | {
@@ -357,14 +659,7 @@ export const approveAsterAgent = async (
       wallet,
       user,
       'ApproveAgent',
-      {
-        agentName: ASTER_AGENT_NAME,
-        agentAddress: agent.address,
-        expired: expiresAt,
-        canSpotTrade: false,
-        canPerpTrade: true,
-        canWithdraw: false,
-      },
+      asterAgentParams(agent.address, expiresAt),
       opts
     );
   } catch (e) {
@@ -378,31 +673,34 @@ export const approveAsterAgent = async (
   };
 };
 
+const builderUnknown = (): AsterSetupFailure => ({
+  success: false,
+  kind: 'builderUnknown',
+  error: MESSAGES.builderUnknown,
+  details: MESSAGES.builderUnknown,
+});
+
 /**
- * Approve Gainium's builder fee on the wallet, capped at
- * {@link ASTER_BUILDER_MAX_FEE_RATE}. The builder address comes from
- * main-app's `/broker-codes` (row `asterUsdm`) unless given.
+ * Approve Gainium's builder fee on one market, capped at the fee that
+ * market's orders carry ({@link asterBuilderMaxFeeRate}). The builder address
+ * (one for both markets) comes from main-app's `/broker-codes` (row
+ * `asterUsdm`) unless given.
  */
 export const approveAsterBuilder = async (
   wallet: AsterWalletProvider,
   user: string,
   opts: {
     builder?: string;
+    market?: AsterMarket;
     testnet?: boolean;
     fetchImpl?: typeof fetch;
   } = {}
 ): Promise<{ success: true } | AsterSetupFailure> => {
+  const market = opts.market ?? 'perps';
   const builder =
     opts.builder ??
     (await fetchBuilderAddress(ExchangeEnum.asterUsdm, opts.fetchImpl));
-  if (!isEvmAddress(builder)) {
-    return {
-      success: false,
-      kind: 'builderUnknown',
-      error: MESSAGES.builderUnknown,
-      details: MESSAGES.builderUnknown,
-    };
-  }
+  if (!isEvmAddress(builder)) return builderUnknown();
   try {
     await signAndSubmitAster(
       wallet,
@@ -410,10 +708,10 @@ export const approveAsterBuilder = async (
       'ApproveBuilder',
       {
         builder,
-        maxFeeRate: ASTER_BUILDER_MAX_FEE_RATE,
+        maxFeeRate: asterBuilderMaxFeeRate(market, opts.testnet),
         builderName: ASTER_BUILDER_NAME,
       },
-      opts
+      { ...opts, market }
     );
   } catch (e) {
     return classifyAsterError(e, user);
@@ -421,13 +719,119 @@ export const approveAsterBuilder = async (
   return { success: true };
 };
 
+/** Re-approve the builder fee on both markets (two wallet prompts). */
+export const approveAsterBuilders = async (
+  wallet: AsterWalletProvider,
+  user: string,
+  opts: {
+    builder?: string;
+    testnet?: boolean;
+    fetchImpl?: typeof fetch;
+    onStep?: (market: AsterMarket) => void;
+  } = {}
+): Promise<{ success: true } | AsterSetupFailure> => {
+  const builder =
+    opts.builder ??
+    (await fetchBuilderAddress(ExchangeEnum.asterUsdm, opts.fetchImpl));
+  if (!isEvmAddress(builder)) return builderUnknown();
+  for (const market of ['perps', 'spot'] as const) {
+    opts.onStep?.(market);
+    const r = await approveAsterBuilder(wallet, user, {
+      ...opts,
+      builder,
+      market,
+    });
+    if (!r.success) return r;
+  }
+  return { success: true };
+};
+
+export type AsterSetupStep = 'builder' | 'agent' | 'checking' | 'spotBuilder';
+
 /**
- * The whole connect flow's venue side: (free plan) the builder fee, THEN the
- * agent. Approving a Gainium agent replaces the one every other Aster
- * connection of the wallet holds, so it must be the last step that can
- * fail: once it succeeds the caller always gets the new key and can move
- * those connections to it. A lone builder approval touches no agent, so a
- * refusal or a cancelled prompt there leaves every connection working.
+ * With the agent approved: read back both builder approvals and approve
+ * each missing one on its own prompt, then read back once more. Used right
+ * after the agent approval and, on a retry, with a kept agent key.
+ */
+export const ensureAsterBuilders = async (
+  wallet: AsterWalletProvider,
+  user: string,
+  agent: AsterAgentKey,
+  opts: {
+    builder?: string;
+    testnet?: boolean;
+    fetchImpl?: typeof fetch;
+    onStep?: (step: AsterSetupStep) => void;
+    /** A read-back taken just before, to save one round. */
+    initial?: AsterApprovals;
+  } = {}
+): Promise<{ success: true } | AsterSetupFailure> => {
+  const testnet = opts.testnet ?? isAsterTestnet();
+  try {
+    const builder =
+      opts.builder ??
+      (await fetchBuilderAddress(ExchangeEnum.asterUsdm, opts.fetchImpl));
+    if (!isEvmAddress(builder)) return builderUnknown();
+    const first =
+      opts.initial ??
+      (await readAsterApprovals(user, agent, builder, { ...opts, testnet }));
+    const check = checkAsterApprovals(first, true, testnet);
+    if (check.next === 'fail') {
+      return {
+        ...builderUnknown(),
+        kind: 'agentMissing',
+        error: MESSAGES.agentMissing,
+        details: MESSAGES.agentMissing,
+      };
+    }
+    if (check.next === 'done') return { success: true };
+    for (const market of check.markets) {
+      opts.onStep?.(market === 'spot' ? 'spotBuilder' : 'builder');
+      const r = await approveAsterBuilder(wallet, user, {
+        ...opts,
+        testnet,
+        builder,
+        market,
+      });
+      if (!r.success) return r;
+    }
+    opts.onStep?.('checking');
+    const after = await readAsterApprovals(user, agent, builder, {
+      ...opts,
+      testnet,
+    });
+    const again = checkAsterApprovals(after, true, testnet);
+    if (again.next === 'done') return { success: true };
+    if (again.next === 'fail') {
+      return {
+        success: false,
+        kind: 'agentMissing',
+        error: MESSAGES.agentMissing,
+        details: MESSAGES.agentMissing,
+      };
+    }
+    return asterBuilderMissing(again.markets, after.readError);
+  } catch (e) {
+    return classifyAsterError(e, user);
+  }
+};
+
+/**
+ * The whole connect flow's venue side.
+ *
+ * Free plan (two wallet prompts, a third only as a fallback):
+ *  1. the perps builder fee, on its own signature: a refusal or a cancelled
+ *     prompt there touches no agent, so every connection keeps working;
+ *  2. the agent (spot + perps) with the spot builder bundled in;
+ *  3. read back, as the new agent, the agent list and both builder lists;
+ *     a builder still missing gets one separate approval, then a re-read.
+ * Paid plan: the agent only (one prompt), read back the same way.
+ *
+ * Approving a Gainium agent replaces the one every other Aster connection
+ * of the wallet holds. `approveAgent` is not atomic, so once Aster lists the
+ * new agent the failure still carries its key (`agentPrivateKey`): the
+ * caller must move those connections to it, and can retry the builders
+ * alone with {@link ensureAsterBuilders}.
  */
 export const completeAsterSetup = async (
   wallet: AsterWalletProvider,
@@ -436,48 +840,108 @@ export const completeAsterSetup = async (
   opts: {
     testnet?: boolean;
     fetchImpl?: typeof fetch;
-    onStep?: (step: 'agent' | 'builder') => void;
+    onStep?: (step: AsterSetupStep) => void;
     /** The agent to approve; a fresh one by default. */
-    agent?: { address: string; privateKey: string };
+    agent?: AsterAgentKey;
+    now?: number;
   } = {}
 ): Promise<
   | { success: true; agentAddress: string; agentPrivateKey: string }
-  | AsterSetupFailure
+  | (AsterSetupFailure & { agentAddress?: string; agentPrivateKey?: string })
 > => {
+  const testnet = opts.testnet ?? isAsterTestnet();
+  const agent = opts.agent ?? generateAsterAgent();
+  const key = {
+    agentAddress: agent.address,
+    agentPrivateKey: agent.privateKey,
+  };
+  let builder: string | undefined;
   try {
     if (useBuilderFee) {
-      const builder = await fetchBuilderAddress(
+      builder = await fetchBuilderAddress(
         ExchangeEnum.asterUsdm,
         opts.fetchImpl
       );
-      if (!isEvmAddress(builder)) {
-        throw new AsterStepError({
-          success: false,
-          kind: 'builderUnknown',
-          error: MESSAGES.builderUnknown,
-          details: MESSAGES.builderUnknown,
-        });
-      }
+      if (!isEvmAddress(builder)) throw new AsterStepError(builderUnknown());
       opts.onStep?.('builder');
       const fee = await approveAsterBuilder(wallet, user, {
         ...opts,
+        testnet,
         builder,
+        market: 'perps',
       });
       if (!fee.success) throw new AsterStepError(fee);
     }
     opts.onStep?.('agent');
-    const agent = await approveAsterAgent(
+    const expiresAt =
+      (opts.now ?? Date.now()) + ASTER_AGENT_VALIDITY_DAYS * DAY_MS;
+    const signed = await signAster(
       wallet,
       user,
-      opts.agent ?? generateAsterAgent(),
-      opts
+      'ApproveAgent',
+      asterAgentParams(
+        agent.address,
+        expiresAt,
+        builder
+          ? { builder, maxFeeRate: asterBuilderMaxFeeRate('spot', testnet) }
+          : undefined
+      ),
+      { testnet }
     );
-    if (!agent.success) throw new AsterStepError(agent);
-    return {
-      success: true,
-      agentAddress: agent.agentAddress,
-      agentPrivateKey: agent.agentPrivateKey,
-    };
+    // Signed: from here Aster may have created the agent whatever it
+    // answers, so the answer is only used to explain a missing agent.
+    let answer: { ok: true } | { ok: false; reason: string };
+    try {
+      answer = await sendAster(
+        signed,
+        managementUrl('ApproveAgent', 'perps', testnet),
+        false,
+        opts.fetchImpl
+      );
+    } catch (e) {
+      answer = {
+        ok: false,
+        reason: e instanceof Error ? e.message : String(e),
+      };
+    }
+    opts.onStep?.('checking');
+    let approvals: AsterApprovals;
+    try {
+      approvals = await readAsterApprovals(user, agent, builder, {
+        ...opts,
+        testnet,
+      });
+    } catch (e) {
+      // The agent list could not be read. Aster's own answer decides
+      // whether the agent exists; builders cannot be confirmed without it.
+      if (!answer.ok)
+        throw new AsterStepError(classifyAsterError(answer.reason, user));
+      if (!builder) return { success: true, ...key };
+      return { ...classifyAsterError(e, user), ...key };
+    }
+    const check = checkAsterApprovals(approvals, !!builder, testnet);
+    if (check.next === 'fail') {
+      throw new AsterStepError(
+        !answer.ok
+          ? classifyAsterError(answer.reason, user)
+          : {
+              success: false,
+              kind: 'agentMissing',
+              error: MESSAGES.agentMissing,
+              details: MESSAGES.agentMissing,
+            }
+      );
+    }
+    if (check.next === 'approveBuilders') {
+      const fees = await ensureAsterBuilders(wallet, user, agent, {
+        ...opts,
+        testnet,
+        builder,
+        initial: approvals,
+      });
+      if (!fees.success) return { ...fees, ...key };
+    }
+    return { success: true, ...key };
   } catch (e) {
     return e instanceof AsterStepError
       ? e.failure

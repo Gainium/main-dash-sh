@@ -480,6 +480,8 @@ const removePaperFormExchangeName = (exchange: ExchangeEnum): ExchangeEnum => {
       return ExchangeEnum.kraken;
     case ExchangeEnum.paperKrakenUsdm:
       return ExchangeEnum.krakenUsdm;
+    case ExchangeEnum.paperAster:
+      return ExchangeEnum.aster;
     case ExchangeEnum.paperAsterUsdm:
       return ExchangeEnum.asterUsdm;
     default:
@@ -507,8 +509,8 @@ export const filterIntervalsByExchange = (
   ) {
     return intervals.filter((i) => binanceSupported.includes(i));
   }
-  // Aster speaks Binance futures' kline intervals; mirrors main-app.
-  if ([ExchangeEnum.asterUsdm].includes(exchange)) {
+  // Aster speaks Binance's kline intervals; mirrors main-app.
+  if ([ExchangeEnum.aster, ExchangeEnum.asterUsdm].includes(exchange)) {
     return intervals.filter((i) => binanceSupported.includes(i));
   }
   if (
