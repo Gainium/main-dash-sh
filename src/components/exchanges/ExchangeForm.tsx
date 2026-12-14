@@ -7,6 +7,7 @@ import {
   tenthBpToPercent,
 } from '@/constants/unlimitedTrading';
 import { UnlimitedBadge } from './UnlimitedBadge';
+import { useAsterOffered, withoutAsterUnlessAllowed } from './asterAccess';
 import { useWeb3Wallet, type WalletProvider } from '@/hooks/useWeb3Wallet';
 import { track as analyticsTrack } from '@/lib/analytics';
 import { useEntitlements } from '@/lib/entitlements';
@@ -592,10 +593,12 @@ const ExchangeForm: React.FC<ExchangeFormProps> = ({
     }
   }, [isPaidUser, isWeb3Agent]);
 
+  const asterOffered = useAsterOffered();
+
   // Available exchanges based on paper trading mode. Also strips
   // Hyperliquid variants when the user doesn't have a premium license.
   const availableExchanges = useMemo(() => {
-    return exchangeProviders.filter((config) => {
+    const listed = exchangeProviders.filter((config) => {
       // Hide legacy umbrella ids that an explicit SPOT / `SPOT & Futures`
       // variant already covers (de-dupes e.g. "Paper Kraken" vs
       // "Paper Kraken SPOT").
@@ -604,7 +607,14 @@ const ExchangeForm: React.FC<ExchangeFormProps> = ({
       if (!formData.isPaperTrading && config.isPaperExchange) return false;
       return true;
     });
-  }, [formData.isPaperTrading]);
+    // Aster is offered only to users with access to its beta; the
+    // connection being edited keeps its own pick.
+    return withoutAsterUnlessAllowed(
+      listed,
+      asterOffered,
+      initialData?.provider
+    );
+  }, [formData.isPaperTrading, asterOffered, initialData?.provider]);
 
   // Whether premium exchanges should be offered behind the start-trial
   // prompt rather than hard-blocked. True only for a free user in live
