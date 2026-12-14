@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.156.0] - 2026-12-14
+
+### Added
+
+- Grid trailing on USDⓈ-M futures grids: required limits, moves down count in the chip and drawer, Add funds off while trailing
+
 ## [2.155.0] - 2026-12-14
 
 ### Added
