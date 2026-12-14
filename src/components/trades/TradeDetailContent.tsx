@@ -47,6 +47,11 @@ import {
 } from './DealClosedOutsideBadge';
 import { isDealProfitUnknown } from '@/lib/utils/dealClosedOutside';
 import { usePositionEntriesLabel } from '@/hooks/useSinglePosition';
+import {
+  useAssetDisplayName,
+  useResolvePairAsset,
+} from '@/hooks/useResolvePairAsset';
+import CoinPair from '../widgets/shared/CoinPair';
 
 interface TradeDetailContentProps {
   trade: {
@@ -223,7 +228,28 @@ export const TradeDetailContent: React.FC<TradeDetailContentProps> = ({
   const symbolString =
     typeof trade.symbol === 'string' ? trade.symbol : trade.symbol.symbol;
 
-  const { baseAsset, quoteAsset } = extractPairAssets(symbolString);
+  const parsedAssets = extractPairAssets(symbolString);
+  const baseAsset =
+    (typeof trade.symbol !== 'string' && trade.symbol.baseAsset) ||
+    parsedAssets.baseAsset;
+  const quoteAsset =
+    (typeof trade.symbol !== 'string' && trade.symbol.quoteAsset) ||
+    parsedAssets.quoteAsset;
+
+  // Pair header: icon + tickers + spelled-out names, so similar tickers
+  // (tokenized ETFs/stocks) are recognisable without leaving the deal.
+  const resolvePairAsset = useResolvePairAsset();
+  const pairMeta = resolvePairAsset(trade.exchange, baseAsset, quoteAsset);
+  const quoteName = useAssetDisplayName(
+    pairMeta.exchange ?? trade.exchange,
+    quoteAsset
+  );
+  const baseName =
+    pairMeta.displayName && pairMeta.displayName !== baseAsset
+      ? pairMeta.displayName
+      : undefined;
+  const quoteDisplayName =
+    quoteName && quoteName !== quoteAsset ? quoteName : undefined;
 
   // Convert type to match BotTypeChip expectations
   const getBotType = (type: string): BotTypesEnum => {
@@ -302,6 +328,36 @@ export const TradeDetailContent: React.FC<TradeDetailContentProps> = ({
             </div>
           </Card>
         </div>
+      )}
+
+      {/* Pair: icon, tickers and full names */}
+      {baseAsset && (
+        <Card className="p-md">
+          <div className="flex items-center gap-md">
+            <CoinPair
+              baseAsset={baseAsset}
+              quoteAsset={quoteAsset}
+              {...(pairMeta.assetClass && { assetClass: pairMeta.assetClass })}
+              {...(pairMeta.exchange && { exchange: pairMeta.exchange })}
+              iconSize="lg"
+              showText={false}
+            />
+            <div className="min-w-0 space-y-xs">
+              <div className="font-medium">
+                {baseAsset}
+                {quoteAsset && (
+                  <span className="text-muted-foreground"> / {quoteAsset}</span>
+                )}
+              </div>
+              {(baseName || quoteDisplayName) && (
+                <div className="text-sm text-muted-foreground break-words">
+                  {baseName ?? baseAsset}
+                  {quoteAsset && <> / {quoteDisplayName ?? quoteAsset}</>}
+                </div>
+              )}
+            </div>
+          </div>
+        </Card>
       )}
 
       {/* Bot Name if available */}

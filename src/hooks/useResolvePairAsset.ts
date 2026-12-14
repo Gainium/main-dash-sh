@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 import { useTradingPairsFromContext } from '@/contexts/ExchangeDataContext';
 import type { AssetClass, TradingPair } from '@/hooks/useTradingPairs';
 
@@ -78,4 +78,40 @@ export function useResolvePairAsset(): (
     },
     [pairsByExchange]
   );
+}
+
+/**
+ * Human-readable name of any asset ticker (e.g. "USDT" → "Tether"), taken
+ * from a pair where it is the BASE asset — quote assets carry no name of
+ * their own. Prefers the given exchange, then any exchange. Scans the pair
+ * lists, so use it for a single header (deal drawer), not per list row.
+ */
+export function useAssetDisplayName(
+  exchange: string | undefined | null,
+  asset: string | undefined | null
+): string | undefined {
+  const { pairsByExchange } = useTradingPairsFromContext();
+  return useMemo(() => {
+    if (!asset || !pairsByExchange) return undefined;
+    const wanted = String(asset).toUpperCase();
+    const find = (list?: TradingPair[]) =>
+      list?.find(
+        (p) =>
+          p.baseAsset?.name?.toUpperCase() === wanted &&
+          p.baseAsset?.displayName
+      )?.baseAsset?.displayName;
+    if (exchange) {
+      const ex = String(exchange).toUpperCase();
+      const key = Object.keys(pairsByExchange).find(
+        (k) => k.toUpperCase() === ex
+      );
+      const hit = key ? find(pairsByExchange[key]) : undefined;
+      if (hit) return hit;
+    }
+    for (const list of Object.values(pairsByExchange)) {
+      const hit = find(list);
+      if (hit) return hit;
+    }
+    return undefined;
+  }, [pairsByExchange, exchange, asset]);
 }
