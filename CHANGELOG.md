@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.155.0] - 2026-12-14
+
+### Added
+
+- Grid bots: trailing up and trailing down settings (beta), with a trailing chip in the grid list and drawer, the trailing limits and moves on the bot chart, and trailing results in grid backtests
+
 ## [2.154.1] - 2026-12-14
 
 ### Changed
