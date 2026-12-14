@@ -16,6 +16,11 @@ export type PendingAgentKey = {
   secret: string;
   /** Whether the builder fee was approved together with it. */
   builder: boolean;
+  /**
+   * False when the venue lists the agent but it cannot trade (a permission
+   * is missing): the other legs moved to it, but a retry approves a new one.
+   */
+  usable?: boolean;
 };
 
 export type LegMoveFailure = { uuid: string; name: string; error: string };
@@ -54,7 +59,13 @@ export async function runAgentConnect(o: {
    */
   approve: () => Promise<
     | { success: true; secret: string }
-    | { success: false; details: string; secret?: string }
+    | {
+        success: false;
+        details: string;
+        secret?: string;
+        /** With `secret`: the agent exists but cannot trade. */
+        unusable?: boolean;
+      }
   >;
   /**
    * Approve only the builder fees for a kept key whose agent is already
@@ -86,7 +97,9 @@ export async function runAgentConnect(o: {
   };
 
   const sameAccount =
-    !!o.pending && o.pending.account.toLowerCase() === o.account.toLowerCase();
+    !!o.pending &&
+    o.pending.usable !== false &&
+    o.pending.account.toLowerCase() === o.account.toLowerCase();
   let pending: PendingAgentKey;
   if (sameAccount && o.pending && (o.pending.builder || !o.wantBuilder)) {
     pending = o.pending;
@@ -103,10 +116,11 @@ export async function runAgentConnect(o: {
         return { success: false, details: approved.details };
       }
       // The agent replaced the one the other legs hold: they move now.
-      const kept = {
+      const kept: PendingAgentKey = {
         account: o.account,
         secret: approved.secret,
         builder: false,
+        ...(approved.unusable ? { usable: false } : {}),
       };
       const failedLegs = await moveLegs(kept.secret);
       return {

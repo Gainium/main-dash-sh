@@ -145,6 +145,32 @@ describe("runAgentConnect", () => {
     expect(r.success).toBe(true);
   });
 
+  test("an agent that exists but cannot trade: legs move, and a retry approves a new agent", async () => {
+    const first = deps({
+      approve: async () => ({
+        success: false,
+        details: "no permission",
+        secret: "0xBAD",
+        unusable: true,
+      }),
+    });
+    const r = await runAgentConnect(first.o);
+    expect(first.moved).toEqual([["sib1", "edited", "0xBAD"]]);
+    expect(r.success === false && r.pending).toMatchObject({ usable: false });
+    const approve = vi.fn(async () => ok);
+    const approveBuilders = vi.fn(async () => ({ success: true as const }));
+    const retry = deps({
+      approve,
+      approveBuilders,
+      pending: r.success === false ? r.pending : null,
+    });
+    const r2 = await runAgentConnect(retry.o);
+    expect(approveBuilders).not.toHaveBeenCalled();
+    expect(approve).toHaveBeenCalledTimes(1);
+    expect(retry.submitted).toEqual(["0xNEW"]);
+    expect(r2.success).toBe(true);
+  });
+
   test("a builder retry that fails keeps the key and saves nothing", async () => {
     const { o, submitted } = deps({
       approveBuilders: async () => ({ success: false, details: "refused" }),

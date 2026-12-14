@@ -196,8 +196,10 @@ export type AsterSetupErrorKind =
   | 'deposit'
   /** Aster could not be reached. */
   | 'network'
-  /** Aster does not list the new agent (with spot and perps permission). */
+  /** Aster does not list the new agent. */
   | 'agentMissing'
+  /** Aster lists the new agent without spot or perps permission. */
+  | 'agentLimited'
   /** A market's builder approval is still missing after its own prompt. */
   | 'builderMissing'
   | 'other';
@@ -222,8 +224,9 @@ const MESSAGES: Record<Exclude<AsterSetupErrorKind, 'other'>, string> = {
   deposit:
     'Deposit to your Aster account first, then connect again. Aster accepts trading only after the first deposit.',
   network: 'Could not reach Aster. Check your connection and try again.',
-  agentMissing:
-    'Aster did not register the new API wallet. Nothing was changed; please try again.',
+  agentMissing: 'Aster did not confirm the new API wallet. Please try again.',
+  agentLimited:
+    'Aster registered the new API wallet without spot and futures trading permission. Connect again to approve a new one.',
   builderMissing: '',
 };
 
@@ -577,20 +580,28 @@ export type AsterApprovalCheck =
   | { next: 'approveBuilders'; markets: AsterMarket[] }
   | { next: 'fail'; reason: 'agentMissing' | 'agentLimited' };
 
-/** What a read-back means for the connect flow. Pure. */
+/**
+ * What a read-back means for the connect flow. `required`: the markets whose
+ * builder approval this connection needs (none on the paid plan). Pure.
+ */
 export const checkAsterApprovals = (
   a: AsterApprovals,
-  wantBuilder: boolean,
+  required: readonly AsterMarket[],
   testnet = isAsterTestnet()
 ): AsterApprovalCheck => {
   if (a.agent === 'missing') return { next: 'fail', reason: 'agentMissing' };
   if (a.agent === 'limited') return { next: 'fail', reason: 'agentLimited' };
-  if (!wantBuilder) return { next: 'done' };
   const markets: AsterMarket[] = [];
-  if (!covers(a.perpsBuilder, asterBuilderMaxFeeRate('perps', testnet))) {
+  if (
+    required.includes('perps') &&
+    !covers(a.perpsBuilder, asterBuilderMaxFeeRate('perps', testnet))
+  ) {
     markets.push('perps');
   }
-  if (!covers(a.spotBuilder, asterBuilderMaxFeeRate('spot', testnet))) {
+  if (
+    required.includes('spot') &&
+    !covers(a.spotBuilder, asterBuilderMaxFeeRate('spot', testnet))
+  ) {
     markets.push('spot');
   }
   return markets.length
@@ -719,12 +730,16 @@ export const approveAsterBuilder = async (
   return { success: true };
 };
 
-/** Re-approve the builder fee on both markets (two wallet prompts). */
+/**
+ * Re-approve the builder fee on `markets` (both by default: two wallet
+ * prompts), perps first so a spot refusal never blocks the perps approval.
+ */
 export const approveAsterBuilders = async (
   wallet: AsterWalletProvider,
   user: string,
   opts: {
     builder?: string;
+    markets?: readonly AsterMarket[];
     testnet?: boolean;
     fetchImpl?: typeof fetch;
     onStep?: (market: AsterMarket) => void;
@@ -734,7 +749,10 @@ export const approveAsterBuilders = async (
     opts.builder ??
     (await fetchBuilderAddress(ExchangeEnum.asterUsdm, opts.fetchImpl));
   if (!isEvmAddress(builder)) return builderUnknown();
-  for (const market of ['perps', 'spot'] as const) {
+  const wanted = opts.markets ?? ['perps', 'spot'];
+  for (const market of (['perps', 'spot'] as const).filter((m) =>
+    wanted.includes(m)
+  )) {
     opts.onStep?.(market);
     const r = await approveAsterBuilder(wallet, user, {
       ...opts,
@@ -747,6 +765,18 @@ export const approveAsterBuilders = async (
 };
 
 export type AsterSetupStep = 'builder' | 'agent' | 'checking' | 'spotBuilder';
+
+const agentFailure = (
+  reason: 'agentMissing' | 'agentLimited'
+): AsterSetupFailure => ({
+  success: false,
+  kind: reason,
+  error: MESSAGES[reason],
+  details: MESSAGES[reason],
+});
+
+const sleep = (ms: number) =>
+  new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 /**
  * With the agent approved: read back both builder approvals and approve
@@ -764,9 +794,12 @@ export const ensureAsterBuilders = async (
     onStep?: (step: AsterSetupStep) => void;
     /** A read-back taken just before, to save one round. */
     initial?: AsterApprovals;
+    /** The markets whose builder approval is needed; both by default. */
+    markets?: readonly AsterMarket[];
   } = {}
 ): Promise<{ success: true } | AsterSetupFailure> => {
   const testnet = opts.testnet ?? isAsterTestnet();
+  const required = opts.markets ?? (['perps', 'spot'] as const);
   try {
     const builder =
       opts.builder ??
@@ -775,15 +808,8 @@ export const ensureAsterBuilders = async (
     const first =
       opts.initial ??
       (await readAsterApprovals(user, agent, builder, { ...opts, testnet }));
-    const check = checkAsterApprovals(first, true, testnet);
-    if (check.next === 'fail') {
-      return {
-        ...builderUnknown(),
-        kind: 'agentMissing',
-        error: MESSAGES.agentMissing,
-        details: MESSAGES.agentMissing,
-      };
-    }
+    const check = checkAsterApprovals(first, required, testnet);
+    if (check.next === 'fail') return agentFailure(check.reason);
     if (check.next === 'done') return { success: true };
     for (const market of check.markets) {
       opts.onStep?.(market === 'spot' ? 'spotBuilder' : 'builder');
@@ -800,16 +826,9 @@ export const ensureAsterBuilders = async (
       ...opts,
       testnet,
     });
-    const again = checkAsterApprovals(after, true, testnet);
+    const again = checkAsterApprovals(after, required, testnet);
     if (again.next === 'done') return { success: true };
-    if (again.next === 'fail') {
-      return {
-        success: false,
-        kind: 'agentMissing',
-        error: MESSAGES.agentMissing,
-        details: MESSAGES.agentMissing,
-      };
-    }
+    if (again.next === 'fail') return agentFailure(again.reason);
     return asterBuilderMissing(again.markets, after.readError);
   } catch (e) {
     return classifyAsterError(e, user);
@@ -822,9 +841,13 @@ export const ensureAsterBuilders = async (
  * Free plan (two wallet prompts, a third only as a fallback):
  *  1. the perps builder fee, on its own signature: a refusal or a cancelled
  *     prompt there touches no agent, so every connection keeps working;
- *  2. the agent (spot + perps) with the spot builder bundled in;
- *  3. read back, as the new agent, the agent list and both builder lists;
- *     a builder still missing gets one separate approval, then a re-read.
+ *  2. the agent (always spot + perps) with, when the connection has a spot
+ *     leg (`spotLeg`), the spot builder bundled in;
+ *  3. read back, as the new agent, the agent list and the builder lists the
+ *     connection needs; a builder still missing gets one separate approval,
+ *     then a re-read.
+ * A perps-only connection never bundles nor requires the spot builder: its
+ * spot approval is asked for when a spot leg is added.
  * Paid plan: the agent only (one prompt), read back the same way.
  *
  * Approving a Gainium agent replaces the one every other Aster connection
@@ -844,6 +867,10 @@ export const completeAsterSetup = async (
     /** The agent to approve; a fresh one by default. */
     agent?: AsterAgentKey;
     now?: number;
+    /** The connection has a spot leg: bundle and require the spot builder. */
+    spotLeg?: boolean;
+    /** Wait before re-reading an agent Aster accepted but does not list yet. */
+    recheckDelayMs?: number;
   } = {}
 ): Promise<
   | { success: true; agentAddress: string; agentPrivateKey: string }
@@ -855,6 +882,12 @@ export const completeAsterSetup = async (
     agentAddress: agent.address,
     agentPrivateKey: agent.privateKey,
   };
+  const spotLeg = opts.spotLeg ?? true;
+  const required: AsterMarket[] = useBuilderFee
+    ? spotLeg
+      ? ['perps', 'spot']
+      : ['perps']
+    : [];
   let builder: string | undefined;
   try {
     if (useBuilderFee) {
@@ -882,7 +915,7 @@ export const completeAsterSetup = async (
       asterAgentParams(
         agent.address,
         expiresAt,
-        builder
+        builder && spotLeg
           ? { builder, maxFeeRate: asterBuilderMaxFeeRate('spot', testnet) }
           : undefined
       ),
@@ -905,12 +938,16 @@ export const completeAsterSetup = async (
       };
     }
     opts.onStep?.('checking');
+    const read = () =>
+      readAsterApprovals(user, agent, builder, { ...opts, testnet });
     let approvals: AsterApprovals;
     try {
-      approvals = await readAsterApprovals(user, agent, builder, {
-        ...opts,
-        testnet,
-      });
+      approvals = await read();
+      // Accepted but not listed yet: give Aster a moment before concluding.
+      if (answer.ok && approvals.agent === 'missing') {
+        await sleep(opts.recheckDelayMs ?? 1500);
+        approvals = await read();
+      }
     } catch (e) {
       // The agent list could not be read. Aster's own answer decides
       // whether the agent exists; builders cannot be confirmed without it.
@@ -919,17 +956,18 @@ export const completeAsterSetup = async (
       if (!builder) return { success: true, ...key };
       return { ...classifyAsterError(e, user), ...key };
     }
-    const check = checkAsterApprovals(approvals, !!builder, testnet);
+    const check = checkAsterApprovals(approvals, required, testnet);
+    if (check.next === 'fail' && check.reason === 'agentLimited') {
+      // The agent exists under Gainium's name, so it already replaced the
+      // wallet's previous one: the key goes back so the other connections
+      // move to it.
+      return { ...agentFailure('agentLimited'), ...key };
+    }
     if (check.next === 'fail') {
       throw new AsterStepError(
         !answer.ok
           ? classifyAsterError(answer.reason, user)
-          : {
-              success: false,
-              kind: 'agentMissing',
-              error: MESSAGES.agentMissing,
-              details: MESSAGES.agentMissing,
-            }
+          : agentFailure('agentMissing')
       );
     }
     if (check.next === 'approveBuilders') {
@@ -938,6 +976,7 @@ export const completeAsterSetup = async (
         testnet,
         builder,
         initial: approvals,
+        markets: required,
       });
       if (!fees.success) return { ...fees, ...key };
     }

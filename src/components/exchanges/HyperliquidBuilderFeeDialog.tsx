@@ -29,16 +29,35 @@ import {
   shortAddress,
 } from '@/utils/hyperliquidRenewal';
 import { builderFeePercent } from '@/utils/hyperliquidBuilderFee';
-import { approveAsterBuilders } from '@/utils/aster';
+import {
+  approveAsterBuilders,
+  asterBuilderMaxFeeRate,
+  type AsterMarket,
+} from '@/utils/aster';
+import { ExchangeEnum } from '@/types/exchange.types';
 
 type Stage = 'idle' | 'connecting' | 'signing' | 'checking' | 'done' | 'error';
 
 const TOOLTIP = `On the free plan Gainium is paid through a Hyperliquid builder fee on each order (0.045% perps, 0.07% spot). Your wallet's approval no longer covers it, so Hyperliquid refuses these connections' orders. One signature approves up to ${HYPERLIQUID_BUILDER_MAX_FEE_RATE} again; nothing is transferred, and your bots resume on their own.`;
 
-/** Aster's caps, one per market: exactly the fees the orders carry. */
-const ASTER_FEE_PERCENT = '0.07% spot, 0.045% perps';
+/** "0.07%" from Aster's fraction ("0.0007"). */
+const fractionToPercent = (f: string) => `${+(Number(f) * 100).toFixed(4)}%`;
 
-const ASTER_TOOLTIP = `On the free plan Gainium is paid through an Aster builder fee on each order (0.07% spot, 0.045% perps). Your wallet's approval no longer covers it, so Aster refuses these connections' orders. Two signatures approve both markets again; nothing is transferred, and your bots resume on their own.`;
+/** Aster's caps on `markets`, as this env approves them: "0.07% spot, 0.045% perps". */
+const asterFeePercent = (markets: readonly AsterMarket[]) =>
+  (['spot', 'perps'] as const)
+    .filter((m) => markets.includes(m))
+    .map((m) => `${fractionToPercent(asterBuilderMaxFeeRate(m))} ${m}`)
+    .join(', ');
+
+const asterTooltip = (markets: readonly AsterMarket[]) =>
+  `On the free plan Gainium is paid through an Aster builder fee on each order (${asterFeePercent(
+    markets
+  )}). Your wallet's approval no longer covers it, so Aster refuses these connections' orders. ${
+    markets.length > 1
+      ? 'Two signatures approve both markets again'
+      : 'One signature approves it again'
+  }; nothing is transferred, and your bots resume on their own.`;
 
 /**
  * Re-approve Gainium's Hyperliquid builder fee after the wallet revoked or
@@ -61,8 +80,6 @@ export const HyperliquidBuilderFeeDialog: React.FC = () => {
 
   const venue = agentVenueOf(target?.provider) ?? 'hyperliquid';
   const venueName = agentVenueName(venue);
-  const neededPercent =
-    venue === 'aster' ? ASTER_FEE_PERCENT : HYPERLIQUID_BUILDER_MAX_FEE_RATE;
 
   // Every free-plan leg of the same wallet on the same venue: one approval
   // covers them all.
@@ -76,6 +93,20 @@ export const HyperliquidBuilderFeeDialog: React.FC = () => {
         `${e.key ?? ''}`.trim().toLowerCase() === w
     );
   }, [target, exchanges, venue]);
+
+  // Aster: re-approve every market the wallet's legs trade (both when it
+  // has both legs), perps first.
+  const asterMarkets = useMemo<AsterMarket[]>(() => {
+    const m: AsterMarket[] = [];
+    if (legs.some((l) => l.provider === ExchangeEnum.asterUsdm)) m.push('perps');
+    if (legs.some((l) => l.provider === ExchangeEnum.aster)) m.push('spot');
+    return m.length ? m : ['perps', 'spot'];
+  }, [legs]);
+  const neededPercent =
+    venue === 'aster'
+      ? asterFeePercent(asterMarkets)
+      : HYPERLIQUID_BUILDER_MAX_FEE_RATE;
+
 
   const handleClose = () => {
     if (stage === 'connecting' || stage === 'signing' || stage === 'checking') {
@@ -124,7 +155,8 @@ export const HyperliquidBuilderFeeDialog: React.FC = () => {
           setStage('signing');
           const approved = await approveAsterBuilders(
             w.selectedWalletProvider,
-            w.account
+            w.account,
+            { markets: asterMarkets }
           );
           if (!approved.success) throw new Error(approved.details);
         } else {
@@ -149,7 +181,7 @@ export const HyperliquidBuilderFeeDialog: React.FC = () => {
         setStage('error');
       }
     },
-    [target, web3Wallet, recheck, venue]
+    [target, web3Wallet, recheck, venue, asterMarkets]
   );
 
   const start = () => {
@@ -184,7 +216,7 @@ export const HyperliquidBuilderFeeDialog: React.FC = () => {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               Approve {venueName} builder fee
-              <Tooltip tooltip={venue === 'aster' ? ASTER_TOOLTIP : TOOLTIP}>
+              <Tooltip tooltip={venue === 'aster' ? asterTooltip(asterMarkets) : TOOLTIP}>
                 <Info className="w-4 h-4 text-muted-foreground" />
               </Tooltip>
             </DialogTitle>

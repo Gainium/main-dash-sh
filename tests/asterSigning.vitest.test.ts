@@ -363,36 +363,42 @@ describe("Aster builder fee per env", () => {
 });
 
 describe("Aster read-back decision", () => {
+  const BOTH = ["perps", "spot"] as const;
+  test("perps-only: a missing spot builder is not required", () => {
+    expect(
+      checkAsterApprovals({ agent: "ok", perpsBuilder: 0.00045, spotBuilder: null }, ["perps"], false),
+    ).toEqual({ next: "done" });
+  });
   const ok = { agent: "ok" as const, perpsBuilder: 0.00045, spotBuilder: 0.0001 };
   test("agent and both builders → done (testnet)", () => {
-    expect(checkAsterApprovals(ok, true, true)).toEqual({ next: "done" });
+    expect(checkAsterApprovals(ok, BOTH, true)).toEqual({ next: "done" });
   });
   test("agent ok, spot builder missing → one separate spot prompt", () => {
-    expect(checkAsterApprovals({ ...ok, spotBuilder: null }, true, true)).toEqual({
+    expect(checkAsterApprovals({ ...ok, spotBuilder: null }, BOTH, true)).toEqual({
       next: "approveBuilders",
       markets: ["spot"],
     });
   });
   test("a spot cap below the env's fee counts as missing (mainnet 0.07%)", () => {
-    expect(checkAsterApprovals(ok, true, false)).toEqual({
+    expect(checkAsterApprovals(ok, BOTH, false)).toEqual({
       next: "approveBuilders",
       markets: ["spot"],
     });
   });
   test("agent missing → error, whatever the builders", () => {
-    expect(checkAsterApprovals({ ...ok, agent: "missing" }, true, true)).toEqual({
+    expect(checkAsterApprovals({ ...ok, agent: "missing" }, BOTH, true)).toEqual({
       next: "fail",
       reason: "agentMissing",
     });
   });
   test("agent without spot permission → error", () => {
-    expect(checkAsterApprovals({ ...ok, agent: "limited" }, false, true)).toMatchObject({
+    expect(checkAsterApprovals({ ...ok, agent: "limited" }, [], true)).toMatchObject({
       next: "fail",
     });
   });
   test("paid: the agent alone is enough", () => {
     expect(
-      checkAsterApprovals({ agent: "ok", perpsBuilder: null, spotBuilder: null }, false, true),
+      checkAsterApprovals({ agent: "ok", perpsBuilder: null, spotBuilder: null }, [], true),
     ).toEqual({ next: "done" });
   });
 });
@@ -406,7 +412,12 @@ const fakeAster = (o: {
   bundledSpot?: "accepted" | "refusedAgentKept" | "refusedNoAgent";
   separateSpot?: "accepted" | "acceptedNotRecorded" | "refused";
   agentAnswerWithoutBuilder?: "ok" | "refused";
+  /** The agent row Aster lists: missing a permission. */
+  agentLimited?: boolean;
+  /** Agent-list reads that answer "No agent found" before it shows up. */
+  agentListedAfterReads?: number;
 } = {}) => {
+  let agentReads = 0;
   const state = {
     agent: null as null | { address: string; spot: boolean; perp: boolean },
     perps: null as number | null,
@@ -441,7 +452,7 @@ const fakeAster = (o: {
       if (where === "fapi:approveAgent") {
         const agent = {
           address: `${q.get("agentAddress")}`,
-          spot: q.get("canSpotTrade") === "true",
+          spot: q.get("canSpotTrade") === "true" && !o.agentLimited,
           perp: q.get("canPerpTrade") === "true",
         };
         if (q.get("spotBuilder")) {
@@ -463,7 +474,12 @@ const fakeAster = (o: {
     reads.push(where);
     expect(q.get("signer")).toBe(AGENT);
     expect(q.get("signature")).toMatch(/^0x[0-9a-f]{130}$/);
-    if (!state.agent || state.agent.address !== q.get("signer")) {
+    if (where === "fapi:agent") agentReads += 1;
+    if (
+      !state.agent ||
+      state.agent.address !== q.get("signer") ||
+      (where === "fapi:agent" && agentReads <= (o.agentListedAfterReads ?? 0))
+    ) {
       return json({ code: -1000, msg: "No agent found" }, 400);
     }
     if (where === "fapi:agent") {
@@ -692,5 +708,106 @@ describe("Aster builders on a kept key and the re-approve dialog", () => {
     expect(res.success).toBe(true);
     expect(f.posted).toEqual(["fapi:approveBuilder", "sapi:approveBuilder"]);
     expect(f.state).toMatchObject({ perps: 0.00045, spot: 0.0001 });
+  });
+});
+
+describe("Aster review fixes", () => {
+  const agentUrlOf = (f: ReturnType<typeof fakeAster>) =>
+    (f.fetchImpl as unknown as ReturnType<typeof vi.fn>).mock.calls
+      .map((c) => c[0] as string)
+      .find((u) => u.includes("/approveAgent?")) ?? "";
+
+  test("free perps-only: no spot builder bundled or required; the agent still trades both", async () => {
+    const calls: string[] = [];
+    // Even a venue that would refuse every spot approval lets it connect.
+    const f = fakeAster({ bundledSpot: "refusedNoAgent", separateSpot: "refused" });
+    const res = await completeAsterSetup(fakeWallet(56, calls), USER, true, {
+      testnet: false,
+      fetchImpl: f.fetchImpl,
+      agent: AGENT_WALLET,
+      spotLeg: false,
+    });
+    expect(res.success).toBe(true);
+    expect(agentUrlOf(f)).not.toContain("spotBuilder");
+    expect(agentUrlOf(f)).toContain("canSpotTrade=true&canPerpTrade=true");
+    expect(f.posted).toEqual(["fapi:approveBuilder", "fapi:approveAgent"]);
+    expect(calls.filter((c) => c === "eth_signTypedData_v4")).toHaveLength(2);
+  });
+
+  test("adding the spot leg later: the kept key approves only the spot builder", async () => {
+    const f = fakeAster();
+    f.state.agent = { address: AGENT, spot: true, perp: true };
+    f.state.perps = 0.00045;
+    expect(
+      (await ensureAsterBuilders(fakeWallet(56), USER, AGENT_WALLET, {
+        testnet: true,
+        fetchImpl: f.fetchImpl,
+        markets: ["perps"],
+      })).success,
+    ).toBe(true);
+    expect(f.posted).toEqual([]);
+    expect(
+      (await ensureAsterBuilders(fakeWallet(56), USER, AGENT_WALLET, {
+        testnet: true,
+        fetchImpl: f.fetchImpl,
+        markets: ["perps", "spot"],
+      })).success,
+    ).toBe(true);
+    expect(f.posted).toEqual(["sapi:approveBuilder"]);
+  });
+
+  test("agent listed without a permission: failure carries the key and never says nothing changed", async () => {
+    const f = fakeAster({ agentLimited: true });
+    const res = await completeAsterSetup(fakeWallet(56), USER, true, {
+      testnet: true,
+      fetchImpl: f.fetchImpl,
+      agent: AGENT_WALLET,
+    });
+    expect(res.success).toBe(false);
+    if (!res.success) {
+      expect(res.kind).toBe("agentLimited");
+      expect(res.agentPrivateKey).toBe(AGENT_PK);
+      expect(res.details).not.toMatch(/nothing was changed/i);
+    }
+  });
+
+  test("accepted but not listed at first: one delayed re-read finds it", async () => {
+    const f = fakeAster({ agentListedAfterReads: 1 });
+    const res = await completeAsterSetup(fakeWallet(56), USER, false, {
+      testnet: true,
+      fetchImpl: f.fetchImpl,
+      agent: AGENT_WALLET,
+      recheckDelayMs: 0,
+    });
+    expect(res.success).toBe(true);
+    expect(f.reads.filter((r) => r === "fapi:agent")).toHaveLength(2);
+  });
+
+  test("accepted but still not listed after the re-read → agentMissing, no key, no 'nothing changed'", async () => {
+    const f = fakeAster({ agentListedAfterReads: 5 });
+    const res = await completeAsterSetup(fakeWallet(56), USER, false, {
+      testnet: true,
+      fetchImpl: f.fetchImpl,
+      agent: AGENT_WALLET,
+      recheckDelayMs: 0,
+    });
+    expect(res.success).toBe(false);
+    if (!res.success) {
+      expect(res.kind).toBe("agentMissing");
+      expect(res.agentPrivateKey).toBeUndefined();
+      expect(res.details).not.toMatch(/nothing was changed/i);
+    }
+    expect(f.reads.filter((r) => r === "fapi:agent")).toHaveLength(2);
+  });
+
+  test("re-approve on a perps-only wallet asks for perps alone", async () => {
+    const f = fakeAster();
+    const res = await approveAsterBuilders(fakeWallet(56), USER, {
+      testnet: true,
+      fetchImpl: f.fetchImpl,
+      markets: ["perps"],
+    });
+    expect(res.success).toBe(true);
+    expect(f.posted).toEqual(["fapi:approveBuilder"]);
   });
 });

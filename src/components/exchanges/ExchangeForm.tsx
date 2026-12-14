@@ -287,13 +287,17 @@ const ExchangeForm: React.FC<ExchangeFormProps> = ({
   const builderFeeSummary = useMemo(
     () =>
       builderFeeVenue
-        ? Object.values(builderFeeVenue.legs)
+        ? // A perps-only connection approves the perps fee alone.
+          (builderFeeVenue.legs[formData.provider]?.market === 'perps'
+            ? [builderFeeVenue.legs[formData.provider]]
+            : Object.values(builderFeeVenue.legs)
+          )
             .filter((l) => !!l)
             .sort((a, b) => (a.market === 'spot' ? -1 : b.market === 'spot' ? 1 : 0))
             .map((l) => `${tenthBpToPercent(l.feeTenthBp)} ${l.market}`)
             .join(', ')
         : '',
-    [builderFeeVenue]
+    [builderFeeVenue, formData.provider]
   );
 
   // Web3 wallet state for Hyperliquid and Aster
@@ -385,12 +389,16 @@ const ExchangeForm: React.FC<ExchangeFormProps> = ({
         const wantBuilder = !!formData.useApproveBuilderFees;
         const provider = w.selectedWalletProvider;
         const signer = w.account;
+        // Only a connection with a spot leg needs the spot builder.
+        const spotLeg = formData.provider !== ExchangeEnum.asterUsdm;
         const result = await runAgentConnect({
           account: signer,
           wantBuilder,
           pending: pendingAgentKey.current,
           approve: async () => {
-            const r = await completeAsterSetup(provider, signer, wantBuilder);
+            const r = await completeAsterSetup(provider, signer, wantBuilder, {
+              spotLeg,
+            });
             // A failure with a key: the agent is approved, a builder fee is
             // not (Aster's approveAgent is not atomic).
             return r.success
@@ -399,6 +407,7 @@ const ExchangeForm: React.FC<ExchangeFormProps> = ({
                   success: false,
                   details: r.details,
                   ...(r.agentPrivateKey ? { secret: r.agentPrivateKey } : {}),
+                  ...(r.kind === 'agentLimited' ? { unusable: true } : {}),
                 };
           },
           // Retry with that key: only the missing builder fees.
@@ -407,7 +416,9 @@ const ExchangeForm: React.FC<ExchangeFormProps> = ({
               address: new EvmWallet(secret).address,
               privateKey: secret,
             };
-            const r = await ensureAsterBuilders(provider, signer, agent);
+            const r = await ensureAsterBuilders(provider, signer, agent, {
+              markets: spotLeg ? ['perps', 'spot'] : ['perps'],
+            });
             return r.success ? r : { success: false, details: r.details };
           },
           // The approval replaced the Gainium agent every other Aster
