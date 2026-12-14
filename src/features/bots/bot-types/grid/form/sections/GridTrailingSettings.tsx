@@ -4,7 +4,8 @@
  * Beta (main-app spec 395, key `gridTrailing`), shown like Max on bots: a user
  * who has not joined sees the label with a Beta chip and a "Join the beta"
  * link in place of the switch; a tester trades it on paper only while the
- * beta is paper-only. Spot Long grids with the order size in quote only.
+ * beta is paper-only. Spot Long grids sized in quote, and linear futures grids
+ * of any strategy (spec 433).
  */
 import React, { useMemo } from 'react';
 import { gridTrailingDownMaxExtra } from '@gainium/backtester/dist/helper/gridTrailing';
@@ -41,6 +42,10 @@ const UP_TOOLTIP =
   'When the price is a full grid step above the top, the grid moves up one step: the lowest buy is cancelled and a buy is placed at the old top. Same levels, same budget. Optional limit: the highest price the top may reach.';
 const DOWN_TOOLTIP =
   'When the price falls below the low, one buy level is added below the grid with extra funds from your balance, down to the limit you set. The extra funds are added to the bot budget, not counted as profit.';
+const FUTURES_UP_TOOLTIP =
+  'When the price is a full grid step above the top, the grid moves up one step. Same levels, same budget, same position size. The limit is the highest price the top may reach. With only trailing up on, a price stop loss moves up with the grid.';
+const FUTURES_DOWN_TOOLTIP =
+  'When the price is a full grid step below the low, the grid moves down one step. Same levels, same budget, same position size: no extra funds. The limit is the lowest price the low may reach. With only trailing down on, a short grid\'s price stop loss moves down with the grid.';
 const PAPER_ONLY = 'Paper trading only during the beta';
 
 export const GridTrailingSettings: React.FC = () => {
@@ -53,16 +58,17 @@ export const GridTrailingSettings: React.FC = () => {
   const { isLiveTrading } = usePaperContext();
   const g = formData.grid ?? {};
 
-  const eligible =
-    !g.futures &&
-    (g.strategy ?? 'LONG') === 'LONG' &&
-    (g.orderFixedIn ?? 'quote') === 'quote';
+  const futures = !!g.futures;
+  // Linear futures grids are always sized in base; spot needs Long + quote.
+  const eligible = futures
+    ? !g.coinm
+    : (g.strategy ?? 'LONG') === 'LONG' && (g.orderFixedIn ?? 'quote') === 'quote';
   const alreadyOn = !!(g.trailingUp || g.trailingDown);
 
   const extra = useMemo(() => {
     const levels = num(g.levels);
     const budget = num(g.budget);
-    if (!g.trailingDown || !(levels > 0) || !(budget > 0)) return null;
+    if (futures || !g.trailingDown || !(levels > 0) || !(budget > 0)) return null;
     // Each level holds about budget / levels of quote.
     const r = gridTrailingDownMaxExtra(
       {
@@ -77,7 +83,7 @@ export const GridTrailingSettings: React.FC = () => {
       budget / levels
     );
     return r.levels > 0 ? r : null;
-  }, [g.trailingDown, g.trailingDownLimit, g.levels, g.budget, g.lowPrice, g.topPrice, g.gridType]);
+  }, [futures, g.trailingDown, g.trailingDownLimit, g.levels, g.budget, g.lowPrice, g.topPrice, g.gridType]);
 
   if (!GRID_TRAILING_BACKEND || gate === null) return null;
   if (gate === 'denied' && !alreadyOn) return null;
@@ -109,7 +115,7 @@ export const GridTrailingSettings: React.FC = () => {
     <>
       <SettingsRow
         name="Trailing up"
-        tooltip={UP_TOOLTIP}
+        tooltip={futures ? FUTURES_UP_TOOLTIP : UP_TOOLTIP}
         tooltipURL="/help/grid-trailing-up-down"
         navId="trailingUp"
         alerts={alertsOf(errors['trailingUpLimit'], 'trailingUpLimit')}
@@ -123,7 +129,7 @@ export const GridTrailingSettings: React.FC = () => {
               const n = num(v);
               updateFormData('trailingUpLimit', n > 0 ? n : null);
             }}
-            placeholder="Highest top price (optional)"
+            placeholder={futures ? 'Highest top price' : 'Highest top price (optional)'}
             showControls={false}
             endAdornment={quoteAsset ? unitAdornment(quoteAsset, { size: 'sm' }) : undefined}
           />
@@ -132,7 +138,7 @@ export const GridTrailingSettings: React.FC = () => {
 
       <SettingsRow
         name="Trailing down"
-        tooltip={DOWN_TOOLTIP}
+        tooltip={futures ? FUTURES_DOWN_TOOLTIP : DOWN_TOOLTIP}
         tooltipURL="/help/grid-trailing-up-down"
         navId="trailingDown"
         alerts={alertsOf(errors['trailingDownLimit'], 'trailingDownLimit')}
@@ -147,7 +153,7 @@ export const GridTrailingSettings: React.FC = () => {
                 const n = num(v);
                 updateFormData('trailingDownLimit', n > 0 ? n : null);
               }}
-              placeholder="Lowest price to extend to"
+              placeholder={futures ? 'Lowest low price' : 'Lowest price to extend to'}
               showControls={false}
               endAdornment={quoteAsset ? unitAdornment(quoteAsset, { size: 'sm' }) : undefined}
             />

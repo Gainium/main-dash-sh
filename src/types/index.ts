@@ -950,6 +950,7 @@ export type GridBacktestingResult = {
   /** Main-app spec 430: what trailing did over the test (client-side runs). */
   trailing?: {
     movesUp: number;
+    movesDown?: number;
     levelsAddedDown: number;
     extraQuote: number;
     moves: number;
@@ -2555,12 +2556,14 @@ export type GridTrailingState = {
   originBudget: number;
   levelQuote: number;
   movesUp: number;
+  /** Spec 433: futures down shifts (spot trailing down adds levels instead). */
+  movesDown?: number | null;
   levelsAddedDown: number;
   extraQuote: number;
   lastMoveAt?: number | null;
   stopped?: {
     dir: 'up' | 'down';
-    reason: 'limit' | 'minOrder' | 'balance';
+    reason: 'limit' | 'minOrder' | 'balance' | 'leverage';
     at: number;
   } | null;
   history?: {

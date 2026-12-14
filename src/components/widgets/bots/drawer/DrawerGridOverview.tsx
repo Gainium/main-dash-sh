@@ -184,7 +184,7 @@ const DrawerGridOverview: React.FC<DrawerGridOverviewProps> = ({
                 )}
               </div>
               {trailingBot.gridTrailing &&
-                (trailing.movesUp > 0 || trailing.levelsAddedDown > 0) && (
+                (trailing.movesUp > 0 || trailing.downCount > 0) && (
                   <div className="text-xs text-muted-foreground">
                     Started {formatMaybePrice(trailingBot.gridTrailing.originLow)}{' '}
                     — {formatMaybePrice(trailingBot.gridTrailing.originTop)}

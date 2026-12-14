@@ -55,7 +55,7 @@ const GRID_TRAILING_SETTINGS_SELECTION = GRID_TRAILING_BACKEND
 const GRID_TRAILING_STATE_SELECTION = GRID_TRAILING_BACKEND
   ? `gridTrailing {
     originLow originTop originLevels originBudget levelQuote
-    movesUp levelsAddedDown extraQuote lastMoveAt
+    movesUp movesDown levelsAddedDown extraQuote lastMoveAt
     stopped { dir reason at }
     history { at dir low top levels }
 }`

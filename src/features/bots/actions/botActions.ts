@@ -129,6 +129,8 @@ export interface BotFormActionContext {
   mode: 'create' | 'edit';
   /** Reason the grid add/reduce funds actions are unavailable, if any. */
   fundsDisabledReason?: string;
+  /** Reason Add funds alone is unavailable (a trailing futures grid). */
+  addFundsDisabledReason?: string;
   /** Bot share link currently enabled (checkmark on Share bot access). */
   shareEnabled?: boolean;
 }
@@ -457,7 +459,8 @@ export const botActions: readonly BotActionDef[] = [
     mutating: true,
     handler: 'surface',
     visible: (bot, ctx) => !!ctx.form && saved(bot),
-    blockedReason: (_bot, ctx) => ctx.form?.fundsDisabledReason,
+    blockedReason: (_bot, ctx) =>
+      ctx.form?.fundsDisabledReason ?? ctx.form?.addFundsDisabledReason,
   },
   {
     id: 'reduceFunds',

@@ -271,7 +271,9 @@ export function GridBacktestOverviewTab({
                 label="Trailing down"
                 value={
                   backtest.trailing
-                    ? `${backtest.trailing.levelsAddedDown} levels, ${math.round(backtest.trailing.extraQuote, 2)} ${quoteAsset} extra, limit ${settings.trailingDownLimit} ${quoteAsset}`
+                    ? settings.futures
+                      ? `${backtest.trailing.movesDown ?? 0} moves, limit ${settings.trailingDownLimit} ${quoteAsset}`
+                      : `${backtest.trailing.levelsAddedDown} levels, ${math.round(backtest.trailing.extraQuote, 2)} ${quoteAsset} extra, limit ${settings.trailingDownLimit} ${quoteAsset}`
                     : `limit ${settings.trailingDownLimit} ${quoteAsset}`
                 }
               />

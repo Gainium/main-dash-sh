@@ -1,6 +1,6 @@
 /**
  * Main-app spec 430: whether a grid is trailing, and how far. `↑3` is three
- * moves up, `↓2` two levels added below the start; amber once a direction has
+ * moves up, `↓2` two levels added below the start (on futures, two moves down); amber once a direction has
  * stopped (limit, exchange minimum, or not enough free balance).
  */
 import { ArrowDown, ArrowUp } from 'lucide-react';
@@ -43,7 +43,7 @@ export const GridTrailingChip: React.FC<{
         )}
       >
         {t.up && part('up', t.movesUp)}
-        {t.down && part('down', t.levelsAddedDown)}
+        {t.down && part('down', t.downCount)}
       </span>
     </Tooltip>
   );

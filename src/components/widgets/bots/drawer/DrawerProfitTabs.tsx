@@ -1162,7 +1162,7 @@ const DrawerProfitTabs: React.FC<DrawerProfitTabsProps> = ({
                     }
                     helper={
                       trailOrigin &&
-                      (trailing.movesUp > 0 || trailing.levelsAddedDown > 0)
+                      (trailing.movesUp > 0 || trailing.downCount > 0)
                         ? `Started ${fmtPrice(trailOrigin.originLow)} – ${fmtPrice(trailOrigin.originTop)}${
                             trailing.extraQuote > 0
                               ? ` · +${formatQuoteAmount(trailing.extraQuote, trailQuote ?? '')}`

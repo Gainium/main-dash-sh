@@ -2556,6 +2556,12 @@ const BotForm: React.FC<BotFormProps> = ({
     [bot, botTypeEnum, mode, botId]
   );
   const formBotSaved = formBotRef.id !== '';
+  const savedGridSettings = (bot as { settings?: Record<string, unknown> } | null | undefined)
+    ?.settings;
+  const trailingFuturesGrid =
+    botTypeEnum === BotTypesEnum.grid &&
+    !!savedGridSettings?.['futures'] &&
+    !!(savedGridSettings?.['trailingUp'] || savedGridSettings?.['trailingDown']);
   const formActionContext = useMemo<BotFormActionContext>(
     () => ({
       mode: mode === 'edit' ? 'edit' : 'create',
@@ -2563,8 +2569,12 @@ const BotForm: React.FC<BotFormProps> = ({
       ...(fundsActionsDisabled
         ? { fundsDisabledReason: 'Save the bot before adjusting funds.' }
         : {}),
+      // Spec 433: a trailing futures grid keeps its size; it shifts instead.
+      ...(trailingFuturesGrid
+        ? { addFundsDisabledReason: 'Not available while a futures grid trails' }
+        : {}),
     }),
-    [mode, botShareEnabled, fundsActionsDisabled]
+    [mode, botShareEnabled, fundsActionsDisabled, trailingFuturesGrid]
   );
   const formActions = useBotActions(formBotRef, {
     form: formActionContext,
