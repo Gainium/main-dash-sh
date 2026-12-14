@@ -21,6 +21,7 @@ import { ExchangeEnum } from '@/types/exchange.types';
  *   hyperliquid linear    marginSummary.accountValue             → equity
  *   kraken   usdm         flex collateral quantity               → wallet
  *   kraken   coinm        not implemented in the connector       → unknown
+ *   aster    usdm         walletBalance (Binance usdm mapping)   → wallet
  *
  * Paper venues keep a ledger that books PnL only on close → wallet.
  *
@@ -41,6 +42,7 @@ const BASIS: Partial<Record<ExchangeEnum, BalanceBasis>> = {
   [ExchangeEnum.kucoinInverse]: 'equity',
   [ExchangeEnum.hyperliquidLinear]: 'equity',
   [ExchangeEnum.krakenUsdm]: 'wallet',
+  [ExchangeEnum.asterUsdm]: 'wallet',
 
   [ExchangeEnum.paperBinanceUsdm]: 'wallet',
   [ExchangeEnum.paperBinanceCoinm]: 'wallet',
@@ -55,6 +57,7 @@ const BASIS: Partial<Record<ExchangeEnum, BalanceBasis>> = {
   [ExchangeEnum.paperHyperliquidLinear]: 'wallet',
   [ExchangeEnum.paperKrakenUsdm]: 'wallet',
   [ExchangeEnum.paperKrakenCoinm]: 'wallet',
+  [ExchangeEnum.paperAsterUsdm]: 'wallet',
 };
 
 export function balanceBasisFor(

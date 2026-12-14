@@ -2,7 +2,8 @@ import React, { Suspense, lazy } from 'react';
 import { useHyperliquidRenewStore } from '@/stores/hyperliquidRenewStore';
 import { useHyperliquidBuilderFeeStore } from '@/stores/hyperliquidBuilderFeeStore';
 
-// The dialogs carry the Hyperliquid SDK; load them only when opened.
+// The dialogs carry the Hyperliquid SDK (and Aster's signing); load them
+// only when opened.
 const HyperliquidRenewDialog = lazy(() => import('./HyperliquidRenewDialog'));
 const HyperliquidBuilderFeeDialog = lazy(
   () => import('./HyperliquidBuilderFeeDialog')

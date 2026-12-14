@@ -7,7 +7,7 @@ import { ExchangeEnum, type ExchangeInUser } from '@/types/exchange.types';
 import { StatusChip } from '@/components/ui/chip/StatusChip';
 import { RotationChip } from '@/components/ui/chip/RotationChip';
 import { HyperliquidAgentChip } from '@/components/ui/chip/HyperliquidAgentChip';
-import { hyperliquidAgentExpired } from '@/utils/hyperliquidRenewal';
+import { agentExpired as web3AgentExpired } from '@/utils/hyperliquidRenewal';
 import {
   formatExchangeProvider,
   getProviderIcon,
@@ -287,7 +287,7 @@ export const ExchangeCard: React.FC<ExchangeCardProps> = ({
   // The stored status comes from a read that never uses a Hyperliquid API
   // wallet, so it stays "OK" after the wallet expires; the expiry reading
   // decides instead.
-  const agentExpired = hyperliquidAgentExpired(fullExchange, Date.now());
+  const agentExpired = web3AgentExpired(fullExchange, Date.now());
 
   const statusKey = useMemo(() => {
     if (!exchange || exchange.id === 'ALL') return null;

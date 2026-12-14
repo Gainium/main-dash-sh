@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 import { useExchangeMutations } from '@/hooks/useExchangeMutations';
 import { useExchangesStore } from '@/stores/exchangesStore';
-import { hyperliquidSiblings } from '@/utils/hyperliquidRenewal';
+import { agentSiblings, type AgentVenueId } from '@/utils/hyperliquidRenewal';
 import { logger } from '@/lib/loggerInstance';
 
 export type PropagationResult = {
@@ -39,7 +39,7 @@ export function useHyperliquidAgentPropagation() {
           });
           result.updated.push(uuid);
         } catch (e) {
-          logger.error('Hyperliquid agent propagation failed', { uuid, e });
+          logger.error('Agent propagation failed', { uuid, e });
           result.failed.push({
             uuid,
             name,
@@ -57,8 +57,14 @@ export function useHyperliquidAgentPropagation() {
    * account (`ownerHash`) — other than `excludeUuid`, from the current store.
    */
   const siblingsOf = useCallback(
-    (wallet: string, excludeUuid?: string | null, ownerHash?: string | null) =>
-      hyperliquidSiblings(
+    (
+      wallet: string,
+      excludeUuid?: string | null,
+      ownerHash?: string | null,
+      venue: AgentVenueId = 'hyperliquid'
+    ) =>
+      agentSiblings(
+        venue,
         wallet,
         Object.values(useExchangesStore.getState().exchanges),
         excludeUuid,

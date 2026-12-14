@@ -73,6 +73,11 @@ const GROUPS: { label: string; variants: ExchangeEnum[]; hint?: string }[] = [
     label: 'Coinbase',
     variants: [ExchangeEnum.coinbase],
   },
+  {
+    label: 'Aster',
+    variants: [ExchangeEnum.asterUsdm],
+    hint: 'USD-M perp.',
+  },
 ];
 
 export function ExchangesTab() {

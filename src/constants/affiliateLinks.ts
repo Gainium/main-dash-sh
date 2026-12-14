@@ -6,6 +6,10 @@ import { ExchangeEnum } from '@/types/exchange.types';
  * who are connecting an exchange they have no account on yet.
  */
 const exchangeAffiliateLinks: Record<string, { label: string; url: string }> = {
+  aster: {
+    label: 'Aster',
+    url: 'https://www.asterdex.com/en/referral/vlaClr',
+  },
   binance: {
     label: 'Binance',
     url: 'https://www.binance.com/register?ref=GAINIUM',

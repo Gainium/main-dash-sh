@@ -588,7 +588,11 @@ class Candles {
                       : this.exchangeName === ExchangeEnum.bitgetUsdm ||
                           this.exchangeName === ExchangeEnum.bitgetCoinm
                         ? 2000
-                        : 200;
+                        : // Aster klines serve at most 1500 bars a call.
+                          this.exchangeName === ExchangeEnum.asterUsdm ||
+                            this.exchangeName === ExchangeEnum.paperAsterUsdm
+                          ? 1500
+                          : 200;
       const step = timeIntervalMap[interval];
       const count = Math.max(Math.ceil((to - from) / step / requestStep), 0);
       logger.info(

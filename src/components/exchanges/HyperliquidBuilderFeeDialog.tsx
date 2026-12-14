@@ -23,12 +23,22 @@ import {
   approveHyperliquidBuilderFee,
   signerOnArbitrum,
 } from '@/utils/hyperliquid';
-import { isLiveHyperliquid, shortAddress } from '@/utils/hyperliquidRenewal';
+import {
+  agentVenueName,
+  agentVenueOf,
+  shortAddress,
+} from '@/utils/hyperliquidRenewal';
 import { builderFeePercent } from '@/utils/hyperliquidBuilderFee';
+import { approveAsterBuilder } from '@/utils/aster';
 
 type Stage = 'idle' | 'connecting' | 'signing' | 'checking' | 'done' | 'error';
 
 const TOOLTIP = `On the free plan Gainium is paid through a Hyperliquid builder fee on each order (0.045% perps, 0.07% spot). Your wallet's approval no longer covers it, so Hyperliquid refuses these connections' orders. One signature approves up to ${HYPERLIQUID_BUILDER_MAX_FEE_RATE} again; nothing is transferred, and your bots resume on their own.`;
+
+/** Aster's cap, as a percent: exactly the 0.045% perps fee. */
+const ASTER_FEE_PERCENT = '0.045%';
+
+const ASTER_TOOLTIP = `On the free plan Gainium is paid through an Aster builder fee on each order (0.045% perps). Your wallet's approval no longer covers it, so Aster refuses these connections' orders. One signature approves up to ${ASTER_FEE_PERCENT} again; nothing is transferred, and your bots resume on their own.`;
 
 /**
  * Re-approve Gainium's Hyperliquid builder fee after the wallet revoked or
@@ -49,17 +59,23 @@ export const HyperliquidBuilderFeeDialog: React.FC = () => {
   const [wallets, setWallets] = useState<WalletProvider[]>([]);
   const [selectorOpen, setSelectorOpen] = useState(false);
 
-  // Every free-plan leg of the same wallet: one approval covers them all.
+  const venue = agentVenueOf(target?.provider) ?? 'hyperliquid';
+  const venueName = agentVenueName(venue);
+  const neededPercent =
+    venue === 'aster' ? ASTER_FEE_PERCENT : HYPERLIQUID_BUILDER_MAX_FEE_RATE;
+
+  // Every free-plan leg of the same wallet on the same venue: one approval
+  // covers them all.
   const legs = useMemo(() => {
     if (!target) return [];
     const w = `${target.key ?? ''}`.trim().toLowerCase();
     return Object.values(exchanges).filter(
       (e) =>
-        isLiveHyperliquid(e.provider) &&
+        agentVenueOf(e.provider) === venue &&
         !!e.affiliate &&
         `${e.key ?? ''}`.trim().toLowerCase() === w
     );
-  }, [target, exchanges]);
+  }, [target, exchanges, venue]);
 
   const handleClose = () => {
     if (stage === 'connecting' || stage === 'signing' || stage === 'checking') {
@@ -102,11 +118,21 @@ export const HyperliquidBuilderFeeDialog: React.FC = () => {
             `Connected wallet ${shortAddress(w.account)} is not this connection's wallet ${shortAddress(target.key)}.`
           );
         }
-        const signer = await signerOnArbitrum(w.selectedWalletProvider);
-        setStage('signing');
-        const approved = await approveHyperliquidBuilderFee(signer);
-        if (!approved.success) {
-          throw new Error(approved.details || approved.error);
+        if (venue === 'aster') {
+          // Signed on the wallet's current chain; no network switch.
+          setStage('signing');
+          const approved = await approveAsterBuilder(
+            w.selectedWalletProvider,
+            w.account
+          );
+          if (!approved.success) throw new Error(approved.details);
+        } else {
+          const signer = await signerOnArbitrum(w.selectedWalletProvider);
+          setStage('signing');
+          const approved = await approveHyperliquidBuilderFee(signer);
+          if (!approved.success) {
+            throw new Error(approved.details || approved.error);
+          }
         }
         setStage('checking');
         try {
@@ -122,7 +148,7 @@ export const HyperliquidBuilderFeeDialog: React.FC = () => {
         setStage('error');
       }
     },
-    [target, web3Wallet, recheck]
+    [target, web3Wallet, recheck, venue]
   );
 
   const start = () => {
@@ -156,8 +182,8 @@ export const HyperliquidBuilderFeeDialog: React.FC = () => {
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              Approve Hyperliquid builder fee
-              <Tooltip tooltip={TOOLTIP}>
+              Approve {venueName} builder fee
+              <Tooltip tooltip={venue === 'aster' ? ASTER_TOOLTIP : TOOLTIP}>
                 <Info className="w-4 h-4 text-muted-foreground" />
               </Tooltip>
             </DialogTitle>
@@ -182,7 +208,7 @@ export const HyperliquidBuilderFeeDialog: React.FC = () => {
               {stage === 'done' ? 'Approved' : 'Needed'}
             </dt>
             <dd className={stage === 'done' ? 'text-success' : undefined}>
-              {HYPERLIQUID_BUILDER_MAX_FEE_RATE}
+              {neededPercent}
             </dd>
             <dt className="text-muted-foreground">
               {legs.length > 1 ? 'Connections' : 'Connection'}

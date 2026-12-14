@@ -2247,10 +2247,18 @@ const dcaMultiBotFragment = `
 
 `;
 
-// Hyperliquid API-wallet expiry. Only the cloud backend reads it (the sync is
-// a cloud cron job), and an older self-hosted backend would reject the field.
+// Hyperliquid and Aster API-wallet expiry. Only the cloud backend reads it
+// (the syncs are cloud cron jobs), and an older self-hosted backend would
+// reject the fields.
 const HL_AGENT_SELECTION = IS_CLOUD
   ? `hlAgent {
+  address
+  ownerHash
+  state
+  expiresAt
+  checkedAt
+}
+agent {
   address
   ownerHash
   state

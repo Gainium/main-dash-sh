@@ -804,6 +804,30 @@ export const exchangeProviders: ExchangeProviderConfig[] = [
     isPaperExchange: true,
     category: 'futures',
   },
+
+  // Aster (perpetuals only; spot is not offered)
+  {
+    id: ExchangeEnum.asterUsdm,
+    name: 'aster',
+    displayName: 'Aster USDⓈ-M Futures',
+    requiresPassphrase: false,
+    supportsKeyTypes: false,
+    supportsHostSelection: false,
+    supportsPaperTrading: true,
+    isPaperExchange: false,
+    category: 'futures',
+  },
+  {
+    id: ExchangeEnum.paperAsterUsdm,
+    name: 'aster',
+    displayName: 'Paper Aster USDⓈ-M Futures',
+    requiresPassphrase: false,
+    supportsKeyTypes: false,
+    supportsHostSelection: false,
+    supportsPaperTrading: true,
+    isPaperExchange: true,
+    category: 'futures',
+  },
 ];
 
 // Paper trading top-up assets per exchange brand.
@@ -891,6 +915,11 @@ export const paperTradingAssets: Record<string, PaperTradingAsset[]> = {
     { symbol: 'GBP', name: 'British Pound', defaultBalance: USD_BAL },
     { symbol: 'BTC', name: 'Bitcoin', defaultBalance: '1' },
     { symbol: 'ETH', name: 'Ethereum', defaultBalance: '10' },
+  ],
+  // Aster perps margin: USDT (most pairs), then USDC.
+  aster: [
+    { symbol: 'USDT', name: 'Tether USD', defaultBalance: USD_BAL },
+    { symbol: 'USDC', name: 'USD Coin', defaultBalance: USD_BAL },
   ],
 };
 
@@ -1098,6 +1127,7 @@ const LINEAR_SUB_ACCOUNTS = new Set<ExchangeEnum>([
   ExchangeEnum.paperBitgetUsdm,
   ExchangeEnum.paperHyperliquidLinear,
   ExchangeEnum.paperKrakenUsdm,
+  ExchangeEnum.paperAsterUsdm,
 ]);
 
 export type PaperSubAccountMarket = 'spot' | 'linear' | 'inverse';

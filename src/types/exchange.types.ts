@@ -25,6 +25,11 @@ export type ExchangeInUser = {
   /** Hyperliquid only: the API (agent) wallet and its expiry. Cloud only. */
   hlAgent?: HyperliquidAgentInfo | null;
   /**
+   * Agent-wallet venues other than Hyperliquid (Aster): the API (agent)
+   * wallet and its expiry, same shape as `hlAgent`. Cloud only.
+   */
+  agent?: HyperliquidAgentInfo | null;
+  /**
    * Builder-fee venues only: whether the wallet still approves the builder
    * fee this connection's orders carry. Fees in the venue's unit (Hyperliquid:
    * tenths of a basis point, 70 = 0.07%). Cloud only.
@@ -156,6 +161,10 @@ export enum ExchangeEnum {
   ManualBacktesting = "manualbacktesting",
   krakenCoinm = "krakenCoinm",
   paperKrakenCoinm = "paperKrakenCoinm",
+  // Aster USDⓈ-M perpetuals. Spot (`aster`) is reserved for a later version
+  // and deliberately not listed.
+  asterUsdm = "asterUsdm",
+  paperAsterUsdm = "paperAsterUsdm",
 }
 
 export enum TradeTypeEnum {

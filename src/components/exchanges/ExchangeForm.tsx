@@ -1,7 +1,10 @@
 import { paidExchanges } from '@/constants/subscription';
 import { InlineError } from '@/components/ui/inline-error';
 import { getExchangeSignup } from '@/constants/affiliateLinks';
-import { offersUnlimitedTrading } from '@/constants/unlimitedTrading';
+import {
+  builderFeeVenueOf,
+  offersUnlimitedTrading,
+} from '@/constants/unlimitedTrading';
 import { UnlimitedBadge } from './UnlimitedBadge';
 import { useWeb3Wallet, type WalletProvider } from '@/hooks/useWeb3Wallet';
 import { track as analyticsTrack } from '@/lib/analytics';
@@ -15,6 +18,7 @@ import {
 } from '@/utils/hyperliquid';
 import { useHyperliquidAgentPropagation } from '@/hooks/useHyperliquidAgentPropagation';
 import { hlWalletHash } from '@/utils/hyperliquidRenewal';
+import { classifyAsterError, completeAsterSetup } from '@/utils/aster';
 import { isFuturesExchange, showZeroFee } from '@/utils/exchangeUtils';
 import { AlertCircle, Eye, EyeOff, Loader2 } from 'lucide-react';
 import React, {
@@ -113,6 +117,8 @@ const getExchangeHelpPath = (name?: string): string | null => {
       return '/help/connect-to-bitget';
     case 'kraken':
       return '/help/connect-to-kraken';
+    case 'aster':
+      return '/help/connect-to-aster';
     default:
       return null;
   }
@@ -254,7 +260,16 @@ const ExchangeForm: React.FC<ExchangeFormProps> = ({
     [formData.provider]
   );
 
-  // Web3 wallet state for Hyperliquid
+  // Aster perps (live): the same Web3 agent flow, signed on the wallet's own
+  // chain, one leg only.
+  const isAster = formData.provider === ExchangeEnum.asterUsdm;
+
+  // Venues connected through a browser wallet that approves an agent.
+  const isWeb3Agent = isHyperliquid || isAster;
+  const venueName = isAster ? 'Aster' : 'Hyperliquid';
+  const builderFeeVenue = builderFeeVenueOf(formData.provider);
+
+  // Web3 wallet state for Hyperliquid and Aster
   const web3Wallet = useWeb3Wallet();
   const { updateLegs, siblingsOf } = useHyperliquidAgentPropagation();
   const [hyperliquidSetupStatus, setHyperliquidSetupStatus] = useState<
@@ -266,10 +281,10 @@ const ExchangeForm: React.FC<ExchangeFormProps> = ({
     []
   );
 
-  // Whether to show manual key entry (false when Hyperliquid + builder fees)
+  // Whether to show manual key entry (false for a Web3 venue + builder fees)
   const showHyperliquidKeys = useMemo(
-    () => !(isHyperliquid && formData.useApproveBuilderFees),
-    [isHyperliquid, formData.useApproveBuilderFees]
+    () => !(isWeb3Agent && formData.useApproveBuilderFees),
+    [isWeb3Agent, formData.useApproveBuilderFees]
   );
 
   // Open wallet selector or connect directly if only one wallet
@@ -289,9 +304,106 @@ const ExchangeForm: React.FC<ExchangeFormProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [web3Wallet]);
 
+  // Aster Web3 setup: connect → approve agent (+ builder fee) on the
+  // wallet's current chain → move sibling connections → submit exchange.
+  const setupAsterWeb3 = useCallback(
+    async (selectedWallet?: WalletProvider) => {
+      setHyperliquidSetupStatus('connecting');
+      setHyperliquidError(null);
+      let account: string | undefined;
+      let signed = false;
+      try {
+        const w = await web3Wallet.connectWallet(selectedWallet);
+        if (!w) {
+          throw new Error('Failed to connect to the selected Web3 wallet.');
+        }
+        if (!w.selectedWalletProvider || !w.account) {
+          throw new Error(
+            'No Web3 wallet provider available. Please reconnect your wallet.'
+          );
+        }
+        account = w.account;
+        // Editing a connection: only its own wallet can approve its agent.
+        const current = initialData?.key?.trim();
+        if (
+          mode === 'edit' &&
+          current &&
+          current.toLowerCase() !== w.account.toLowerCase()
+        ) {
+          throw new Error(
+            `Connected wallet ${w.account.slice(0, 6)}…${w.account.slice(-4)} is not this connection's wallet ${current.slice(0, 6)}…${current.slice(-4)}.`
+          );
+        }
+
+        setHyperliquidSetupStatus('approving');
+        const result = await completeAsterSetup(
+          w.selectedWalletProvider,
+          w.account,
+          !!formData.useApproveBuilderFees
+        );
+        if (!result.success) {
+          throw new Error(result.details);
+        }
+        signed = true;
+        setHyperliquidSetupStatus('success');
+
+        // The approval replaced the Gainium agent every other Aster
+        // connection of this wallet holds; give them the new key first.
+        const siblings = siblingsOf(w.account, exchangeUuid, null, 'aster');
+        if (siblings.length) {
+          const moved = await updateLegs(
+            siblings.map((s) => s.uuid),
+            result.agentPrivateKey
+          );
+          if (moved.failed.length) {
+            toast.error(
+              `Could not move ${moved.failed
+                .map((f) => f.name)
+                .join(', ')} to the new wallet key — renew ${
+                moved.failed.length > 1 ? 'them' : 'it'
+              } from Exchanges.`
+            );
+          }
+        }
+
+        await onSubmit({
+          ...formData,
+          key: w.account,
+          secret: result.agentPrivateKey,
+          passphrase: '',
+          subaccount: false,
+        });
+      } catch (error) {
+        const raw =
+          error instanceof Error ? readableSubmitError(error) : `${error}`;
+        // Signing failures arrive classified already; a refused submit
+        // (e.g. a wallet that never deposited) is classified here.
+        const message = signed
+          ? classifyAsterError(raw, account).details
+          : raw;
+        setHyperliquidError(message);
+        setHyperliquidSetupStatus('error');
+      }
+    },
+    [
+      web3Wallet,
+      onSubmit,
+      formData,
+      siblingsOf,
+      updateLegs,
+      exchangeUuid,
+      initialData?.key,
+      mode,
+    ]
+  );
+
   // Handle Hyperliquid Web3 setup: connect → switch network → approve agent → submit exchange
   const setupHyperliquidWeb3 = useCallback(
     async (selectedWallet?: WalletProvider) => {
+      if (isAster) {
+        await setupAsterWeb3(selectedWallet);
+        return;
+      }
       if (!isHyperliquid) return;
 
       setHyperliquidSetupStatus('connecting');
@@ -382,6 +494,8 @@ const ExchangeForm: React.FC<ExchangeFormProps> = ({
     },
     [
       isHyperliquid,
+      isAster,
+      setupAsterWeb3,
       web3Wallet,
       onSubmit,
       formData,
@@ -393,13 +507,13 @@ const ExchangeForm: React.FC<ExchangeFormProps> = ({
 
   // Sync useApproveBuilderFees when user profile loads/changes
   useEffect(() => {
-    if (isHyperliquid) {
+    if (isWeb3Agent) {
       setFormData((prev) => ({
         ...prev,
         useApproveBuilderFees: !isPaidUser,
       }));
     }
-  }, [isPaidUser, isHyperliquid]);
+  }, [isPaidUser, isWeb3Agent]);
 
   // Available exchanges based on paper trading mode. Also strips
   // Hyperliquid variants when the user doesn't have a premium license.
@@ -664,11 +778,12 @@ const ExchangeForm: React.FC<ExchangeFormProps> = ({
       }
     }
 
-    // Reset Hyperliquid-specific settings when switching providers
+    // Reset Web3-venue settings (Hyperliquid, Aster) when switching providers
     const isHyperliquidProvider = [
       ExchangeEnum.hyperliquid,
       ExchangeEnum.hyperliquidAll,
       ExchangeEnum.hyperliquidLinear,
+      ExchangeEnum.asterUsdm,
     ].includes(provider);
     if (!isHyperliquidProvider) {
       updates.useApproveBuilderFees = false;
@@ -771,11 +886,13 @@ const ExchangeForm: React.FC<ExchangeFormProps> = ({
       newErrors.provider = 'Please select an exchange';
     }
 
-    // API credentials validation (only for live trading, skip for Hyperliquid with builder fees)
+    // API credentials validation (only for live trading, skip for a Web3
+    // venue — Hyperliquid, Aster — with builder fees)
     const isHyperliquidProvider = [
       ExchangeEnum.hyperliquid,
       ExchangeEnum.hyperliquidAll,
       ExchangeEnum.hyperliquidLinear,
+      ExchangeEnum.asterUsdm,
     ].includes(formData.provider);
     const skipApiKeysValidation =
       isHyperliquidProvider && formData.useApproveBuilderFees;
@@ -1485,8 +1602,8 @@ const ExchangeForm: React.FC<ExchangeFormProps> = ({
         </TabsContent>
 
         <TabsContent value="live" className="space-y-md mt-4">
-          {/* Hyperliquid Integration Type */}
-          {isHyperliquid && (
+          {/* Web3 venue (Hyperliquid, Aster) integration type */}
+          {isWeb3Agent && (
             <div className="space-y-md">
               <div className="space-y-xs">
                 <Label>Integration type</Label>
@@ -1518,27 +1635,26 @@ const ExchangeForm: React.FC<ExchangeFormProps> = ({
                   </Button>
                 </div>
               </div>
-              <p className="text-sm text-muted-foreground">
-                You can use Hyperliquid for unlimited trading. We will add
-                builder fees to your trades: 0.07% for spot and 0.045% for
-                perpetuals (fee will be added only when fee asset is USDC). No
-                credits will be used to run your bots.{' '}
-                <HelpArticlePill url="/help/unlimited-trading-hyperliquid" />
-              </p>
+              {builderFeeVenue && (
+                <p className="text-sm text-muted-foreground">
+                  {builderFeeVenue.connectNote}{' '}
+                  <HelpArticlePill url={builderFeeVenue.helpUrl} />
+                </p>
+              )}
 
               {/* Web3 Wallet Connection — available for both Regular (paid)
                   and Free integration types. Builder fees are only approved
                   in Free mode. */}
               <div className="space-y-sm">
                   <p className="text-sm">
-                    Connect your Web3 wallet to automatically set up Hyperliquid
+                    Connect your Web3 wallet to automatically set up {venueName}{' '}
                     trading. This will:
                   </p>
                   <ul className="text-sm list-disc pl-5 space-y-1">
                     <li>
                       Connect to your wallet (MetaMask, Bitget, OKX, etc.)
                     </li>
-                    <li>Switch to Arbitrum network</li>
+                    {isHyperliquid && <li>Switch to Arbitrum network</li>}
                     <li>Create and approve an agent wallet for trading</li>
                     {formData.useApproveBuilderFees && <li>Approve builder fees</li>}
                   </ul>
@@ -1604,7 +1720,8 @@ const ExchangeForm: React.FC<ExchangeFormProps> = ({
                         Connected: {web3Wallet.walletState.account?.slice(0, 6)}
                         ...
                         {web3Wallet.walletState.account?.slice(-4)}
-                        {!web3Wallet.walletState.isCorrectChain &&
+                        {isHyperliquid &&
+                          !web3Wallet.walletState.isCorrectChain &&
                           ' (Wrong network - please switch to Arbitrum)'}
                       </p>
                     </div>
@@ -1619,7 +1736,7 @@ const ExchangeForm: React.FC<ExchangeFormProps> = ({
               {/* API Key */}
               <div className="space-y-xs">
                 <Label htmlFor="api-key">
-                  {isHyperliquid ? 'Wallet' : 'API Key'}
+                  {isWeb3Agent ? 'Wallet' : 'API Key'}
                 </Label>
                 <Input
                   id="api-key"
@@ -1642,7 +1759,7 @@ const ExchangeForm: React.FC<ExchangeFormProps> = ({
               {/* API Secret */}
               <div className="space-y-xs">
                 <Label htmlFor="api-secret">
-                  {isHyperliquid ? 'Private key' : 'API Secret'}
+                  {isWeb3Agent ? 'Private key' : 'API Secret'}
                 </Label>
                 <div className="relative">
                   <Input

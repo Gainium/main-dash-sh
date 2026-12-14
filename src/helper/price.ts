@@ -64,6 +64,7 @@ const getExchangesToFetch = (_loadUs: boolean) => {
     // unrealized P&L stuck on "Price unavailable".
     ExchangeEnum.kraken,
     ExchangeEnum.krakenUsdm,
+    ExchangeEnum.asterUsdm,
     // Binance US used to be reachable only through the `loadUs` flag. V1
     // derived that flag from the user's connected exchanges (`botTablePage.tsx`
     // / `useDCAPage.ts`: `!!userExchanges.find(ue => ue.provider === binanceUS)`),

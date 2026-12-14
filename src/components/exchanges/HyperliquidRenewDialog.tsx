@@ -24,10 +24,18 @@ import {
   signerOnArbitrum,
 } from "@/utils/hyperliquid";
 import {
+  agentInfoOf,
   agentRenewal,
+  agentVenueName,
+  agentVenueOf,
   hlWalletHash,
   shortAddress,
 } from "@/utils/hyperliquidRenewal";
+import {
+  ASTER_AGENT_VALIDITY_DAYS,
+  approveAsterAgent,
+  generateAsterAgent,
+} from "@/utils/aster";
 
 type Stage =
   "idle" | "connecting" | "signing" | "saving" | "partial" | "done" | "error";
@@ -42,10 +50,11 @@ const formatDate = (ms: number) =>
 const APPROVING_TOOLTIP =
   "The new API wallet, created in your browser just now. Your wallet's signature request names this address: check it matches before you sign. Because it is brand new, a wallet's security scanner may not recognise it.";
 
-const RENEW_TOOLTIP = `Your wallet signs one approval for a new Gainium API wallet, valid for ${AGENT_VALIDITY_DAYS} days. Every connection listed here moves to it, and your bots keep running. Nothing is transferred and no fee is charged.`;
+const renewTooltip = (days: number) =>
+  `Your wallet signs one approval for a new Gainium API wallet, valid for ${days} days. Every connection listed here moves to it, and your bots keep running. Nothing is transferred and no fee is charged.`;
 
 /**
- * One-click renewal of a Hyperliquid API (agent) wallet. Mounted once in the
+ * One-click renewal of a Hyperliquid or Aster API (agent) wallet. Mounted once in the
  * layout and opened through `useHyperliquidRenewStore`.
  *
  * The connected wallet must be the account that approves this connection's
@@ -74,15 +83,18 @@ export const HyperliquidRenewDialog: React.FC = () => {
   const [runLegs, setRunLegs] = useState<ExchangeInUser[] | null>(null);
   const [agentAddress, setAgentAddress] = useState<string | null>(null);
 
+  const venue = agentVenueOf(target?.provider) ?? "hyperliquid";
+  const venueName = agentVenueName(venue);
+  const validityDays =
+    venue === "aster" ? ASTER_AGENT_VALIDITY_DAYS : AGENT_VALIDITY_DAYS;
+  const ownerHash = agentInfoOf(target)?.ownerHash;
+
   const liveLegs = useMemo(() => {
     if (!target) return [];
-    return [
-      target,
-      ...siblingsOf(target.key, target.uuid, target.hlAgent?.ownerHash),
-    ];
+    return [target, ...siblingsOf(target.key, target.uuid, ownerHash, venue)];
     // Recompute when the dialog opens for a different connection only.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [target?.uuid, target?.key, target?.hlAgent?.ownerHash, siblingsOf]);
+  }, [target?.uuid, target?.key, ownerHash, venue, siblingsOf]);
   const legs = runLegs ?? liveLegs;
 
   const reset = () => {
@@ -118,11 +130,11 @@ export const HyperliquidRenewDialog: React.FC = () => {
       }
       setFailed([]);
       pending.current = null;
-      setRenewedUntil(Date.now() + AGENT_VALIDITY_DAYS * 24 * 60 * 60 * 1000);
+      setRenewedUntil(Date.now() + validityDays * 24 * 60 * 60 * 1000);
       setStage("done");
-      toast.success("Hyperliquid wallet renewed");
+      toast.success(`${venueName} wallet renewed`);
     },
-    [updateLegs],
+    [updateLegs, validityDays, venueName],
   );
 
   const run = useCallback(
@@ -138,10 +150,12 @@ export const HyperliquidRenewDialog: React.FC = () => {
         }
         const ownWallet =
           w.account.toLowerCase() === target.key.trim().toLowerCase();
-        const ownerHash = target.hlAgent?.ownerHash;
+        // Sub-accounts (approved by their master) exist on Hyperliquid only.
         const isOwner =
           ownWallet ||
-          (!!ownerHash && (await hlWalletHash(w.account)) === ownerHash);
+          (venue === "hyperliquid" &&
+            !!ownerHash &&
+            (await hlWalletHash(w.account)) === ownerHash);
         if (!isOwner) {
           throw new Error(
             target.subaccount
@@ -151,6 +165,23 @@ export const HyperliquidRenewDialog: React.FC = () => {
         }
         if (!w.selectedWalletProvider) {
           throw new Error("Could not connect to your wallet.");
+        }
+        if (venue === "aster") {
+          // Aster signs on the wallet's current chain: no network switch.
+          // Approving under Gainium's name replaces the old agent; the
+          // builder-fee approval is per wallet and stays as it is.
+          const agent = generateAsterAgent();
+          setAgentAddress(agent.address);
+          setStage("signing");
+          const approved = await approveAsterAgent(
+            w.selectedWalletProvider,
+            w.account,
+            agent,
+          );
+          if (!approved.success) throw new Error(approved.details);
+          pending.current = { secret: approved.agentPrivateKey };
+          await save(legs.map((l) => l.uuid));
+          return;
         }
         const signer = await signerOnArbitrum(w.selectedWalletProvider);
         // Shown while the wallet asks to sign, so the address in the wallet's
@@ -169,7 +200,7 @@ export const HyperliquidRenewDialog: React.FC = () => {
         setStage("error");
       }
     },
-    [target, web3Wallet, save, legs],
+    [target, web3Wallet, save, legs, venue, ownerHash],
   );
 
   const start = () => {
@@ -187,7 +218,7 @@ export const HyperliquidRenewDialog: React.FC = () => {
 
   if (!target) return null;
 
-  const renewal = agentRenewal(target.hlAgent, Date.now());
+  const renewal = agentRenewal(agentInfoOf(target), Date.now());
   const busy =
     stage === "connecting" || stage === "signing" || stage === "saving";
   const stageLabel =
@@ -203,8 +234,8 @@ export const HyperliquidRenewDialog: React.FC = () => {
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              Renew Hyperliquid wallet
-              <Tooltip tooltip={RENEW_TOOLTIP}>
+              Renew {venueName} wallet
+              <Tooltip tooltip={renewTooltip(validityDays)}>
                 <Info className="w-4 h-4 text-muted-foreground" />
               </Tooltip>
             </DialogTitle>
@@ -224,7 +255,7 @@ export const HyperliquidRenewDialog: React.FC = () => {
                   }
                 >
                   {renewal.status === "gone"
-                    ? "Not recognised by Hyperliquid"
+                    ? `Not recognised by ${venueName}`
                     : renewal.status === "expired"
                       ? `Expired ${formatDate(renewal.expiresAt)}`
                       : `Expires in ${renewal.daysLeft} day${renewal.daysLeft === 1 ? "" : "s"}`}

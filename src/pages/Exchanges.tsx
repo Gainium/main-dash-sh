@@ -89,8 +89,8 @@ const Exchanges: React.FC = () => {
     setEditExchangeDialog({ isOpen: true, exchangeData });
   };
 
-  // `?renew=<uuid>` (or `?renew=hyperliquid`) — the link in the expiry
-  // notices — opens the Hyperliquid renewal dialog once the connections load.
+  // `?renew=<uuid>` (or `?renew=hyperliquid` / `?renew=aster`) — the link in
+  // the expiry notices — opens the renewal dialog once the connections load.
   const [searchParams, setSearchParams] = useSearchParams();
   const renewParam = searchParams.get('renew');
   const storeExchanges = useExchangesStore((s) => s.exchanges);
@@ -106,7 +106,7 @@ const Exchanges: React.FC = () => {
     setSearchParams(next, { replace: true });
   }, [renewParam, storeExchanges, openRenew, searchParams, setSearchParams]);
 
-  // `?builderFee=<uuid>` (or `?builderFee=hyperliquid`) — the link in the
+  // `?builderFee=<uuid>` (or `?builderFee=hyperliquid` / `aster`) — the link in the
   // builder-fee notices — opens the approval dialog once connections load.
   const builderFeeParam = searchParams.get('builderFee');
   const openBuilderFee = useHyperliquidBuilderFeeStore((s) => s.open);

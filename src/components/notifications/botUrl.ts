@@ -1,8 +1,12 @@
-import { isHyperliquidAgentRejection } from '@/utils/hyperliquidRenewal';
+import {
+  isAsterAgentNoticeText,
+  isAsterAgentRejection,
+  isHyperliquidAgentRejection,
+} from '@/utils/hyperliquidRenewal';
 import { isHyperliquidBuilderFeeRejection } from '@/utils/hyperliquidBuilderFee';
 
-/** The system notice the Hyperliquid builder-fee re-check writes. */
-const isHyperliquidBuilderFeeNotice = (n: {
+/** The system notice a builder-fee re-check writes (Hyperliquid, Aster). */
+const isBuilderFeeNotice = (n: {
   botId?: string | undefined;
   message?: string | undefined;
 }) =>
@@ -16,11 +20,21 @@ const isHyperliquidAgentNotice = (n: {
 }) =>
   n.botId === 'system' && /Hyperliquid API wallet/.test(`${n.message ?? ''}`);
 
+/** The system notice the Aster API-wallet expiry sync writes. */
+const isAsterAgentNotice = (n: {
+  botId?: string | undefined;
+  message?: string | undefined;
+}) => n.botId === 'system' && isAsterAgentNoticeText(n.message);
+
+/** Aster's notices and refusals name Aster; Hyperliquid's never do. */
+const namesAster = (message?: string) => /\bAster\b/.test(`${message ?? ''}`);
+
 /**
  * Where a bot notification leads: the bot it belongs to, or null for system
- * rows. A Hyperliquid API-wallet expiry notice — and a bot message carrying
- * Hyperliquid's refusal of an expired wallet — leads to the renewal instead,
- * because renewing is the one thing that fixes it.
+ * rows. An API-wallet expiry notice — and a bot message carrying the venue's
+ * refusal of an expired wallet — leads to the renewal instead, because
+ * renewing is the one thing that fixes it. The same for a builder-fee notice
+ * or refusal and the re-approval.
  */
 export function botUrlFor(notification: {
   botId?: string | undefined;
@@ -28,10 +42,18 @@ export function botUrlFor(notification: {
   message?: string | undefined;
 }): string | null {
   if (
-    isHyperliquidBuilderFeeNotice(notification) ||
+    isBuilderFeeNotice(notification) ||
     isHyperliquidBuilderFeeRejection(notification.message)
   ) {
-    return '/exchanges?builderFee=hyperliquid';
+    return `/exchanges?builderFee=${
+      namesAster(notification.message) ? 'aster' : 'hyperliquid'
+    }`;
+  }
+  if (
+    isAsterAgentNotice(notification) ||
+    isAsterAgentRejection(notification.message)
+  ) {
+    return '/exchanges?renew=aster';
   }
   if (
     isHyperliquidAgentNotice(notification) ||

@@ -2,6 +2,7 @@ import { ExchangeEnum } from '@/types';
 import { COMMON_QUOTE_ASSETS, extractPairAssets } from '@/utils/pairs';
 import logger from '../../lib/loggerInstance';
 import { useTradingPairsDataStore } from '@/stores/tradingPairsDataStore';
+import { asterHandler } from './exchanges/aster';
 import { binanceHandler } from './exchanges/binance';
 import { bitgetHandler } from './exchanges/bitget';
 import { bybitHandler } from './exchanges/bybit';
@@ -120,6 +121,10 @@ const exchangeHandlers: Record<string, ExchangeHandler> = {
   paperhyperliquid: hyperliquidHandler,
   paperhyperliquidlinear: hyperliquidHandler,
   paperhyperliquidall: hyperliquidHandler,
+
+  // Aster — perps only; Binance-shaped streams on Aster's own host.
+  asterusdm: asterHandler,
+  paperasterusdm: asterHandler,
 };
 
 interface ParsedSymbolName {

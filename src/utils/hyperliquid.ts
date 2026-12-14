@@ -1,6 +1,7 @@
 import { ethers, Wallet } from 'ethers';
 import * as hl from '@nktkas/hyperliquid';
 import { ExchangeEnum } from '@/types/exchange.types';
+import { fetchBuilderAddress } from '@/utils/brokerCodes';
 import {
   ARBITRUM_MAINNET_CHAIN_ID,
   ARBITRUM_MAINNET_PARAMS,
@@ -188,25 +189,10 @@ export const approveHyperliquidBuilderFee = async (
   const maxFeeRate = HYPERLIQUID_BUILDER_MAX_FEE_RATE;
   try {
     const exchClient = exchangeClientFor(signer);
-    const apiEndpoint =
-      import.meta.env['VITE_API_ENDPOINT'] || 'http://localhost:4000';
-    // Join with an explicit `/`. This call was ported from legacy main-dash,
-    // where `NEXT_PUBLIC_SERVER` ends in a slash — `VITE_API_ENDPOINT` does
-    // not, so the bare concatenation resolved to the host
-    // `api.gainium.iobroker-codes` (NXDOMAIN). The fetch rejected, the catch
-    // below swallowed it, and setup reported success without ever approving
-    // the fee — after which the backend refused the connection for a missing
-    // approval the user was never asked to give.
-    const builderAddress = await fetch(
-      `${apiEndpoint.replace(/\/+$/, '')}/broker-codes`
-    )
-      .then((res) => res.json())
-      .then(
-        (data: { exchange: ExchangeEnum; code: string }[]) =>
-          data.find((bc) => bc.exchange === ExchangeEnum.hyperliquid)
-            ?.code
-      )
-      .catch(() => undefined);
+    // A failed lookup once fell through as success: setup reported done
+    // without ever approving the fee, and the backend then refused the
+    // connection for a missing approval the user was never asked to give.
+    const builderAddress = await fetchBuilderAddress(ExchangeEnum.hyperliquid);
     // Never fall through as success: the caller submits the connection
     // straight after this returns, and the backend rejects any free-plan
     // Hyperliquid account whose builder fee is unapproved. Failing here is

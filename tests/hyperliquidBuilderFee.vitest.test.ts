@@ -87,3 +87,39 @@ describe("builder fee — notices and refusals open the approval", () => {
     ).toBe("/exchanges?renew=hyperliquid");
   });
 });
+
+describe("builder fee — Aster", () => {
+  const aster = (over: Partial<ExchangeInUser>) =>
+    conn({ provider: ExchangeEnum.asterUsdm, ...over });
+
+  test("low on a live free-plan Aster leg; resolved by the `aster` keyword", () => {
+    const hlLow = conn({ uuid: "h", builderFee: { state: "low" } });
+    const asLow = aster({ uuid: "a", builderFee: { state: "low" } });
+    expect(builderFeeLow(asLow)).toBe(true);
+    expect(
+      builderFeeLow(
+        aster({ provider: ExchangeEnum.paperAsterUsdm, builderFee: { state: "low" } }),
+      ),
+    ).toBe(false);
+    expect(findBuilderFeeTarget("aster", [hlLow, asLow])?.uuid).toBe("a");
+    expect(findBuilderFeeTarget("hyperliquid", [asLow, hlLow])?.uuid).toBe("h");
+  });
+
+  test("its notice and refusal open the Aster approval", () => {
+    expect(
+      botUrlFor({
+        botId: "system",
+        message:
+          "Your Aster wallet no longer approves Gainium's builder fee (0.045% perps), so Aster refuses your bots' orders.",
+      }),
+    ).toBe("/exchanges?builderFee=aster");
+    expect(
+      botUrlFor({
+        botId: "b1",
+        botType: "dca",
+        message:
+          "Aster builder fee has not been approved for Gainium on this account (approval missing, revoked, or below the fee). Approve it again from your Aster connection in Gainium",
+      }),
+    ).toBe("/exchanges?builderFee=aster");
+  });
+});

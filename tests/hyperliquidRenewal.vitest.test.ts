@@ -6,6 +6,9 @@ import {
   hyperliquidSiblings,
   hyperliquidAgentExpired,
   isHyperliquidAgentRejection,
+  agentSiblings,
+  agentExpired,
+  isAsterAgentRejection,
 } from "@/utils/hyperliquidRenewal";
 import { botUrlFor } from "@/components/notifications/botUrl";
 import { ExchangeEnum, type ExchangeInUser } from "@/types/exchange.types";
@@ -268,5 +271,83 @@ describe("hyperliquidAgentExpired", () => {
         NOW,
       ),
     ).toBe(false);
+  });
+});
+
+// Aster (spec 431) shares the flow; its reading is stored as `agent`.
+describe("Aster API wallet", () => {
+  const aster = (
+    uuid: string,
+    key: string,
+    agent?: ExchangeInUser["agent"],
+  ): ExchangeInUser => ({
+    uuid,
+    provider: ExchangeEnum.asterUsdm,
+    key,
+    name: uuid,
+    secret: "",
+    agent: agent ?? null,
+  });
+  const all = [
+    conn("hl", ExchangeEnum.hyperliquid, W, {
+      state: "expired",
+      expiresAt: NOW - DAY,
+    }),
+    aster("a1", W, { state: "active", expiresAt: NOW + 5 * DAY }),
+    aster("a2", W.toLowerCase(), { state: "active", expiresAt: NOW + 5 * DAY }),
+    aster("a3", "0x2", { state: "expired", expiresAt: NOW - DAY }),
+    { ...aster("paper", W), provider: ExchangeEnum.paperAsterUsdm },
+  ];
+
+  test('"aster" resolves among Aster connections only', () => {
+    expect(findRenewTarget("aster", all, NOW)?.uuid).toBe("a3");
+    expect(findRenewTarget("hyperliquid", all, NOW)?.uuid).toBe("hl");
+    expect(findRenewTarget("a1", all, NOW)?.uuid).toBe("a1");
+    expect(findRenewTarget("paper", all, NOW)).toBeNull();
+  });
+
+  test("siblings: same wallet, same venue", () => {
+    expect(agentSiblings("aster", W, all, "a1").map((e) => e.uuid)).toEqual([
+      "a2",
+    ]);
+    expect(hyperliquidSiblings(W, all).map((e) => e.uuid)).toEqual(["hl"]);
+  });
+
+  test("expiry reads `agent`, not `hlAgent`", () => {
+    expect(agentExpired(all[3], NOW)).toBe(true);
+    expect(agentExpired(all[1], NOW)).toBe(false);
+    expect(
+      agentExpired(
+        { provider: ExchangeEnum.asterUsdm, hlAgent: { state: "expired", expiresAt: NOW - DAY } },
+        NOW,
+      ),
+    ).toBe(false);
+    expect(agentExpired(all[0], NOW)).toBe(true);
+  });
+
+  test("its notices and refusals open the Aster renewal", () => {
+    expect(
+      botUrlFor({
+        botId: "system",
+        message:
+          "Your Aster API wallet expires in 3 days (30 Nov 2026). Renew it from Exchanges → Renew wallet…",
+      }),
+    ).toBe("/exchanges?renew=aster");
+    expect(
+      botUrlFor({
+        botId: "system",
+        message:
+          "Aster no longer recognises your API wallet, so it is refusing your bots' orders.",
+      }),
+    ).toBe("/exchanges?renew=aster");
+    expect(
+      botUrlFor({
+        botId: "b1",
+        botType: "dca",
+        message:
+          "Invalid API-key: the Aster API wallet is not approved for this account, was removed, or has expired. Approve it again from your Aster connection in Gainium (No agent found)",
+      }),
+    ).toBe("/exchanges?renew=aster");
+    expect(isAsterAgentRejection("Insufficient margin")).toBe(false);
   });
 });

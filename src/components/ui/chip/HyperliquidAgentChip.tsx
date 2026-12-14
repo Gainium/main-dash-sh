@@ -5,7 +5,12 @@ import { useExchangesStore } from "@/stores/exchangesStore";
 import { useHyperliquidRenewStore } from "@/stores/hyperliquidRenewStore";
 import { useHyperliquidBuilderFeeStore } from "@/stores/hyperliquidBuilderFeeStore";
 import { builderFeeLow } from "@/utils/hyperliquidBuilderFee";
-import { agentRenewal, isLiveHyperliquid } from "@/utils/hyperliquidRenewal";
+import {
+  agentInfoOf,
+  agentRenewal,
+  agentVenueName,
+  agentVenueOf,
+} from "@/utils/hyperliquidRenewal";
 import { Tooltip } from "../tooltip";
 import { Chip } from "./chip";
 
@@ -26,7 +31,7 @@ interface HyperliquidAgentChipProps {
 }
 
 /**
- * Hyperliquid API-wallet expiry marker. `Renew wallet` (error) once the agent
+ * API-wallet expiry marker for the Web3 agent venues (Hyperliquid, Aster). `Renew wallet` (error) once the agent
  * has expired — the bots on it cannot trade — and `Expires in N d` (warning)
  * in the last two weeks. Renders nothing otherwise, and nothing for any other
  * exchange. Click opens the renewal dialog.
@@ -40,8 +45,10 @@ export const HyperliquidAgentChip: React.FC<HyperliquidAgentChipProps> = ({
   const exchange = useExchangesStore((s) => s.exchanges[uuid]);
   const open = useHyperliquidRenewStore((s) => s.open);
   const openBuilderFee = useHyperliquidBuilderFeeStore((s) => s.open);
-  if (!exchange || !isLiveHyperliquid(exchange.provider)) return null;
-  const renewal = agentRenewal(exchange.hlAgent, Date.now());
+  const venue = agentVenueOf(exchange?.provider);
+  if (!exchange || !venue) return null;
+  const venueName = agentVenueName(venue);
+  const renewal = agentRenewal(agentInfoOf(exchange), Date.now());
   // A dead API wallet comes first: renewing it is the first thing to fix.
   // With the wallet fine, a revoked builder-fee approval is the blocker.
   const builderFee = renewal.status === "ok" && builderFeeLow(exchange);
@@ -54,13 +61,13 @@ export const HyperliquidAgentChip: React.FC<HyperliquidAgentChipProps> = ({
       ? `Expires in ${renewal.daysLeft}d`
       : "Renew wallet";
   const tooltip = builderFee
-    ? "This wallet no longer approves Gainium's Hyperliquid builder fee, so Hyperliquid refuses this connection's orders. Approve it again with one signature in your wallet; the bots resume on their own."
+    ? `This wallet no longer approves Gainium's ${venueName} builder fee, so ${venueName} refuses this connection's orders. Approve it again with one signature in your wallet; the bots resume on their own.`
     : renewal.status === "gone"
-      ? "Hyperliquid no longer recognises this connection's API wallet: it was removed, or replaced by approving a new one for the same account. Hyperliquid refuses its bots' orders. Renew it with one signature in your wallet; the bots resume on their own."
+      ? `${venueName} no longer recognises this connection's API wallet: it was removed, or replaced by approving a new one for the same account. ${venueName} refuses its bots' orders. Renew it with one signature in your wallet; the bots resume on their own.`
       : renewal.status === "expired"
-        ? `This connection's Hyperliquid API wallet expired on ${formatDate(renewal.expiresAt)}, so Hyperliquid refuses its bots' orders. Renew it with one signature in your wallet; the bots resume on their own.`
+        ? `This connection's ${venueName} API wallet expired on ${formatDate(renewal.expiresAt)}, so ${venueName} refuses its bots' orders. Renew it with one signature in your wallet; the bots resume on their own.`
         : renewal.status === "expiring"
-          ? `This connection's Hyperliquid API wallet expires on ${formatDate(renewal.expiresAt)}. Renew it now with one signature in your wallet and the bots keep running without a break.`
+          ? `This connection's ${venueName} API wallet expires on ${formatDate(renewal.expiresAt)}. Renew it now with one signature in your wallet and the bots keep running without a break.`
           : "";
   const onClick = (e: React.MouseEvent) => {
     e.stopPropagation();
