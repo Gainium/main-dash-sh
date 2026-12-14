@@ -139,6 +139,19 @@ interface OrderStoreState {
     dealId: string,
     freshClientOrderIds: string[]
   ) => void;
+  /**
+   * Reconcile a bot's open ('new') orders against a complete, freshly fetched
+   * snapshot of them. Drops any stored open order the snapshot no longer
+   * returns: one whose cancel or fill event this page missed (socket down
+   * across a sleep or a network drop, a backgrounded tab) would otherwise stay
+   * listed and drawn until a full reload. An order updated after
+   * `snapshotAt` (less a clock-skew margin) is kept: the snapshot predates it.
+   */
+  reconcileOpenOrders: (
+    botId: string,
+    freshClientOrderIds: string[],
+    snapshotAt: number
+  ) => void;
   setOrderLoading: (botId: string, loading: boolean) => void;
   setOrderError: (botId: string, error: string | null) => void;
   setHasHydrated: (state: boolean) => void;
@@ -152,6 +165,9 @@ interface OrderStoreState {
   isOrderLoading: (botId: string) => boolean;
   getOrderError: (botId: string) => string | null;
 }
+
+/** Clock-skew margin for reconcileOpenOrders (same as the deal reconcile). */
+const OPEN_ORDER_SNAPSHOT_SKEW_MS = 60 * 1000;
 
 export const useOrderStore = create<OrderStoreState>()(
   devtools(
@@ -380,6 +396,38 @@ export const useOrderStore = create<OrderStoreState>()(
             });
             return changed ? { orders: next } : {};
           });
+        },
+
+        reconcileOpenOrders: (
+          botId: string,
+          freshClientOrderIds: string[],
+          snapshotAt: number
+        ) => {
+          const bucket = get().orders.new[botId];
+          if (!botId || !bucket) return;
+          const fresh = new Set(freshClientOrderIds);
+          // updateTime is server time, snapshotAt client time.
+          const pruneBefore = snapshotAt - OPEN_ORDER_SNAPSHOT_SKEW_MS;
+          const kept: Record<string, OrderData> = {};
+          let removed = false;
+          for (const [coid, order] of Object.entries(bucket)) {
+            const updated = Number(order.updateTime);
+            if (
+              !fresh.has(coid) &&
+              !(Number.isFinite(updated) && updated > pruneBefore)
+            ) {
+              removed = true;
+              continue;
+            }
+            kept[coid] = order;
+          }
+          if (!removed) return;
+          set((state) => ({
+            orders: {
+              ...state.orders,
+              new: { ...state.orders.new, [botId]: kept },
+            },
+          }));
         },
 
         setOrderLoading: (botId: string, loading: boolean) => {

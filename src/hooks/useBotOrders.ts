@@ -1,10 +1,11 @@
 import { useOrderStore } from '@/stores/live';
 import { mergeOrderBuckets } from '@/stores/live/orderStore';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { botQueries } from '../lib/api/GraphQLQueries-bot-queries';
 import type { ReturnResult } from '../lib/api/types';
 import { BotTypesEnum, type OrderData } from '../types';
-import { useGraphQL } from './useGraphQL';
+import { useGraphQL, type FetchStamped } from './useGraphQL';
+import { useDealResyncStore } from '@/stores/live/dealResync';
 import { useShareContext } from './useShareContext';
 import { logger } from '../lib/loggerInstance';
 import { getOrderExecutionTime } from '../utils/orders/executionTime';
@@ -213,17 +214,48 @@ export function useBotOrders(
     options.autoPaginate,
   ]);
 
-  // Debounced store update - only update when loading is complete
+  // Get total from API response (for pagination)
+  const apiTotal = useMemo(() => {
+    if (queryResult.data && queryResult.data.status === 'OK') {
+      const response = queryResult.data as unknown as BotOrdersData;
+      return response.total || 0;
+    }
+    return 0;
+  }, [queryResult.data]);
+
+  // Debounced store update - only update when loading is complete. An open
+  // order list (status NEW) also reconciles on an empty answer: a bot with no
+  // open orders left must not keep showing the ones it had.
+  const isOpenOrderList = input.status === 'NEW';
   useEffect(() => {
-    if (isLoadingComplete && intermediateOrders.length > 0) {
+    if (
+      isLoadingComplete &&
+      (intermediateOrders.length > 0 || isOpenOrderList)
+    ) {
       // Use a debounce timeout to prevent rapid updates
       const timeoutId = setTimeout(() => {
         // Determine order type based on status
         const orderType = input.status === 'FILLED' ? 'filled' : 'new';
 
-        useOrderStore
-          .getState()
-          .updateOrders(botId, intermediateOrders, orderType);
+        const store = useOrderStore.getState();
+        store.updateOrders(botId, intermediateOrders, orderType);
+        // Open orders are otherwise only removed by socket events, so one
+        // this page missed (a trailing grid move, a fill while the socket was
+        // down) stayed listed until a full reload. A complete, freshly
+        // fetched snapshot is authoritative for what is still open.
+        const snapshotAt = (queryResult.data as FetchStamped | null)
+          ?.__fetchedAt;
+        if (
+          isOpenOrderList &&
+          typeof snapshotAt === 'number' &&
+          intermediateOrders.length >= apiTotal
+        ) {
+          store.reconcileOpenOrders(
+            botId,
+            intermediateOrders.map((o) => o.clientOrderId),
+            snapshotAt
+          );
+        }
 
         logger.info(
           `[useBotOrders] Updated store with ${intermediateOrders.length} orders for bot ${botId}`
@@ -235,21 +267,32 @@ export function useBotOrders(
       return () => clearTimeout(timeoutId);
     }
     return undefined;
-  }, [isLoadingComplete, intermediateOrders, botId, input.status]);
+  }, [
+    isLoadingComplete,
+    intermediateOrders,
+    botId,
+    input.status,
+    isOpenOrderList,
+    queryResult.data,
+    apiTotal,
+  ]);
+
+  // A resync request (socket reconnect, tab back after a while) re-fetches the
+  // open orders, and the reconcile above drops the ones that are gone.
+  const resyncNonce = useDealResyncStore((s) => s.nonce);
+  const handledResyncRef = useRef(resyncNonce);
+  const { refetch } = queryResult;
+  useEffect(() => {
+    if (handledResyncRef.current === resyncNonce) return;
+    handledResyncRef.current = resyncNonce;
+    if (isOpenOrderList && hasValidId) void refetch();
+  }, [resyncNonce, isOpenOrderList, hasValidId, refetch]);
 
   // Log errors
   if (queryResult.error) {
     logger.error('[useBotOrders] Query error:', queryResult.error.message);
   }
 
-  // Get total from API response (for pagination)
-  const apiTotal = useMemo(() => {
-    if (queryResult.data && queryResult.data.status === 'OK') {
-      const response = queryResult.data as unknown as BotOrdersData;
-      return response.total || 0;
-    }
-    return 0;
-  }, [queryResult.data]);
 
   // Reset pagination state when filter changes
   useEffect(() => {
