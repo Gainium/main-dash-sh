@@ -1,5 +1,15 @@
 # Changelog
 
+## [2.154.1] - 2026-12-14
+
+### Changed
+
+- Indicators in a bot's settings view only expand to show their settings until Edit is pressed
+
+### Fixed
+
+- Bot chart draws indicator thresholds from bound global variables while the settings tab is open, not the saved values
+
 ## [2.154.0] - 2026-12-13
 
 ### Added
