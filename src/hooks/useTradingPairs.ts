@@ -1,7 +1,9 @@
 import GraphQlQuery from '@/lib/api/GraphQLQueries';
 import logger from '@/lib/loggerInstance';
+import { useExchangesStore } from '@/stores/exchangesStore';
 import {
   convertToFlatPairsByExchange,
+  isMissingProviderRecheckDue,
   useTradingPairsDataStore,
 } from '@/stores/tradingPairsDataStore';
 import { useUIStore } from '@/stores/uiStore';
@@ -137,13 +139,36 @@ export function useTradingPairs() {
   // Pairs restored from IndexedDB for the same trading context and not past
   // their refresh time are used as-is: a reload no longer re-downloads
   // the whole pair list (several MB with many exchanges).
+  // A list saved before one of the user's connected venues had pairs (a venue
+  // added since) is not fresh for that user: without the venue's pairs its bot
+  // forms cannot resolve the selected pair, so the available balance reads 0.
+  const connectedProviders = useExchangesStore(
+    useShallow((s) =>
+      Object.values(s.exchanges)
+        .map((exchange) => exchange.provider)
+        .filter(Boolean)
+    )
+  );
   const savedPairsFresh = useMemo(
     () =>
       _hasHydrated &&
       timestamp > 0 &&
       pairsContext === tradingMode &&
-      !useTradingPairsDataStore.getState().isExpired(),
-    [_hasHydrated, timestamp, pairsContext, tradingMode]
+      !useTradingPairsDataStore.getState().isExpired() &&
+      !isMissingProviderRecheckDue(
+        timestamp,
+        Date.now(),
+        pairsByProvider,
+        connectedProviders
+      ),
+    [
+      _hasHydrated,
+      timestamp,
+      pairsContext,
+      tradingMode,
+      pairsByProvider,
+      connectedProviders,
+    ]
   );
 
   // Only fetch if we haven't loaded yet (the store's timer marks expired data stale).
@@ -294,6 +319,39 @@ export function useTradingPairs() {
       setLoading(false);
     }
   }, [refetch, setError, setLoading]);
+
+  // Same check while the page stays open: a venue connected after the list
+  // loaded (or whose pairs were published since) gets one re-fetch per set of
+  // connected venues, not one per render.
+  const recheckedProvidersRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!initialLoaded || isLoading) return;
+    if (
+      !isMissingProviderRecheckDue(
+        timestamp,
+        Date.now(),
+        pairsByProvider,
+        connectedProviders
+      )
+    ) {
+      return;
+    }
+    const key = [...connectedProviders].sort().join(',');
+    if (recheckedProvidersRef.current === key) return;
+    recheckedProvidersRef.current = key;
+    logger.info(
+      '[useTradingPairs] Saved pairs miss a connected exchange, refreshing'
+    );
+    // Re-fetch in place: the current list stays on screen until it lands.
+    void refetch?.();
+  }, [
+    initialLoaded,
+    isLoading,
+    timestamp,
+    pairsByProvider,
+    connectedProviders,
+    refetch,
+  ]);
 
   // Return backward compatible structure.
   // Report pre-hydration as loading so consumers don't render an empty state

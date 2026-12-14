@@ -95,6 +95,46 @@ export const isPairsRefreshDue = (
 ): boolean =>
   !timestamp || now - timestamp >= PAIRS_REFRESH_MIN_MS + jitterMs;
 
+// A saved list with no pairs for an exchange the user has connected is
+// re-fetched once it is this old, instead of waiting for the normal refresh.
+// A list saved before a venue's pairs were published would otherwise keep
+// that venue's bot forms unable to resolve the pair (and so its balance) for
+// up to an hour. The floor stops a venue that truly has no pairs from turning
+// every page load into a full pair-list download.
+export const PAIRS_MISSING_PROVIDER_RECHECK_MS = 2 * 60 * 1000;
+
+/** Connected providers the saved pair list holds no pairs for. */
+export const providersMissingPairs = (
+  pairsByProvider: Record<string, Record<string, unknown>>,
+  connectedProviders: readonly string[]
+): string[] => {
+  const held = new Set(
+    Object.entries(pairsByProvider)
+      .filter(([, pairs]) => Object.keys(pairs ?? {}).length > 0)
+      .map(([provider]) => provider.toUpperCase())
+  );
+  return [
+    ...new Set(
+      connectedProviders.filter(
+        (provider) => !!provider && !held.has(provider.toUpperCase())
+      )
+    ),
+  ];
+};
+
+/**
+ * Whether a saved pair list lacks a connected venue and is old enough to be
+ * fetched again for it.
+ */
+export const isMissingProviderRecheckDue = (
+  timestamp: number,
+  now: number,
+  pairsByProvider: Record<string, Record<string, unknown>>,
+  connectedProviders: readonly string[]
+): boolean =>
+  now - timestamp >= PAIRS_MISSING_PROVIDER_RECHECK_MS &&
+  providersMissingPairs(pairsByProvider, connectedProviders).length > 0;
+
 // Helper function to organize pairs by provider in nested structure
 const organizePairsByProvider = (
   pairs: TradingPair[]
