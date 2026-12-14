@@ -15,7 +15,16 @@ import { useIndicatorVarValues } from '@/hooks/bots/global-variables/useIndicato
 import { useIndicatorChartToggle } from '@/hooks/bots/useIndicatorChartToggle';
 import { useIndicatorSource } from '@/hooks/bots/useIndicatorSource';
 import { IndicatorSourcePicker } from '@/components/indicators/IndicatorSourcePicker';
-import { Eye, EyeOff, Pencil, Star, Trash2 } from 'lucide-react';
+import { useOptionalBotFormContext } from '@/contexts/bots/form/BotFormProvider';
+import {
+  ChevronDown,
+  ChevronUp,
+  Eye,
+  EyeOff,
+  Pencil,
+  Star,
+  Trash2,
+} from 'lucide-react';
 import React from 'react';
 
 interface IndicatorListProps {
@@ -58,18 +67,24 @@ interface IndicatorListProps {
 export const IndicatorList: React.FC<IndicatorListProps> = ({
   indicators,
   onEdit,
-  onRemove,
+  onRemove: onRemoveProp,
   emptyState,
   renderExtras,
-  onSelectType,
+  onSelectType: onSelectTypeProp,
   onToggleFavorite,
   isFavorite,
   onToggleChart: onToggleChartProp,
   connector,
   surface = 'raised',
-  onApplyEdgeSetting,
+  onApplyEdgeSetting: onApplyEdgeSettingProp,
   edgeSide = null,
 }) => {
+  // A bot's settings view before its Edit is pressed: a row only opens to show
+  // its settings. Nothing in it can be changed, swapped, tuned or removed.
+  const readOnly = useOptionalBotFormContext()?.isReadOnly ?? false;
+  const onRemove = readOnly ? undefined : onRemoveProp;
+  const onSelectType = readOnly ? undefined : onSelectTypeProp;
+  const onApplyEdgeSetting = readOnly ? undefined : onApplyEdgeSettingProp;
   const [helpSlug, setHelpSlug] = React.useState<string | null>(null);
   const [openId, setOpenId] = React.useState<string | null>(null);
   const withVarValues = useIndicatorVarValues();
@@ -148,12 +163,16 @@ export const IndicatorList: React.FC<IndicatorListProps> = ({
                       </div>
                       {sourceEditor && sourceEditor.allowed(indicator) ? (
                         // The source's own clicks must not open the row.
-                        <div className="ml-auto shrink-0" onClick={stop}>
+                        <fieldset
+                          disabled={readOnly}
+                          className="ml-auto min-w-0 shrink-0"
+                          onClick={stop}
+                        >
                           <IndicatorSourcePicker
                             indicator={indicator}
                             editor={sourceEditor}
                           />
-                        </div>
+                        </fieldset>
                       ) : null}
                     </div>
                     {summary.length > 0 ? (
@@ -191,10 +210,19 @@ export const IndicatorList: React.FC<IndicatorListProps> = ({
                       <Button
                         type="button"
                         size="sm"
-                        variant={isOpen ? 'default' : 'ghost'}
+                        variant={isOpen && !readOnly ? 'default' : 'ghost'}
                         onClick={open}
                       >
-                        {isOpen ? (
+                        {readOnly ? (
+                          <>
+                            {isOpen ? (
+                              <ChevronUp className="mr-1 h-3.5 w-3.5" />
+                            ) : (
+                              <ChevronDown className="mr-1 h-3.5 w-3.5" />
+                            )}
+                            {isOpen ? 'Hide settings' : 'Show settings'}
+                          </>
+                        ) : isOpen ? (
                           'Done'
                         ) : (
                           <>
@@ -301,7 +329,11 @@ export const IndicatorList: React.FC<IndicatorListProps> = ({
                         />
                       </div>
                     ) : null}
-                    {renderExtras?.(indicator, index)}
+                    {/* Disabled as a whole while read-only: every input,
+                        select and button inside stops taking changes. */}
+                    <fieldset disabled={readOnly} className="min-w-0">
+                      {renderExtras?.(indicator, index)}
+                    </fieldset>
                   </div>
                 ) : null}
               </div>

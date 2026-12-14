@@ -1,4 +1,5 @@
 /* eslint-disable react-refresh/only-export-components */
+import { IndicatorVarResolverSync } from '@/hooks/bots/global-variables/IndicatorVarResolverSync';
 import {
   createContext,
   useCallback,
@@ -1938,6 +1939,7 @@ export const BotFormProvider: React.FC<BotFormProviderProps> = (props) => {
     <ExampleOrdersStoreContext.Provider value={exampleOrdersStore}>
       <IndicatorStoreContext.Provider value={indicatorStore}>
         <BotFormStateContext.Provider value={value}>
+          <IndicatorVarResolverSync store={indicatorStore} />
           <BotFormActiveTabContext.Provider value={activeTab}>
             {children}
           </BotFormActiveTabContext.Provider>

@@ -42,9 +42,15 @@ export class IndicatorStore {
   // filter: one that joins (added, or its action came into use) or changes
   // timeframe moves the chart onto that timeframe.
   private activeIndicators: IndicatorConfig[] = [];
+  // Swaps a field bound to a global variable for the variable's value, so the
+  // chart draws what the engine evaluates. Set by the bot form from its own
+  // bindings: the form writes the saved literals here on every update.
+  private resolveIndicator: ((i: IndicatorConfig) => IndicatorConfig) | null =
+    null;
 
   reset() {
     this._indicators = [];
+    this.resolveIndicator = null;
     this.listeners = [];
     this.intervalListeners = [];
     this.pendingInterval = null;
@@ -100,9 +106,25 @@ export class IndicatorStore {
     this.scheduleNotify();
   }
 
+  /** See `resolveIndicator`; null clears it. */
+  setIndicatorResolver(
+    resolve: ((i: IndicatorConfig) => IndicatorConfig) | null
+  ) {
+    if (resolve === this.resolveIndicator) {
+      return;
+    }
+    this.resolveIndicator = resolve;
+    this.scheduleNotify();
+  }
+
+  private resolvedIndicators(): IndicatorConfig[] {
+    const resolve = this.resolveIndicator;
+    return resolve ? this._indicators.map(resolve) : this._indicators;
+  }
+
   getChartIndicators(): ChartIndicatorsConfig {
     return convertIndicatorConfigsToChart(
-      this._indicators,
+      this.resolvedIndicators(),
       this.chartIndicatorsContext
     );
   }
@@ -140,8 +162,9 @@ export class IndicatorStore {
   }
 
   private flushListeners() {
+    const indicators = this.resolvedIndicators();
     const active = selectActiveChartIndicators(
-      this._indicators,
+      indicators,
       this.chartIndicatorsContext
     );
     const follow = chartIntervalToFollow(this.activeIndicators, active);
@@ -151,7 +174,7 @@ export class IndicatorStore {
     }
 
     const chartIndicators = convertIndicatorConfigsToChart(
-      this._indicators,
+      indicators,
       this.chartIndicatorsContext
     );
 
