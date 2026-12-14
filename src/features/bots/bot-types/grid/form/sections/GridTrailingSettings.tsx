@@ -30,7 +30,9 @@ const num = (v: unknown) => {
 };
 
 const fmt = (v: number) =>
-  v >= 100 ? v.toFixed(2) : v >= 1 ? v.toFixed(4) : v.toPrecision(4);
+  v >= 1
+    ? v.toLocaleString(undefined, { maximumFractionDigits: 2 })
+    : `${+v.toPrecision(4)}`;
 
 const alertsOf = (message: string | undefined, navId: string): BotFormAlert[] =>
   message ? [{ variant: 'error', message, navId }] : [];

@@ -30,6 +30,12 @@ import { ProgressBar } from '../../../ui/ProgressBar';
 import { NoLiveValue } from '../../../ui/no-live-value';
 import { usePricesLoaded } from '../../../../lib/hooks/usePricesLoaded';
 import { DrawerSection } from './DrawerSection';
+import { GridTrailingChip } from '@/components/bots/GridTrailingChip';
+import {
+  gridTrailingSummary,
+  type TrailingBot,
+} from '@/utils/bots/grid/trailing';
+import { formatQuoteAmount } from '@/utils/formatters';
 
 // Utility function to format working time like old Info widget (23 D 10 H 27 MIN)
 const formatWorkingTime = (milliseconds: number): string => {
@@ -1082,6 +1088,14 @@ const DrawerProfitTabs: React.FC<DrawerProfitTabsProps> = ({
           const activeSell = gridRaw?.levels?.active?.sell ?? 0;
           const allBuy = gridRaw?.levels?.all?.buy ?? 0;
           const allSell = gridRaw?.levels?.all?.sell ?? 0;
+          const trailingBot = gridRaw as unknown as TrailingBot & {
+            symbol?: { quoteAsset?: string } | null;
+          };
+          const trailing = gridTrailingSummary(trailingBot);
+          const trailQuote = trailingBot.symbol?.quoteAsset;
+          const trailOrigin = trailingBot.gridTrailing;
+          const fmtPrice = (v: number) =>
+            v.toLocaleString(undefined, { maximumFractionDigits: 2 });
 
           return (
             <DrawerSection
@@ -1134,6 +1148,27 @@ const DrawerProfitTabs: React.FC<DrawerProfitTabsProps> = ({
                           ({allBuy}/{allSell})
                         </span>
                       </span>
+                    }
+                  />
+                )}
+                {gridRaw.status !== 'closed' && trailing && (
+                  <MetricCard
+                    label="Trailing"
+                    value={
+                      <GridTrailingChip
+                        bot={trailingBot}
+                        quoteAsset={trailQuote}
+                      />
+                    }
+                    helper={
+                      trailOrigin &&
+                      (trailing.movesUp > 0 || trailing.levelsAddedDown > 0)
+                        ? `Started ${fmtPrice(trailOrigin.originLow)} – ${fmtPrice(trailOrigin.originTop)}${
+                            trailing.extraQuote > 0
+                              ? ` · +${formatQuoteAmount(trailing.extraQuote, trailQuote ?? '')}`
+                              : ''
+                          }`
+                        : undefined
                     }
                   />
                 )}
