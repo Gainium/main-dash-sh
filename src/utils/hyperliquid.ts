@@ -132,9 +132,28 @@ export const approveHyperliquidAgent = async (
  * @param useApproveBuilderFees - Whether to approve builder fees
  * @returns The agent wallet credentials and status
  */
+/**
+ * Venue side of connecting: (free plan) the builder fee, THEN the agent.
+ * Approving a Gainium agent replaces the one every other connection of the
+ * account holds, so it is the last step that can fail — once it succeeds
+ * the caller always gets the new key and moves those connections to it. A
+ * refused or cancelled builder approval touches no agent.
+ */
 export const completeHyperliquidSetup = async (
   signer: ethers.Signer,
-  useApproveBuilderFees = false
+  useApproveBuilderFees = false,
+  // Injected in tests; the real steps by default.
+  steps: {
+    approveAgent: (
+      s: ethers.Signer
+    ) => ReturnType<typeof approveHyperliquidAgent>;
+    approveBuilderFee: (
+      s: ethers.Signer
+    ) => ReturnType<typeof approveHyperliquidBuilderFee>;
+  } = {
+    approveAgent: (s) => approveHyperliquidAgent(s),
+    approveBuilderFee: (s) => approveHyperliquidBuilderFee(s),
+  }
 ): Promise<{
   success: boolean;
   agentAddress?: string;
@@ -143,17 +162,16 @@ export const completeHyperliquidSetup = async (
   details?: string;
 }> => {
   try {
-    const approved = await approveHyperliquidAgent(signer);
-    if (!approved.success) {
-      return approved;
-    }
-
-    // Approve builder fee (if requested)
     if (useApproveBuilderFees) {
-      const fee = await approveHyperliquidBuilderFee(signer);
+      const fee = await steps.approveBuilderFee(signer);
       if (!fee.success) {
         return fee;
       }
+    }
+
+    const approved = await steps.approveAgent(signer);
+    if (!approved.success) {
+      return approved;
     }
 
     return {

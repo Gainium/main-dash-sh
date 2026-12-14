@@ -19,6 +19,11 @@ import {
 import { useHyperliquidAgentPropagation } from '@/hooks/useHyperliquidAgentPropagation';
 import { hlWalletHash } from '@/utils/hyperliquidRenewal';
 import { classifyAsterError, completeAsterSetup } from '@/utils/aster';
+import {
+  runAgentConnect,
+  type LegMoveFailure,
+  type PendingAgentKey,
+} from '@/utils/web3AgentConnect';
 import { isFuturesExchange, showZeroFee } from '@/utils/exchangeUtils';
 import { AlertCircle, Eye, EyeOff, Loader2 } from 'lucide-react';
 import React, {
@@ -304,8 +309,27 @@ const ExchangeForm: React.FC<ExchangeFormProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [web3Wallet]);
 
-  // Aster Web3 setup: connect → approve agent (+ builder fee) on the
-  // wallet's current chain → move sibling connections → submit exchange.
+  // A key whose agent is approved on the venue but whose save failed: the
+  // next attempt saves it instead of approving (and replacing) again.
+  const pendingAgentKey = useRef<PendingAgentKey | null>(null);
+  useEffect(() => {
+    pendingAgentKey.current = null;
+  }, [formData.provider]);
+
+  const notifyUnmovedLegs = useCallback((failed: LegMoveFailure[]) => {
+    if (!failed.length) return;
+    toast.error(
+      `Could not move ${failed
+        .map((f) => f.name)
+        .join(', ')} to the new wallet key — renew ${
+        failed.length > 1 ? 'them' : 'it'
+      } from Exchanges.`
+    );
+  }, []);
+
+  // Aster Web3 setup: connect → (free plan) builder fee, then agent, on the
+  // wallet's current chain → move every connection on the replaced agent →
+  // submit exchange.
   const setupAsterWeb3 = useCallback(
     async (selectedWallet?: WalletProvider) => {
       setHyperliquidSetupStatus('connecting');
@@ -336,48 +360,50 @@ const ExchangeForm: React.FC<ExchangeFormProps> = ({
         }
 
         setHyperliquidSetupStatus('approving');
-        const result = await completeAsterSetup(
-          w.selectedWalletProvider,
-          w.account,
-          !!formData.useApproveBuilderFees
-        );
-        if (!result.success) {
-          throw new Error(result.details);
-        }
-        signed = true;
-        setHyperliquidSetupStatus('success');
-
-        // The approval replaced the Gainium agent every other Aster
-        // connection of this wallet holds; give them the new key first.
-        const siblings = siblingsOf(w.account, exchangeUuid, null, 'aster');
-        if (siblings.length) {
-          const moved = await updateLegs(
-            siblings.map((s) => s.uuid),
-            result.agentPrivateKey
-          );
-          if (moved.failed.length) {
-            toast.error(
-              `Could not move ${moved.failed
-                .map((f) => f.name)
-                .join(', ')} to the new wallet key — renew ${
-                moved.failed.length > 1 ? 'them' : 'it'
-              } from Exchanges.`
-            );
-          }
-        }
-
-        await onSubmit({
-          ...formData,
-          key: w.account,
-          secret: result.agentPrivateKey,
-          passphrase: '',
-          subaccount: false,
+        const wantBuilder = !!formData.useApproveBuilderFees;
+        const provider = w.selectedWalletProvider;
+        const signer = w.account;
+        const result = await runAgentConnect({
+          account: signer,
+          wantBuilder,
+          pending: pendingAgentKey.current,
+          approve: async () => {
+            const r = await completeAsterSetup(provider, signer, wantBuilder);
+            return r.success
+              ? { success: true, secret: r.agentPrivateKey }
+              : { success: false, details: r.details };
+          },
+          // The approval replaced the Gainium agent every other Aster
+          // connection of this wallet holds — and, when editing, this one's.
+          legsToMove: [
+            ...siblingsOf(signer, exchangeUuid, null, 'aster').map(
+              (l) => l.uuid
+            ),
+            ...(mode === 'edit' && exchangeUuid ? [exchangeUuid] : []),
+          ],
+          moveLegs: updateLegs,
+          submit: (secret) =>
+            onSubmit({
+              ...formData,
+              key: signer,
+              secret,
+              passphrase: '',
+              subaccount: false,
+            }),
         });
+        pendingAgentKey.current = result.pending ?? null;
+        if (result.success) {
+          setHyperliquidSetupStatus('success');
+          notifyUnmovedLegs(result.failedLegs);
+          return;
+        }
+        // A failure with a kept key is the save (e.g. a wallet that never
+        // deposited); without one, the signing step, classified already.
+        signed = !!result.pending;
+        throw new Error(result.details);
       } catch (error) {
         const raw =
           error instanceof Error ? readableSubmitError(error) : `${error}`;
-        // Signing failures arrive classified already; a refused submit
-        // (e.g. a wallet that never deposited) is classified here.
         const message = signed
           ? classifyAsterError(raw, account).details
           : raw;
@@ -394,6 +420,7 @@ const ExchangeForm: React.FC<ExchangeFormProps> = ({
       exchangeUuid,
       initialData?.key,
       mode,
+      notifyUnmovedLegs,
     ]
   );
 
@@ -428,63 +455,62 @@ const ExchangeForm: React.FC<ExchangeFormProps> = ({
         // from before it fails with "Failed to get chain ID from wallet".
         const signer = await signerOnArbitrum(ethereumProvider);
 
-        // Step 3: Approve agent & builder fees
+        // Step 3: Approve builder fees (free plan), then the agent — the
+        // agent last, since it replaces the one the account's other
+        // connections hold.
         setHyperliquidSetupStatus('approving');
-
-        const result = await completeHyperliquidSetup(
-          signer,
-          formData.useApproveBuilderFees
-        );
-
-        if (!result.success) {
-          throw new Error(
-            result.details || result.error || 'Failed to setup Hyperliquid'
-          );
-        }
-
-        setHyperliquidSetupStatus('success');
-        toast.success(
-          'Hyperliquid wallet connected and approved successfully!'
-        );
-
-        // The approval replaced the Gainium agent every other connection
-        // approved by this wallet holds — its own legs and its sub-accounts —
-        // so give them the new key BEFORE submitting this one: the edit
-        // dialog unmounts as soon as its own save resolves.
-        const siblings = siblingsOf(
-          w.account,
-          exchangeUuid,
-          await hlWalletHash(w.account)
-        );
-        if (siblings.length && result.agentPrivateKey) {
-          const moved = await updateLegs(
-            siblings.map((s) => s.uuid),
-            result.agentPrivateKey
-          );
-          if (moved.failed.length) {
-            toast.error(
-              `Could not move ${moved.failed
-                .map((f) => f.name)
-                .join(', ')} to the new wallet key — renew ${
-                moved.failed.length > 1 ? 'them' : 'it'
-              } from Exchanges.`
-            );
-          }
-        }
-
+        const wantBuilder = !!formData.useApproveBuilderFees;
+        const account = w.account;
+        const ownerHash = await hlWalletHash(account);
         // Submit with the wallet as key and the agent private key as secret.
         // A sub-account keeps the address entered for it: the connected
         // wallet is its master, which approves the agent but is not the
         // account the connection trades.
         const subaccountKey = formData.key?.trim();
-        await onSubmit({
-          ...formData,
-          key:
-            formData.subaccount && /^0x[0-9a-fA-F]{40}$/.test(subaccountKey ?? '')
-              ? subaccountKey
-              : w.account,
-          secret: result.agentPrivateKey || '',
+        const result = await runAgentConnect({
+          account,
+          wantBuilder,
+          pending: pendingAgentKey.current,
+          approve: async () => {
+            const r = await completeHyperliquidSetup(signer, wantBuilder);
+            return r.success && r.agentPrivateKey
+              ? { success: true, secret: r.agentPrivateKey }
+              : {
+                  success: false,
+                  details:
+                    r.details || r.error || 'Failed to setup Hyperliquid',
+                };
+          },
+          // The approval replaced the Gainium agent every other connection
+          // approved by this account holds — its own legs and its
+          // sub-accounts, and, when editing, this one — so they take the new
+          // key BEFORE this save: the edit dialog unmounts as soon as its
+          // own save resolves, and a failed save must not strand them.
+          legsToMove: [
+            ...siblingsOf(account, exchangeUuid, ownerHash).map((l) => l.uuid),
+            ...(mode === 'edit' && exchangeUuid ? [exchangeUuid] : []),
+          ],
+          moveLegs: updateLegs,
+          submit: (secret) =>
+            onSubmit({
+              ...formData,
+              key:
+                formData.subaccount &&
+                /^0x[0-9a-fA-F]{40}$/.test(subaccountKey ?? '')
+                  ? subaccountKey
+                  : account,
+              secret,
+            }),
         });
+        pendingAgentKey.current = result.pending ?? null;
+        if (!result.success) {
+          throw new Error(result.details);
+        }
+        setHyperliquidSetupStatus('success');
+        toast.success(
+          'Hyperliquid wallet connected and approved successfully!'
+        );
+        notifyUnmovedLegs(result.failedLegs);
       } catch (error) {
         const errorMessage =
           error instanceof Error ? error.message : 'Unknown error';
@@ -502,6 +528,8 @@ const ExchangeForm: React.FC<ExchangeFormProps> = ({
       siblingsOf,
       updateLegs,
       exchangeUuid,
+      mode,
+      notifyUnmovedLegs,
     ]
   );
 

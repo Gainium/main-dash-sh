@@ -122,6 +122,19 @@ export const asterQueryString = (
     .map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`)
     .join('&');
 
+const isAsterSuccessBody = (text: string): boolean => {
+  try {
+    const body = JSON.parse(text) as { code?: unknown; msg?: unknown };
+    return body?.code === 200 && body?.msg === 'success';
+  } catch {
+    return false;
+  }
+};
+
+/** A 20-byte hex EVM address. */
+export const isEvmAddress = (a: unknown): a is string =>
+  typeof a === 'string' && /^0x[0-9a-fA-F]{40}$/.test(a);
+
 let lastNonceSecond = 0;
 let nonceCounter = 0;
 
@@ -290,9 +303,10 @@ export const signAndSubmitAster = async (
     }
   );
   const text = await res.text();
-  // Success is HTTP 200 `{"code":200,"msg":"success"}`; refusals come as
-  // `{"error": "…"}` or `{"code": -nnnn, "msg": "…"}`.
-  if (res.ok && !/"error"|"code"\s*:\s*-\d/.test(text)) return;
+  // Success is exactly HTTP 200 with `{"code":200,"msg":"success"}`;
+  // refusals come as `{"error": "…"}` or `{"code": -nnnn, "msg": "…"}`.
+  // Anything else (an empty body, a proxy page) is not proof of approval.
+  if (res.status === 200 && isAsterSuccessBody(text)) return;
   let reason = text;
   try {
     const body = JSON.parse(text) as {
@@ -381,7 +395,7 @@ export const approveAsterBuilder = async (
   const builder =
     opts.builder ??
     (await fetchBuilderAddress(ExchangeEnum.asterUsdm, opts.fetchImpl));
-  if (!builder) {
+  if (!isEvmAddress(builder)) {
     return {
       success: false,
       kind: 'builderUnknown',
@@ -408,10 +422,12 @@ export const approveAsterBuilder = async (
 };
 
 /**
- * The whole connect flow's venue side: the agent, then (free plan) the
- * builder fee. The builder address is loaded BEFORE the first signature, so
- * a Gainium-side gap never leaves the user with an approved agent and no
- * connection.
+ * The whole connect flow's venue side: (free plan) the builder fee, THEN the
+ * agent. Approving a Gainium agent replaces the one every other Aster
+ * connection of the wallet holds, so it must be the last step that can
+ * fail: once it succeeds the caller always gets the new key and can move
+ * those connections to it. A lone builder approval touches no agent, so a
+ * refusal or a cancelled prompt there leaves every connection working.
  */
 export const completeAsterSetup = async (
   wallet: AsterWalletProvider,
@@ -429,13 +445,12 @@ export const completeAsterSetup = async (
   | AsterSetupFailure
 > => {
   try {
-    let builder: string | undefined;
     if (useBuilderFee) {
-      builder = await fetchBuilderAddress(
+      const builder = await fetchBuilderAddress(
         ExchangeEnum.asterUsdm,
         opts.fetchImpl
       );
-      if (!builder) {
+      if (!isEvmAddress(builder)) {
         throw new AsterStepError({
           success: false,
           kind: 'builderUnknown',
@@ -443,6 +458,12 @@ export const completeAsterSetup = async (
           details: MESSAGES.builderUnknown,
         });
       }
+      opts.onStep?.('builder');
+      const fee = await approveAsterBuilder(wallet, user, {
+        ...opts,
+        builder,
+      });
+      if (!fee.success) throw new AsterStepError(fee);
     }
     opts.onStep?.('agent');
     const agent = await approveAsterAgent(
@@ -452,14 +473,6 @@ export const completeAsterSetup = async (
       opts
     );
     if (!agent.success) throw new AsterStepError(agent);
-    if (useBuilderFee) {
-      opts.onStep?.('builder');
-      const fee = await approveAsterBuilder(wallet, user, {
-        ...opts,
-        builder,
-      });
-      if (!fee.success) throw new AsterStepError(fee);
-    }
     return {
       success: true,
       agentAddress: agent.agentAddress,

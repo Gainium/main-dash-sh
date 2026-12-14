@@ -181,7 +181,7 @@ describe("Aster submission", () => {
     ).rejects.toThrow("Signature check failed");
   });
 
-  test("free plan: agent then builder, builder address from /broker-codes first", async () => {
+  test("free plan: builder then agent, builder address from /broker-codes first", async () => {
     const urls: string[] = [];
     const fetchImpl = vi.fn(async (u: string) => {
       urls.push(u);
@@ -202,14 +202,14 @@ describe("Aster submission", () => {
     });
     expect(res.success).toBe(true);
     expect(urls[0]).toMatch(/\/broker-codes$/);
-    expect(urls[1]).toMatch(/\/fapi\/v3\/approveAgent\?agentName=Gainium&/);
-    expect(urls[1]).toMatch(/canSpotTrade=false&canPerpTrade=true&canWithdraw=false/);
-    expect(urls[2]).toContain(
+    expect(urls[1]).toContain(
       `/fapi/v3/approveBuilder?builder=${BUILDER}&maxFeeRate=${ASTER_BUILDER_MAX_FEE_RATE}&builderName=Gainium`,
     );
+    expect(urls[2]).toMatch(/\/fapi\/v3\/approveAgent\?agentName=Gainium&/);
+    expect(urls[2]).toMatch(/canSpotTrade=false&canPerpTrade=true&canWithdraw=false/);
     if (res.success) {
       expect(new Wallet(res.agentPrivateKey).address).toBe(res.agentAddress);
-      expect(urls[1]).toContain(`agentAddress=${res.agentAddress}`);
+      expect(urls[2]).toContain(`agentAddress=${res.agentAddress}`);
     }
   });
 
@@ -280,5 +280,114 @@ describe("Aster in the unlimited-trading registry", () => {
     expect(builderFeeVenueOf(ExchangeEnum.hyperliquidAll)?.name).toBe(
       "Hyperliquid",
     );
+  });
+});
+
+// A new agent approved under Gainium's name replaces the wallet's previous
+// one, which every other Aster connection of the wallet holds. Nothing that
+// can fail may come after that approval inside the signing flow.
+describe("Aster setup order", () => {
+  const brokerOk = (posted: string[], builderResponse: Response) =>
+    vi.fn(async (u: string) => {
+      if (u.endsWith("/broker-codes")) {
+        return new Response(
+          JSON.stringify([{ exchange: "asterUsdm", code: BUILDER }]),
+        );
+      }
+      posted.push(u.split("?")[0].split("/").pop() ?? "");
+      return u.includes("approveBuilder")
+        ? builderResponse
+        : new Response('{"code":200,"msg":"success"}');
+    });
+
+  test("builder approval comes first; its refusal never approves an agent", async () => {
+    const posted: string[] = [];
+    const res = await completeAsterSetup(fakeWallet(56), USER, true, {
+      testnet: true,
+      agent: AGENT_WALLET,
+      fetchImpl: brokerOk(
+        posted,
+        new Response('{"code":-1000,"msg":"Builder has no ASTER balance"}', {
+          status: 400,
+        }),
+      ) as unknown as typeof fetch,
+    });
+    expect(res.success).toBe(false);
+    expect(posted).toEqual(["approveBuilder"]);
+  });
+
+  test("a cancelled builder signature never reaches the agent prompt", async () => {
+    let signs = 0;
+    const wallet: AsterWalletProvider = {
+      request: async ({ method }) => {
+        if (method === "eth_chainId") return "0x38";
+        signs += 1;
+        throw Object.assign(new Error("User rejected the request."), {
+          code: 4001,
+        });
+      },
+    };
+    const posted: string[] = [];
+    const res = await completeAsterSetup(wallet, USER, true, {
+      testnet: true,
+      agent: AGENT_WALLET,
+      fetchImpl: brokerOk(posted, new Response("")) as unknown as typeof fetch,
+    });
+    expect(res.success).toBe(false);
+    if (!res.success) expect(res.kind).toBe("rejected");
+    expect(signs).toBe(1);
+    expect(posted).toEqual([]);
+  });
+
+  test("free plan order: builder, then agent", async () => {
+    const posted: string[] = [];
+    const res = await completeAsterSetup(fakeWallet(56), USER, true, {
+      testnet: true,
+      agent: AGENT_WALLET,
+      fetchImpl: brokerOk(
+        posted,
+        new Response('{"code":200,"msg":"success"}'),
+      ) as unknown as typeof fetch,
+    });
+    expect(res.success).toBe(true);
+    expect(posted).toEqual(["approveBuilder", "approveAgent"]);
+  });
+
+  test.each([["0xhl"], [""], ["0x5CbDd86a2FA8Dc4bDdd8a8f69dBa48572EeC07F"], ["not an address"]])(
+    "builder address %j is refused before any signature",
+    async (code) => {
+      const calls: string[] = [];
+      const fetchImpl = vi.fn(async () =>
+        new Response(JSON.stringify([{ exchange: "asterUsdm", code }])),
+      );
+      const res = await completeAsterSetup(fakeWallet(56, calls), USER, true, {
+        testnet: true,
+        agent: AGENT_WALLET,
+        fetchImpl: fetchImpl as unknown as typeof fetch,
+      });
+      expect(res.success).toBe(false);
+      if (!res.success) expect(res.kind).toBe("builderUnknown");
+      expect(calls).toEqual([]);
+    },
+  );
+});
+
+describe("Aster success needs code 200 and msg success", () => {
+  test.each([
+    ['{"code":200,"msg":"success"}', 200, true],
+    ["", 200, false],
+    ["{}", 200, false],
+    ['{"code":200,"msg":"pending"}', 200, false],
+    ['{"msg":"success"}', 200, false],
+    ["ok", 200, false],
+    ['{"code":200,"msg":"success"}', 201, false],
+  ])("%s (HTTP %i) → accepted %s", async (body, status, ok) => {
+    const fetchImpl = vi.fn(async () => new Response(body, { status }));
+    const p = signAndSubmitAster(fakeWallet(56), USER, "ApproveAgent", {}, {
+      testnet: true,
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
+    if (ok) await expect(p).resolves.toBeUndefined();
+    else await expect(p).rejects.toThrow();
   });
 });
