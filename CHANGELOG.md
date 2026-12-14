@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.157.0] - 2026-12-14
+
+### Added
+
+- Hyperliquid: when your wallet no longer approves the builder fee, the exchange card shows an "Approve fee" chip that opens a one-signature re-approve dialog; the related notification links straight to it.
+
 ## [2.156.0] - 2026-12-14
 
 ### Added
