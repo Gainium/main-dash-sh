@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.157.2] - 2026-12-14
+
+### Changed
+
+- Deal details show the pair's coin icons, tickers and full asset names above the bot name, so similar tickers (tokenized stocks and ETFs) are easy to tell apart
+
 ## [2.157.1] - 2026-12-14
 
 ### Fixed
