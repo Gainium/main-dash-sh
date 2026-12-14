@@ -1635,33 +1635,22 @@ const ExchangeForm: React.FC<ExchangeFormProps> = ({
             <div className="space-y-md">
               <div className="space-y-xs">
                 <Label>Integration type</Label>
-                <div className="flex gap-xs">
-                  <Button
-                    type="button"
-                    variant={
-                      !formData.useApproveBuilderFees ? 'default' : 'outline'
-                    }
-                    size="sm"
-                    onClick={() =>
-                      updateFormData({ useApproveBuilderFees: false })
-                    }
-                    disabled={!isPaidUser}
-                  >
-                    Regular (for paid users only)
-                  </Button>
-                  <Button
-                    type="button"
-                    variant={
-                      formData.useApproveBuilderFees ? 'default' : 'outline'
-                    }
-                    size="sm"
-                    onClick={() =>
-                      updateFormData({ useApproveBuilderFees: true })
-                    }
-                  >
-                    Free (approve builder fees)
-                  </Button>
-                </div>
+                <Tabs
+                  value={formData.useApproveBuilderFees ? 'free' : 'regular'}
+                  onValueChange={(value) =>
+                    updateFormData({ useApproveBuilderFees: value === 'free' })
+                  }
+                  className="w-full"
+                >
+                  <TabsList className="grid w-full grid-cols-2">
+                    <TabsTrigger value="regular" disabled={!isPaidUser}>
+                      Regular (for paid users only)
+                    </TabsTrigger>
+                    <TabsTrigger value="free">
+                      Free (approve builder fees)
+                    </TabsTrigger>
+                  </TabsList>
+                </Tabs>
               </div>
               {builderFeeVenue && (
                 <p className="text-sm text-muted-foreground">
