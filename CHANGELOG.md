@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.158.1] - 2026-12-14
+
+### Fixed
+
+- Bot forms read the available balance of Aster connections
+
 ## [2.158.0] - 2026-12-14
 
 ### Added
