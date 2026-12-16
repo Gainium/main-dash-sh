@@ -8,6 +8,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { HelpArticlePill } from "@/components/ui/HelpArticlePill";
 import { InlineError } from "@/components/ui/inline-error";
 import { Tooltip } from "@/components/ui/tooltip";
 import { WalletSelectorDialog } from "@/components/wallets/WalletSelectorDialog";
@@ -239,6 +240,12 @@ export const HyperliquidRenewDialog: React.FC = () => {
                 <Info className="w-4 h-4 text-muted-foreground" />
               </Tooltip>
             </DialogTitle>
+            {venue === "aster" && (
+              <HelpArticlePill
+                url="/help/aster-api-wallet-renewal"
+                className="self-start"
+              />
+            )}
           </DialogHeader>
 
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
