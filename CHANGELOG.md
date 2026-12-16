@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.158.2] - 2026-12-16
+
+### Added
+
+- Renew Aster wallet dialog links to the renewal help article
+
 ## [2.158.1] - 2026-12-14
 
 ### Fixed
