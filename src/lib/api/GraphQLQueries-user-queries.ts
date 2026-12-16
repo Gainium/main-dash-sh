@@ -133,8 +133,6 @@ const CLOUD_USER_FIELDS = IS_CLOUD
                                     price
                                   }
                                 }
-                                importAsPaper
-                                switchPaperIcon
                                 isEuRegion
                                 affiliate {
                                   affiliateId

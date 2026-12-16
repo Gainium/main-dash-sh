@@ -35,7 +35,6 @@ import {
 import {
   useDeleteBacktests,
   useExportBacktests,
-  useImportBacktestAsPaper,
   useLoadBacktestDetails,
   useShareBacktest,
 } from '@/hooks/useBacktestDataManagement';
@@ -61,7 +60,6 @@ import {
 import { decorateBacktestColumns } from './backtestSourceColumns';
 import type { DCABacktestingResultHistory, DCABotSettings } from '@/types';
 import { loadLocalBacktestHistory } from '@/utils/backtest/localRows';
-import { removePaperPrefix } from '@/utils/exchangeUtils';
 import type { ColumnDef } from '@tanstack/react-table';
 import { Download, Trash2 } from 'lucide-react';
 
@@ -214,7 +212,6 @@ export function BotBacktestPanel<TResult extends BacktestRowBase>({
   const deleteBacktestsMutation = useDeleteBacktests();
   const exportBacktestsMutation = useExportBacktests();
   const shareBacktestMutation = useShareBacktest();
-  const importAsPaperMutation = useImportBacktestAsPaper();
   const loadBacktestDetailsMutation = useLoadBacktestDetails();
   const user = useAuthStore((state) => state.user);
 
@@ -503,36 +500,6 @@ export function BotBacktestPanel<TResult extends BacktestRowBase>({
     [loadBacktestDetailsMutation.mutateAsync, hydrateFromLocal]
   );
 
-  const handleImportAsPaper = useCallback(
-    async (backtest: TResult, trades = false) => {
-      try {
-        const exchange = removePaperPrefix(backtest.exchange);
-        const result = await importAsPaperMutation.mutateAsync({
-          id: backtest._id,
-          backtestType: descriptor.kind,
-          exchange,
-          from: backtest.duration?.firstDataTime
-            ? new Date(backtest.duration.firstDataTime).getTime()
-            : undefined,
-          to: backtest.duration?.lastDataTime
-            ? new Date(backtest.duration.lastDataTime).getTime()
-            : undefined,
-          trades,
-        });
-        toast.success(`Import backtest as paper bot: ${result.message}`);
-      } catch (error) {
-        toast.error(
-          `Import backtest as paper bot: ${
-            error instanceof Error ? error.message : 'Failed to import'
-          }`
-        );
-      }
-    },
-    // Stable mutate handle, not the mutation object — see handleExportBacktests.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [importAsPaperMutation.mutateAsync, descriptor.kind]
-  );
-
   // Confirm delete
   const confirmDelete = useCallback(async () => {
     try {
@@ -626,7 +593,6 @@ export function BotBacktestPanel<TResult extends BacktestRowBase>({
     () =>
       descriptor.buildColumns(
         {
-          user,
           backtestNoteOverrides,
           onSaveNote: handleSaveBacktestNote,
           backtestNameOverrides,
@@ -640,14 +606,12 @@ export function BotBacktestPanel<TResult extends BacktestRowBase>({
               buildBacktestExportName(backtest, descriptor.kind)
             ),
           onDelete: handleDeleteBacktests,
-          onImportAsPaper: handleImportAsPaper,
         },
         mode
       ),
     [
       descriptor,
       mode,
-      user,
       backtestNoteOverrides,
       handleSaveBacktestNote,
       backtestNameOverrides,
@@ -657,7 +621,6 @@ export function BotBacktestPanel<TResult extends BacktestRowBase>({
       handleLoadBacktestDetails,
       handleExportBacktests,
       handleDeleteBacktests,
-      handleImportAsPaper,
     ]
   );
 

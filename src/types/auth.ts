@@ -87,8 +87,6 @@ export interface User {
   notifications: UserNotifications | null;
   videos?: { id: string; watch80: boolean; closed: boolean }[];
   groups?: string[] | null;
-  importAsPaper?: boolean | null;
-  switchPaperIcon?: boolean | null;
   discourseId?: string;
   rewards?: {
     balance?: number;

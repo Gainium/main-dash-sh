@@ -37,7 +37,7 @@ import { BotTypesEnum, type DCABacktestingResultHistory } from '@/types';
  * columns) and ComboBotEdit.tsx (the full DCA-style set). Combo's New and Edit
  * arrays diverge, so this builder is mode-aware; the closed-over handlers are
  * now read off `ctx`. Combo's actions menu (Share / Load in settings / Load
- * details / Delete / Import as paper) does NOT stop row-click propagation.
+ * details / Delete) does NOT stop row-click propagation.
  *
  * accessorKeys drive sort/visibility persistence keyed by the table id — do
  * NOT rename or drop any, or existing users' saved column prefs silently reset.
@@ -47,7 +47,6 @@ export function buildComboBacktestColumns(
   mode: 'create' | 'edit'
 ): ColumnDef<DCABacktestingResultHistory>[] {
   const {
-    user,
     backtestNoteOverrides,
     onSaveNote,
     backtestNameOverrides,
@@ -57,7 +56,6 @@ export function buildComboBacktestColumns(
     onLoadDetails,
     onExport,
     onDelete,
-    onImportAsPaper,
   } = ctx;
 
   const symbolColumn: ColumnDef<DCABacktestingResultHistory> = {
@@ -647,12 +645,6 @@ export function buildComboBacktestColumns(
                 <Trash2 className="mr-2 h-4 w-4" />
                 Delete
               </DropdownMenuItem>
-              {user?.importAsPaper && (
-                <DropdownMenuItem onClick={() => void onImportAsPaper(backtest)}>
-                  <Upload className="mr-2 h-4 w-4" />
-                  Import as paper bot
-                </DropdownMenuItem>
-              )}
             </DropdownMenuContent>
           </DropdownMenu>
         </div>

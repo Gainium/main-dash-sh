@@ -62,8 +62,6 @@ export interface UserSettingsData {
   hasLiveExchanges?: boolean;
   subscription?: any;
   paperContext?: boolean;
-  importAsPaper?: boolean;
-  switchPaperIcon?: boolean;
   shouldOnBoard?: boolean;
   shouldOnBoardExchange?: boolean;
   affiliate?: any;

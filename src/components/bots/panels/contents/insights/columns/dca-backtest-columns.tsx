@@ -87,7 +87,6 @@ export function buildDcaBacktestColumns(
   ctx: BacktestColumnContext<DCABacktestingResultHistory>
 ): ColumnDef<DCABacktestingResultHistory>[] {
   const {
-    user,
     backtestNoteOverrides,
     onSaveNote,
     backtestNameOverrides,
@@ -97,7 +96,6 @@ export function buildDcaBacktestColumns(
     onLoadDetails,
     onExport,
     onDelete,
-    onImportAsPaper,
   } = ctx;
 
   return [
@@ -665,14 +663,6 @@ export function buildDcaBacktestColumns(
                   <Trash2 className="mr-2 h-4 w-4" />
                   Delete
                 </DropdownMenuItem>
-                {user?.importAsPaper && (
-                  <DropdownMenuItem
-                    onClick={() => void onImportAsPaper(backtest)}
-                  >
-                    <Upload className="mr-2 h-4 w-4" />
-                    Import as paper bot
-                  </DropdownMenuItem>
-                )}
               </DropdownMenuContent>
             </DropdownMenu>
           </div>

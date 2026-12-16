@@ -15,7 +15,7 @@ import {
   save as saveBacktestInDB,
 } from '@/utils/backtest/db';
 import { pouchDBSync } from '@/lib/pouchdbSync';
-import type { BotTypesEnum, ExchangeEnum, StoreBacktest } from '@/types';
+import type { StoreBacktest } from '@/types';
 
 export interface BacktestDeleteInput {
   ids: string[];
@@ -54,15 +54,6 @@ export interface BacktestShareInput {
   id: string;
   shareId?: string;
   backtestType?: 'dca' | 'combo' | 'grid';
-}
-
-export interface BacktestImportAsPaperInput {
-  id: string;
-  backtestType?: 'dca' | 'combo' | 'grid';
-  exchange: ExchangeEnum;
-  from?: number;
-  to?: number;
-  trades?: boolean;
 }
 
 export interface LoadBacktestDetailsInput {
@@ -308,53 +299,6 @@ export function useShareBacktest() {
       }
 
       return { success: true, shareId: payload.data };
-    },
-  });
-}
-
-export function useImportBacktestAsPaper() {
-  return useMutation<
-    { success: boolean; message: string },
-    Error,
-    BacktestImportAsPaperInput
-  >({
-    mutationFn: async (input: BacktestImportAsPaperInput) => {
-      const client = getAuthenticatedClient();
-      const botType: BotTypesEnum =
-        input.backtestType === 'combo'
-          ? ('combo' as BotTypesEnum)
-          : ('dca' as BotTypesEnum);
-
-      const { query, variables } = botQueries.requestOnboardingBacktest({
-        presets: [
-          {
-            id: input.id,
-            type: botType,
-            exchange: input.exchange,
-            from: input.from,
-            to: input.to,
-            fromBacktest: true,
-            trades: input.trades,
-          },
-        ],
-      });
-
-      const response = await client.request<{
-        requestOnboardingBacktest: {
-          status: string;
-          reason?: string;
-          data?: string;
-        };
-      }>(query, variables);
-
-      const payload = response.requestOnboardingBacktest;
-      if (payload?.status !== 'OK') {
-        throw new Error(
-          payload?.reason || 'Failed to import backtest as paper bot'
-        );
-      }
-
-      return { success: true, message: payload?.data || 'Import requested' };
     },
   });
 }

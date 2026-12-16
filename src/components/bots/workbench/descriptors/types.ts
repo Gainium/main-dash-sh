@@ -58,13 +58,8 @@ export interface BacktestRowBase {
  * Callbacks + state the per-type COLUMN factory closes over. All owned by
  * BotBacktestPanel; each type's builder uses only what it needs (grid uses
  * just onDelete + note; dca/combo use all).
- *
- * NOTE (deviation): `user` id/importAsPaper allow `null` so the real
- * `User` type (`id: string | null`, `importAsPaper?: boolean | null`) is
- * assignable. The columns only truthy-check `user?.importAsPaper`.
  */
 export interface BacktestColumnContext<TResult extends BacktestRowBase> {
-  user: { id?: string | null; importAsPaper?: boolean | null } | null;
   backtestNoteOverrides: Record<string, string>;
   onSaveNote: (id: string, next: string, prev: string) => void;
   backtestNameOverrides: Record<string, string>;
@@ -74,7 +69,6 @@ export interface BacktestColumnContext<TResult extends BacktestRowBase> {
   onLoadDetails: (bt: TResult) => void; // "Load details"
   onExport: (bt: TResult) => void; // "Export" (JSON)
   onDelete: (ids: string[]) => void;
-  onImportAsPaper: (bt: TResult) => void;
 }
 
 /**
