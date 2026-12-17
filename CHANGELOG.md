@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.158.7] - 2026-12-17
+
+### Fixed
+
+- Deal edit: the drawer now reads the bot's settings for every deal, so ATR-spaced deals show their ATR settings and keep Custom DCA hidden, Risk:Reward deals show their lock, and Reset to Global Settings appears only when a deal really differs from its bot
+
 ## [2.158.6] - 2026-12-17
 
 ### Fixed
