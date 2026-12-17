@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.158.4] - 2026-12-17
+
+### Fixed
+
+- Connecting a Hyperliquid wallet no longer spins forever on "Connecting Wallet…" when the wallet leaves the Arbitrum network switch unanswered: it stops, names the step waiting in the wallet, and Connect can be pressed again.
+
 ## [2.158.3] - 2026-12-16
 
 ### Removed
