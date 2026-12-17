@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.159.0] - 2026-12-17
+
+### Added
+
+- Tables of events and fills get a Timeline view: the Trades page's fills and the bot, deal and Signal Bot event feeds can be shown as a timeline grouped by day, and narrow event feeds open on it
+
 ## [2.158.7] - 2026-12-17
 
 ### Fixed
