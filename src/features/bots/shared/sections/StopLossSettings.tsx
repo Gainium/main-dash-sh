@@ -2277,12 +2277,20 @@ export const StopLossSettings: React.FC<StopLossSettingsRootProps> = ({
 
   const renderSLContent = (condition: CloseConditionEnum) => {
     if (isDealEdit && condition && condition !== CloseConditionEnum.tp) {
+      // The type is locked, but Move SL is a per-deal % setting the deal
+      // update accepts, so indicator stops keep it editable here.
+      const keepsMoveSl =
+        condition === CloseConditionEnum.techInd ||
+        condition === CloseConditionEnum.dynamicAr;
       return (
-        <SettingsAlert
-          variant="info"
-          title="Stop loss type locked on open deals"
-          description="Change the type in the bot's settings."
-        />
+        <>
+          <SettingsAlert
+            variant="info"
+            title="Stop loss type locked on open deals"
+            description="Change the type in the bot's settings."
+          />
+          {keepsMoveSl ? indicatorMoveSlRow : null}
+        </>
       );
     }
     switch (condition) {
