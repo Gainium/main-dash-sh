@@ -5,6 +5,8 @@ import { fetchBuilderAddress } from '@/utils/brokerCodes';
 import {
   ARBITRUM_MAINNET_CHAIN_ID,
   ARBITRUM_MAINNET_PARAMS,
+  REQUEST_ALREADY_PENDING,
+  WALLET_CONNECT_TIMEOUT_MS,
 } from '@/hooks/useWeb3Wallet';
 
 /** Hex address type matching the Hyperliquid SDK's expectation */
@@ -61,6 +63,50 @@ export type Eip1193Provider = {
   request: (args: { method: string; params?: unknown[] }) => Promise<unknown>;
 };
 
+/** What the user reads when the wallet leaves a step of signerOnArbitrum unanswered. */
+export const ARBITRUM_STEP_ERRORS = {
+  chainId:
+    'Your wallet did not report its network. Open the extension and retry.',
+  switch:
+    'Your wallet did not confirm switching to Arbitrum. Open the extension to approve it, then retry.',
+  switchPending:
+    'A switch to Arbitrum is already waiting in your wallet. Open the extension to approve or reject it.',
+  add: 'Your wallet did not confirm adding Arbitrum. Open the extension to approve it, then retry.',
+  account:
+    'Your wallet did not share your account. Open the extension and retry.',
+} as const;
+
+/**
+ * One wallet step, bounded like connectWallet: a wallet that never answers
+ * (prompt hidden in the extension, side panel closed) fails after
+ * WALLET_CONNECT_TIMEOUT_MS with `waiting`, so the caller leaves its
+ * "Connecting…" state instead of spinning forever. A request the wallet
+ * already holds (-32002) fails at once with `pending`.
+ */
+const walletStep = async <T>(
+  step: () => Promise<T>,
+  waiting: string,
+  pending: string = waiting
+): Promise<T> => {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(
+      () => reject(new Error(waiting)),
+      WALLET_CONNECT_TIMEOUT_MS
+    );
+  });
+  try {
+    return await Promise.race([step(), timeout]);
+  } catch (e) {
+    if ((e as { code?: unknown } | null)?.code === REQUEST_ALREADY_PENDING) {
+      throw new Error(pending);
+    }
+    throw e;
+  } finally {
+    clearTimeout(timer);
+  }
+};
+
 /**
  * Put the wallet on Arbitrum, then hand back a signer built AFTER the switch.
  *
@@ -69,27 +115,44 @@ export type Eip1193Provider = {
  * every later call ("network changed"), which the SDK reports as "Failed to
  * get chain ID from wallet" — so the first attempt from any other chain
  * failed and only the retry, already on Arbitrum, went through.
+ *
+ * Every wallet request here is bounded (see walletStep).
  */
 export const signerOnArbitrum = async (
   wallet: Eip1193Provider
 ): Promise<ethers.Signer> => {
-  const current = `${await wallet.request({ method: 'eth_chainId' })}`;
+  const current = `${await walletStep(
+    () => wallet.request({ method: 'eth_chainId' }),
+    ARBITRUM_STEP_ERRORS.chainId
+  )}`;
   if (current.toLowerCase() !== ARBITRUM_MAINNET_CHAIN_ID) {
     try {
-      await wallet.request({
-        method: 'wallet_switchEthereumChain',
-        params: [{ chainId: ARBITRUM_MAINNET_CHAIN_ID }],
-      });
+      await walletStep(
+        () =>
+          wallet.request({
+            method: 'wallet_switchEthereumChain',
+            params: [{ chainId: ARBITRUM_MAINNET_CHAIN_ID }],
+          }),
+        ARBITRUM_STEP_ERRORS.switch,
+        ARBITRUM_STEP_ERRORS.switchPending
+      );
     } catch (e) {
       // 4902: the wallet does not know the chain yet — adding it switches.
       if ((e as { code?: number })?.code !== 4902) throw e;
-      await wallet.request({
-        method: 'wallet_addEthereumChain',
-        params: [ARBITRUM_MAINNET_PARAMS],
-      });
+      await walletStep(
+        () =>
+          wallet.request({
+            method: 'wallet_addEthereumChain',
+            params: [ARBITRUM_MAINNET_PARAMS],
+          }),
+        ARBITRUM_STEP_ERRORS.add
+      );
     }
   }
-  return new ethers.BrowserProvider(wallet).getSigner();
+  return walletStep(
+    () => new ethers.BrowserProvider(wallet).getSigner(),
+    ARBITRUM_STEP_ERRORS.account
+  );
 };
 
 /**

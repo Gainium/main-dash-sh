@@ -46,7 +46,7 @@ export const WALLET_CONNECT_TIMEOUT_MS = 60_000;
 export const WALLET_NO_RESPONSE_ERROR =
   'No response from your wallet. Open the extension and retry';
 // EIP-1193 / MetaMask: a previous eth_requestAccounts is still waiting.
-const REQUEST_ALREADY_PENDING = -32002;
+export const REQUEST_ALREADY_PENDING = -32002;
 export const WALLET_REQUEST_PENDING_ERROR =
   'A connection request is already waiting in your wallet. Open the extension to approve or reject it.';
 
