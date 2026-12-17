@@ -161,10 +161,15 @@ describe('deal edit: stop loss type', () => {
 
   it('mass edit offers the same switch when the deals share a type', () => {
     mount(
-      { dealCloseConditionSL: CloseConditionEnum.techInd, slPerc: '-3' },
+      {
+        dealCloseConditionSL: CloseConditionEnum.techInd,
+        slPerc: '-3',
+        moveSL: true,
+      },
       { mode: 'deal-mass-edit' }
     );
     expect(tabs()).toEqual(['Indicators', 'Percentage']);
+    expect(container.textContent).toContain('Move SL');
   });
 
   it('combo deals keep the locked notice and no selector', () => {
