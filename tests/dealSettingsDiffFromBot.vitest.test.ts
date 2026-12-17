@@ -57,6 +57,26 @@ describe('dealSettingsDiffFromBot', () => {
     expect(dealSettingsDiffFromBot(deal, bot)).toEqual(['dcaLevelsCap']);
   });
 
+  it('treats fields the deal never stored (null over GraphQL) as following the bot', () => {
+    const withExtras = {
+      ...bot,
+      closeDealType: 'closeByMarket',
+      pairPrioritization: 'alphabetical',
+    };
+    const deal = { ...bot, closeDealType: null, pairPrioritization: null };
+    expect(dealSettingsDiffFromBot(deal, withExtras)).toEqual([]);
+  });
+
+  it('ignores the prices a Risk:Reward deal computed at open', () => {
+    const rrBot = { ...bot, useRiskReward: true, fixedSlPrice: '', fixedTpPrice: '' };
+    const deal = { ...bot, fixedSlPrice: '43617', fixedTpPrice: '50503.8' };
+    expect(dealSettingsDiffFromBot(deal, rrBot)).toEqual([]);
+    expect(dealSettingsDiffFromBot(deal, { ...rrBot, useRiskReward: false })).toEqual([
+      'fixedSlPrice',
+      'fixedTpPrice',
+    ]);
+  });
+
   it('returns nothing without a bot', () => {
     expect(dealSettingsDiffFromBot({ ...bot }, undefined)).toEqual([]);
   });

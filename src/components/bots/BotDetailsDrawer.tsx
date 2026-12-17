@@ -2586,6 +2586,9 @@ const BotDetailsDrawerInner: React.FC<BotDetailsDrawerProps> = React.memo(
                   onClose={handleBackToBot}
                   trade={editingTrade}
                   botType={type}
+                  botSettings={
+                    bot.settings as unknown as Record<string, unknown>
+                  }
                   inline
                   chartSync={dealEditFeedsChart}
                 >

@@ -133,6 +133,12 @@ interface DealEditDrawerProps {
    * feed would clobber whatever the host page had plotted.
    */
   chartSync?: boolean;
+  /**
+   * Settings of the bot the deal(s) belong to, when the caller has them (the
+   * bot page). Deals from the bot page's queries carry no `dcaBot`, and the
+   * trading page's carry it as a one-element array.
+   */
+  botSettings?: Record<string, unknown> | undefined;
 }
 
 /**
@@ -166,7 +172,27 @@ const TerminalDealWebhookSection: React.FC<{ botId: string }> = ({
 };
 
 export const DealEditDrawerInner: React.FC<DealEditDrawerProps> = React.memo(
-  ({ children, onClose, trade, botType, inline = false, chartSync = false }) => {
+  ({
+    children,
+    onClose,
+    trade,
+    botType,
+    inline = false,
+    chartSync = false,
+    botSettings,
+  }) => {
+    // The bot's settings for one deal: its embedded `dcaBot` (an object or a
+    // one-element array, depending on the query), else what the caller passed.
+    const botSettingsOf = useCallback(
+      (t: DCADeals): Record<string, unknown> | undefined => {
+        const raw = t.dcaBot as unknown;
+        const embedded = (Array.isArray(raw) ? raw[0] : raw) as
+          | { settings?: Record<string, unknown> }
+          | undefined;
+        return embedded?.settings ?? botSettings;
+      },
+      [botSettings]
+    );
     const {
       formData,
       isFieldLocked,
@@ -297,8 +323,10 @@ export const DealEditDrawerInner: React.FC<DealEditDrawerProps> = React.memo(
         const dealKey = trade.map((t) => t._id).join('|');
         if (seededDealKeyRef.current === dealKey) return;
         seededDealKeyRef.current = dealKey;
-        const isSingle = trade.length === 1;
-        const combinedSettings = buildDealEditSeedSettings(trade);
+        const combinedSettings = buildDealEditSeedSettings(
+          trade,
+          botSettingsOf
+        );
         setFormData((prev) => {
           const clonedPrev = JSON.parse(JSON.stringify(prev)) as BotFormData;
           clonedPrev.exchangeUUID = trade[0].exchangeUUID;
@@ -318,13 +346,14 @@ export const DealEditDrawerInner: React.FC<DealEditDrawerProps> = React.memo(
               prev.type === BotTypesEnum.combo
                 ? BotTypesEnum.combo
                 : BotTypesEnum.dca,
-            // Mass edit: exactly what the drawer shows, so "changed" means
-            // changed by the user (pickMassEditChanges).
+            // Exactly what the drawer shows, so "changed" means changed by
+            // the user (pickMassEditChanges, mapFromDataToDealSettings). The
+            // bot's own values stay out: a deal value set back to the bot's
+            // would otherwise read as unchanged and never be sent.
             settings: {
               ...(clonedPrev.type === BotTypesEnum.combo
                 ? clonedPrev.combo
                 : clonedPrev.dca),
-              ...(isSingle ? trade[0].dcaBot?.settings : {}),
             },
           };
           clonedPrev.pair = trade.map((t) => t.symbol.symbol);
@@ -357,7 +386,7 @@ export const DealEditDrawerInner: React.FC<DealEditDrawerProps> = React.memo(
           getBalances(trade[0].exchangeUUID);
         }
       }
-    }, [trade, onClose, setFormData, getBalances]);
+    }, [trade, onClose, setFormData, getBalances, botSettingsOf]);
     const { bot, exchanges, exchangesLoading, currentExchange } =
       useBotFormQuery();
     const useRiskReward = useBotFormSelector('useRiskReward');
@@ -754,9 +783,7 @@ export const DealEditDrawerInner: React.FC<DealEditDrawerProps> = React.memo(
             t.settings.changed ||
             dealSettingsDiffFromBot(
               t.settings as unknown as Record<string, unknown>,
-              t.dcaBot?.settings as unknown as
-                | Record<string, unknown>
-                | undefined
+              botSettingsOf(t)
             ).length > 0
         )
       ) {
@@ -803,6 +830,7 @@ export const DealEditDrawerInner: React.FC<DealEditDrawerProps> = React.memo(
       resetLabel,
       handleResetToGlobal,
       isAnySettingChanged,
+      botSettingsOf,
     ]);
     const navigationContent = useMemo(
       () =>

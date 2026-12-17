@@ -99,7 +99,18 @@ export const dealSettingsDiffFromBot = (
     !bot['useSmartOrders'];
   const out: string[] = [];
   for (const k of Object.keys(deal)) {
+    // GraphQL returns every selected field, so a key the stored deal never
+    // had arrives as null. The engine fills those from the bot (deal settings
+    // spread over the bot's), so they follow it and are not a difference.
+    if (deal[k] === null || deal[k] === undefined) continue;
     if (INTERNAL_KEYS.has(k)) continue;
+    // Risk:Reward deals compute their own stop and target prices at open.
+    if (
+      (k === 'fixedSlPrice' || k === 'fixedTpPrice') &&
+      (deal['useRiskReward'] || bot['useRiskReward'])
+    ) {
+      continue;
+    }
     if (offOnBoth('useDca') && DCA_KEYS.includes(k)) continue;
     if (smartOffOnBoth && k === 'activeOrdersCount') continue;
     if (offOnBoth('useTp') && TP_KEYS.includes(k)) continue;

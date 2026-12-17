@@ -229,3 +229,51 @@ describe("buildCustomRowsFromScaledLadder", () => {
     ).toEqual([]);
   });
 });
+
+describe("deal edit seed: bot-level ATR/ADR spacing", () => {
+  const atrBot = {
+    scaleDcaType: "atr",
+    tpPerc: "3",
+    indicators: [
+      { uuid: "atr", type: "ATR", indicatorAction: "startDca", section: "dca" },
+      { uuid: "rsi", type: "RSI", indicatorAction: "closeDeal", section: "tp" },
+    ],
+  };
+
+  it("takes the spacing and its indicator from the bot the deal belongs to", () => {
+    const d = deal("BTC", scaled({ scaleDcaType: null, tpPerc: "2.5" }));
+    const seed = buildDealEditSeedSettings([d], () => atrBot) as Record<
+      string,
+      unknown
+    >;
+    expect(seed["scaleDcaType"]).toBe("atr");
+    expect(seed["indicators"]).toEqual([atrBot.indicators[0]]);
+    // The deal's own values still win.
+    expect(seed["tpPerc"]).toBe("2.5");
+  });
+
+  it("adds nothing for a bot spaced by percentage", () => {
+    const d = deal("BTC", scaled());
+    const seed = buildDealEditSeedSettings([d], () => ({
+      ...atrBot,
+      scaleDcaType: "percentage",
+    })) as Record<string, unknown>;
+    expect(seed["scaleDcaType"]).toBeUndefined();
+    expect(seed["indicators"]).toBeUndefined();
+  });
+
+  it("takes Risk:Reward from the bot when the deal stores none", () => {
+    const d = deal("BTC", scaled({ useRiskReward: null }));
+    const seed = buildDealEditSeedSettings([d], () => ({
+      useRiskReward: true,
+      riskUseTpRatio: true,
+    })) as Record<string, unknown>;
+    expect(seed["useRiskReward"]).toBe(true);
+    expect(seed["riskUseTpRatio"]).toBe(true);
+    const own = buildDealEditSeedSettings(
+      [deal("BTC", scaled({ useRiskReward: false }))],
+      () => ({ useRiskReward: true })
+    ) as Record<string, unknown>;
+    expect(own["useRiskReward"]).toBe(false);
+  });
+});

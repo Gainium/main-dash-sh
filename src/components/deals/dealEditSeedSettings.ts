@@ -10,7 +10,47 @@ import type { DCADeals } from '@/types';
  * reason as its sibling `dealEditSettingsDiff.ts` — so it can be driven
  * directly by a test with a real deal payload. Nothing here is React.
  */
-export const buildDealEditSeedSettings = (trade: DCADeals[]) => {
+type BotSettingsOf = (deal: DCADeals) => Record<string, unknown> | undefined;
+
+/**
+ * Bot settings a deal usually does not store but the engine applies to it
+ * (deal settings are spread over the bot's): the ATR/ADR spacing of DCA
+ * levels with the indicator it is measured with, and Risk:Reward. The deal's
+ * own value wins when it has one.
+ */
+const botLevelFill = (
+  deal: DCADeals,
+  botSettingsOf: BotSettingsOf | undefined
+): Record<string, unknown> => {
+  const bot = botSettingsOf?.(deal);
+  const own = deal.settings as unknown as Record<string, unknown> | undefined;
+  const fill: Record<string, unknown> = {};
+  for (const key of ['useRiskReward', 'riskUseTpRatio']) {
+    if ((own?.[key] ?? null) === null && bot?.[key] !== undefined) {
+      fill[key] = bot[key];
+    }
+  }
+  const scale = own?.['scaleDcaType'] ?? bot?.['scaleDcaType'];
+  if (scale !== 'atr' && scale !== 'adr') {
+    return fill;
+  }
+  fill['scaleDcaType'] = scale;
+  const ownIndicators = own?.['indicators'];
+  if (!Array.isArray(ownIndicators) || ownIndicators.length === 0) {
+    const botIndicators = bot?.['indicators'];
+    fill['indicators'] = Array.isArray(botIndicators)
+      ? botIndicators.filter(
+          (i: { indicatorAction?: string }) => i?.indicatorAction === 'startDca'
+        )
+      : [];
+  }
+  return fill;
+};
+
+export const buildDealEditSeedSettings = (
+  trade: DCADeals[],
+  botSettingsOf?: BotSettingsOf
+) => {
   if (trade.length > 1) {
     return buildMassEditSeedSettings(trade);
   }
@@ -42,6 +82,7 @@ export const buildDealEditSeedSettings = (trade: DCADeals[]) => {
     // silently shrink every surviving take-profit. They must stay in
     // the payload and be presented as spent instead.
     tpSlTargetFilled: deal.tpSlTargetFilled ?? [],
+    ...botLevelFill(deal, botSettingsOf),
   };
 };
 
