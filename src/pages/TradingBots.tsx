@@ -1,4 +1,5 @@
 import { dcaDealToOpenTrade } from '@/lib/utils/dcaDealToOpenTrade';
+import type { DataTableViewMode } from '@/stores/tablePreferencesStore';
 import { useReportingCurrency } from '@/hooks/useReportingCurrency';
 import { durationTextToDays } from '@/lib/utils/durationText';
 import { useAccountTimeZone } from '@/hooks/useAccountTimeZone';
@@ -328,9 +329,8 @@ const TradingBots: React.FC = () => {
     BotTypesEnum.dca,
     (bot) => bot.id
   );
-  const [currentViewMode, setCurrentViewMode] = useState<'table' | 'cards'>(
-    'cards'
-  );
+  const [currentViewMode, setCurrentViewMode] =
+    useState<DataTableViewMode>('cards');
 
   // Exchange data for bot value calculations
   const [userExchanges, setUserExchanges] = useState<ExchangeInUser[]>([]);

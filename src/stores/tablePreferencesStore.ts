@@ -21,7 +21,7 @@ export interface TablePreferences {
     pageSize: number;
     pageIndex: number;
   };
-  viewMode?: 'table' | 'cards';
+  viewMode?: DataTableViewMode;
   sorting?: SortingState;
   columnFilters?: ColumnFiltersState;
   /** Free-text search box value. Persisted alongside columnFilters so the
@@ -35,6 +35,9 @@ export interface TablePreferences {
    *  Consumers read/write via `useTableCustomState(tableId, key, default)`. */
   customState?: Record<string, unknown>;
 }
+
+/** How a DataTable shows its rows. */
+export type DataTableViewMode = 'table' | 'cards' | 'timeline';
 
 // Store state interface
 interface TablePreferencesState {
@@ -59,7 +62,7 @@ interface TablePreferencesState {
     tableId: string,
     pagination: { pageSize: number; pageIndex: number }
   ) => void;
-  setViewMode: (tableId: string, viewMode: 'table' | 'cards') => void;
+  setViewMode: (tableId: string, viewMode: DataTableViewMode) => void;
   setSorting: (tableId: string, sorting: SortingState) => void;
   setColumnFilters: (
     tableId: string,
@@ -150,7 +153,7 @@ export const useTablePreferencesStore = create<TablePreferencesState>()(
         }));
       },
 
-      setViewMode: (tableId: string, viewMode: 'table' | 'cards') => {
+      setViewMode: (tableId: string, viewMode: DataTableViewMode) => {
         set((state) => ({
           preferences: {
             ...state.preferences,
@@ -302,7 +305,7 @@ export const useTablePreferences = (
   defaultColumnOrder: string[],
   defaultColumnVisibility: VisibilityState,
   defaultPageSize: number,
-  defaultViewMode: 'table' | 'cards',
+  defaultViewMode: DataTableViewMode,
   defaultPinnedColumns?: { left: string[]; right: string[] },
   defaultSorting?: SortingState,
   defaultColumnFilters?: ColumnFiltersState
@@ -417,7 +420,7 @@ export const useTablePreferences = (
         setPinnedColumns(tableId, pinned),
       setPagination: (pagination: { pageSize: number; pageIndex: number }) =>
         setPagination(tableId, pagination),
-      setViewMode: (mode: 'table' | 'cards') => setViewMode(tableId, mode),
+      setViewMode: (mode: DataTableViewMode) => setViewMode(tableId, mode),
       setSorting: (sorting: SortingState) => setSorting(tableId, sorting),
       setColumnFilters: (filters: ColumnFiltersState) =>
         setColumnFilters(tableId, filters),

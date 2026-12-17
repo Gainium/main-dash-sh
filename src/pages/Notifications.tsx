@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/select';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Timeline, type TimelineItem } from '@/components/ui/timeline';
+import { withDaySeparators } from '@/components/ui/timelineDays';
 import { useNotifications } from '@/hooks/useNotifications';
 import type { BotMessageView } from '@/lib/api/GraphQLQueries-bot-queries';
 import { toast } from '@/lib/toast';
@@ -92,14 +93,6 @@ const feedIcon = (feed: NotificationType) => {
   }
 };
 
-const dayKey = (time: number) =>
-  new Date(time).toLocaleDateString(undefined, {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  });
-
 const Notifications: React.FC = () => {
   const navigate = useNavigate();
   const [feed, setFeed] = useState<Feed>('bot');
@@ -140,17 +133,6 @@ const Notifications: React.FC = () => {
   const total = totals[feed] ?? 0;
   const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const unreadOnPage = notifications.filter((n) => !n.isRead);
-
-  const grouped = useMemo(() => {
-    const groups: { day: string; items: UnifiedNotification[] }[] = [];
-    for (const n of notifications) {
-      const day = dayKey(n.time);
-      const last = groups[groups.length - 1];
-      if (last && last.day === day) last.items.push(n);
-      else groups.push({ day, items: [n] });
-    }
-    return groups;
-  }, [notifications]);
 
   const handleMarkRead = useCallback(
     async (n: UnifiedNotification) => {
@@ -203,15 +185,10 @@ const Notifications: React.FC = () => {
   // Same Timeline the bell panel uses, so the page reads as the panel's
   // history rather than a different component.
   const timelineItems = useMemo<TimelineItem[]>(() => {
-    const items: TimelineItem[] = [];
-    for (const { day, items: dayItems } of grouped) {
-      items.push({
-        id: `day-${day}`,
-        title: day,
-        isDaySeparator: true,
-        variant: 'default',
-      } as TimelineItem & { isDaySeparator: boolean });
-      for (const n of dayItems) {
+    return withDaySeparators(
+      notifications,
+      (n) => n.time,
+      (n) => {
         const isBot = n.notificationType === 'bot';
         const clickable =
           !!n.url || (isBot && (!!botUrlFor(n) || !!n.terminal));
@@ -286,11 +263,10 @@ const Notifications: React.FC = () => {
           ...(n.isRead ? { className: 'opacity-75 hover:opacity-90' } : {}),
         };
         if (clickable) item.onClick = () => openNotification(n);
-        items.push(item);
+        return item;
       }
-    }
-    return items;
-  }, [grouped, markingIds, handleMarkRead, openNotification, botFilter]);
+    );
+  }, [notifications, markingIds, handleMarkRead, openNotification, botFilter]);
 
   const pageActions =
     unreadOnPage.length > 0 ? (
@@ -402,9 +378,7 @@ const Notifications: React.FC = () => {
                 </button>
               </Badge>
             )}
-            <span className="text-xs">
-              Read messages are kept for 90 days.
-            </span>
+            <span className="text-xs">Read messages are kept for 90 days.</span>
           </div>
         )}
 
@@ -424,7 +398,9 @@ const Notifications: React.FC = () => {
         ) : notifications.length === 0 ? (
           <div className="text-center py-xl">
             <Bell className="mx-auto h-10 w-10 text-muted-foreground mb-md" />
-            <h3 className="text-lg font-medium mb-xs">No notifications found</h3>
+            <h3 className="text-lg font-medium mb-xs">
+              No notifications found
+            </h3>
             <p className="text-sm text-muted-foreground">
               {isBotFeed && hasBotFilters
                 ? 'Try a different search or filter.'

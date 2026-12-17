@@ -1,8 +1,5 @@
 import { SHORTCUT_IDS } from '@/config/shortcuts';
-import {
-  formatUnreadCount,
-  useNotifications,
-} from '@/hooks/useNotifications';
+import { formatUnreadCount, useNotifications } from '@/hooks/useNotifications';
 import { showShortcutHint } from '@/lib/shortcutHints';
 import { toast } from '@/lib/toast';
 import {
@@ -43,6 +40,7 @@ import { Input } from '../ui/input';
 import { ScrollArea } from '../ui/scroll-area';
 import { Tabs, TabsList, TabsTrigger } from '../ui/tabs';
 import { Timeline, type TimelineItem } from '../ui/timeline';
+import { withDaySeparators } from '../ui/timelineDays';
 import { botUrlFor } from './botUrl';
 import { canMarkSingleRead } from './markRead';
 import { NotificationMarket } from './NotificationMarket';
@@ -375,41 +373,11 @@ const NotificationPanel: React.FC = () => {
     []
   );
 
-  // Group notifications by day for day separators
-  const groupedByDay = useMemo(() => {
-    const groups: Record<string, typeof notifications> = {};
-    notifications.forEach((notification) => {
-      const createdAt = new Date(notification.time);
-      const dayKey = createdAt.toLocaleDateString(undefined, {
-        weekday: 'short',
-        month: 'short',
-        day: 'numeric',
-      });
-      if (!groups[dayKey]) {
-        groups[dayKey] = [];
-      }
-      groups[dayKey].push(notification);
-    });
-    return Object.entries(groups).map(([day, notifs]) => ({
-      day,
-      notifications: notifs,
-    }));
-  }, [notifications]);
-
   const timelineItems = useMemo<TimelineItem[]>(() => {
-    const items: TimelineItem[] = [];
-
-    groupedByDay.forEach((dayGroup, _dayIndex) => {
-      // Add day separator as a timeline item
-      items.push({
-        id: `day-separator-${dayGroup.day}`,
-        title: dayGroup.day,
-        isDaySeparator: true,
-        variant: 'default',
-      } as TimelineItem & { isDaySeparator: boolean });
-
-      // Add notifications for this day
-      dayGroup.notifications.forEach((notification) => {
+    return withDaySeparators(
+      notifications,
+      (notification) => notification.time,
+      (notification) => {
         const unified = toUnifiedNotification(notification);
         const createdAt = new Date(notification.time);
         const formattedTime = createdAt.toLocaleTimeString(undefined, {
@@ -510,13 +478,11 @@ const NotificationPanel: React.FC = () => {
           timelineItem.onClick = onClick;
         }
 
-        items.push(timelineItem);
-      });
-    });
-
-    return items;
+        return timelineItem;
+      }
+    );
   }, [
-    groupedByDay,
+    notifications,
     markingReadIds,
     handleNotificationClick,
     handleSingleMarkAsRead,

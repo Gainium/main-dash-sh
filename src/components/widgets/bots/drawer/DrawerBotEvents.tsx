@@ -517,6 +517,7 @@ export const DrawerBotEvents: React.FC<DrawerBotEventsProps> = ({
             isLoading={eventsLoading}
             isFiltered={isFiltered}
             onLoadMore={handleLoadMore}
+            tableId={deal ? 'deal-event-feed' : 'bot-event-feed'}
           />
         </div>
       </div>

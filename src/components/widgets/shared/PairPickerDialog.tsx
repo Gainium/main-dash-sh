@@ -41,7 +41,10 @@ import {
 import { Switch } from '@/components/ui/switch';
 import { InfoIcon, Tooltip } from '@/components/ui/tooltip';
 import type { AssetClass } from '@/hooks/useTradingPairs';
-import { useTablePreferencesStore } from '@/stores/tablePreferencesStore';
+import {
+  type DataTableViewMode,
+  useTablePreferencesStore,
+} from '@/stores/tablePreferencesStore';
 import {
   formatMinOrder,
   isDatedContract,
@@ -660,7 +663,7 @@ export const PairPickerDialog: React.FC<PairPickerDialogProps> = ({
   );
   const [filteredRows, setFilteredRows] = useState<PairPickerRow[]>([]);
   const [pageRows, setPageRows] = useState<PairPickerRow[]>([]);
-  const [viewMode, setViewMode] = useState<'table' | 'cards'>(
+  const [viewMode, setViewMode] = useState<DataTableViewMode>(
     () =>
       useTablePreferencesStore.getState().preferences[PAIR_PICKER_TABLE_ID]
         ?.viewMode ?? 'cards'

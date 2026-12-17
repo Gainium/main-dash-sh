@@ -1,20 +1,22 @@
 /**
- * The list body of an events-style feed — the bot Events widget, and the
- * Signal Bot's signal history: a timeline below 500px of widget width, a
- * Time / Event / Pair / Order-deal / Description table from 500px (the id
- * column from 800px), "Load more" pinned at the bottom, and the empty state.
- * Lay it out inside an `@container` so the breakpoints follow the widget.
+ * The list body of an events-style feed — the bot and deal Events widgets,
+ * and the Signal Bot's signal history: a DataTable with a Time / Event / Pair /
+ * Order-deal / Description table view and a timeline view, "Load more" pinned
+ * at the bottom, and the empty state. Until the user picks a view, a feed
+ * narrower than 500px (a drawer, a phone) opens on the timeline.
  *
  * Callers map their rows to {@link EventFeedRow}; everything visual lives here
  * so both feeds look and behave the same.
  */
+import type { ColumnDef } from '@tanstack/react-table';
 import { Clock, Copy, Eye, Filter } from 'lucide-react';
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 
 import { copyToClipboard } from '@/lib/webhookUtils';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 import type { EventVariant } from '@/lib/botEventTaxonomy';
+import { useContainerWidth } from '@/hooks/useContainerWidth';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -25,11 +27,14 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Timeline, type TimelineItem } from '@/components/ui/timeline';
+import {
+  DataTable,
+  type DataTableTimelineView,
+} from '@/components/ui/data-table/data-table';
+import type { TimelineItem } from '@/components/ui/timeline';
 import CoinPair from '../../shared/CoinPair';
 import {
   VARIANT_TEXT,
-  formatEventDateLabel,
   formatEventDateTime,
   formatEventTime,
   formatEventTimeLabel,
@@ -159,6 +164,8 @@ export interface EventFeedProps {
   noun?: string;
   /** Empty state text when nothing is filtered. */
   emptyHint?: string;
+  /** Saves this feed's view (table or timeline) and columns. */
+  tableId?: string;
 }
 
 /** The feed's count line: "12 events" / "3 signals match". */
@@ -174,6 +181,152 @@ export const EventFeedCount: React.FC<{
   </div>
 );
 
+const toTimelineItem = (row: EventFeedRow): TimelineItem => {
+  const Icon = row.icon;
+  const badge =
+    row.symbol || row.ids?.length ? (
+      <div className="flex items-center gap-1">
+        {row.symbol && (
+          <CoinPair
+            pair={row.symbol}
+            iconSize="sm"
+            layout="horizontal"
+            showText
+          />
+        )}
+        {row.ids?.[0] ? (
+          <CopyableId id={row.ids[0].id} label={row.ids[0].label} />
+        ) : null}
+      </div>
+    ) : undefined;
+  const time = formatEventTimeLabel(row.created);
+  return {
+    id: row.id,
+    title: row.title,
+    content:
+      row.description || row.note ? (
+        <div data-testid={row.testId}>
+          {row.description ? (
+            <ExpandableMessage text={row.description} />
+          ) : null}
+          {row.note}
+        </div>
+      ) : undefined,
+    timestamp: formatEventTime(row.created),
+    icon: <Icon className="h-full w-full" />,
+    variant: row.variant,
+    badge,
+    metadata: row.details ? (
+      <EventDetailsDialog title={row.details.title}>
+        {row.details.content}
+      </EventDetailsDialog>
+    ) : undefined,
+    ...(row.muted ? { className: 'opacity-70' } : {}),
+    ...(time ? { time } : {}),
+    ...(row.label ? { label: row.label } : {}),
+  };
+};
+
+/** Feeds narrower than this open on the timeline. */
+const NARROW_FEED = 500;
+
+const TIMELINE_VIEW: DataTableTimelineView<EventFeedRow> = {
+  item: toTimelineItem,
+  time: (row) => row.created,
+};
+
+const COLUMNS: ColumnDef<EventFeedRow>[] = [
+  {
+    id: 'time',
+    header: 'Time',
+    size: 150,
+    cell: ({ row }) => (
+      <span
+        className={cn(
+          'whitespace-nowrap text-xs tabular-nums text-muted-foreground',
+          row.original.muted && 'opacity-70'
+        )}
+        data-testid={row.original.testId}
+      >
+        {formatEventDateTime(row.original.created)}
+      </span>
+    ),
+  },
+  {
+    id: 'event',
+    header: 'Event',
+    size: 180,
+    cell: ({ row }) => {
+      const r = row.original;
+      const Icon = r.icon;
+      return (
+        <div className={cn(r.muted && 'opacity-70')}>
+          <div className="flex items-center gap-1">
+            <Icon
+              className={cn('h-3.5 w-3.5 shrink-0', VARIANT_TEXT[r.variant])}
+            />
+            <span className="truncate">{r.title}</span>
+          </div>
+          {r.label && (
+            <div className={cn('text-xs', VARIANT_TEXT[r.variant])}>
+              {r.label}
+            </div>
+          )}
+        </div>
+      );
+    },
+  },
+  {
+    id: 'pair',
+    header: 'Pair',
+    size: 140,
+    cell: ({ row }) =>
+      row.original.symbol ? (
+        <CoinPair
+          pair={row.original.symbol}
+          iconSize="sm"
+          layout="horizontal"
+          showText
+        />
+      ) : null,
+  },
+  {
+    id: 'ids',
+    header: 'Order / deal',
+    size: 150,
+    cell: ({ row }) => (
+      <div className="flex flex-col items-start gap-1">
+        {(row.original.ids ?? []).map((ref) => (
+          <CopyableId
+            key={`${ref.label}-${ref.id}`}
+            id={ref.id}
+            label={ref.label}
+          />
+        ))}
+      </div>
+    ),
+  },
+  {
+    id: 'description',
+    header: 'Description',
+    size: 360,
+    cell: ({ row }) => {
+      const r = row.original;
+      return (
+        <div className={cn('whitespace-normal', r.muted && 'opacity-70')}>
+          {r.description ? <ExpandableMessage text={r.description} /> : null}
+          {r.note}
+          {r.details ? (
+            <EventDetailsDialog title={r.details.title}>
+              {r.details.content}
+            </EventDetailsDialog>
+          ) : null}
+        </div>
+      );
+    },
+  },
+];
+
 export const EventFeed: React.FC<EventFeedProps> = ({
   rows,
   total,
@@ -182,8 +335,9 @@ export const EventFeed: React.FC<EventFeedProps> = ({
   onLoadMore,
   noun = 'events',
   emptyHint = 'Events will appear here as they occur.',
+  tableId = 'bot-event-feed',
 }) => {
-  if (rows.length === 0) {
+  const emptyContent = useMemo(() => {
     const EmptyIcon = isFiltered ? Filter : Clock;
     return (
       <div className="text-center py-8 text-muted-foreground">
@@ -196,154 +350,38 @@ export const EventFeed: React.FC<EventFeedProps> = ({
         </p>
       </div>
     );
-  }
-
-  const timelineItems: TimelineItem[] = rows.map((row) => {
-    const Icon = row.icon;
-    const badge =
-      row.symbol || row.ids?.length ? (
-        <div className="flex items-center gap-1">
-          {row.symbol && (
-            <CoinPair
-              pair={row.symbol}
-              iconSize="sm"
-              layout="horizontal"
-              showText
-            />
-          )}
-          {row.ids?.[0] ? (
-            <CopyableId id={row.ids[0].id} label={row.ids[0].label} />
-          ) : null}
-        </div>
-      ) : undefined;
-    const date = formatEventDateLabel(row.created);
-    const time = formatEventTimeLabel(row.created);
-    return {
-      id: row.id,
-      title: row.title,
-      content:
-        row.description || row.note ? (
-          <div>
-            {row.description ? (
-              <ExpandableMessage text={row.description} />
-            ) : null}
-            {row.note}
-          </div>
-        ) : undefined,
-      timestamp: formatEventTime(row.created),
-      icon: <Icon className="h-full w-full" />,
-      variant: row.variant,
-      badge,
-      metadata: row.details ? (
-        <EventDetailsDialog title={row.details.title}>
-          {row.details.content}
-        </EventDetailsDialog>
-      ) : undefined,
-      ...(row.muted ? { className: 'opacity-70' } : {}),
-      ...(date ? { date } : {}),
-      ...(time ? { time } : {}),
-      ...(row.label ? { label: row.label } : {}),
-    };
-  });
+  }, [isFiltered, noun, emptyHint]);
   const canLoadMore = rows.length < total;
+  // Measured before the table mounts, so it opens in its view instead of
+  // switching after the first paint.
+  const [boxRef, boxWidth] = useContainerWidth();
 
   return (
     <div className="flex h-full flex-col overflow-hidden">
-      <div className="relative min-h-0 flex-1">
-        <div className="h-full overflow-y-auto pr-2 scrollbar-thin scrollbar-thumb-muted scrollbar-track-transparent">
-          <Timeline items={timelineItems} className="py-2 @[500px]:hidden" />
-          <table className="hidden w-full table-fixed border-collapse text-sm @[500px]:table">
-            <colgroup>
-              <col className="w-36" />
-              <col className="w-32" />
-              <col className="w-32" />
-              <col className="hidden w-36 @[800px]:table-column" />
-              <col />
-            </colgroup>
-            <thead className="sticky top-0 z-[1] bg-background">
-              <tr className="border-b border-border text-left text-xs text-muted-foreground">
-                <th className="px-2 py-2 font-medium">Time</th>
-                <th className="px-2 py-2 font-medium">Event</th>
-                <th className="px-2 py-2 font-medium">Pair</th>
-                <th className="hidden px-2 py-2 font-medium @[800px]:table-cell">
-                  Order / deal
-                </th>
-                <th className="px-2 py-2 font-medium">Description</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => {
-                const Icon = row.icon;
-                return (
-                  <tr
-                    key={row.id}
-                    data-testid={row.testId}
-                    className={cn(
-                      'border-b border-border/50 align-top',
-                      row.muted && 'opacity-70'
-                    )}
-                  >
-                    <td className="whitespace-nowrap px-2 py-2 text-xs tabular-nums text-muted-foreground">
-                      {formatEventDateTime(row.created)}
-                    </td>
-                    <td className="px-2 py-2">
-                      <div className="flex items-center gap-1">
-                        <Icon
-                          className={cn(
-                            'h-3.5 w-3.5 shrink-0',
-                            VARIANT_TEXT[row.variant]
-                          )}
-                        />
-                        <span className="truncate">{row.title}</span>
-                      </div>
-                      {row.label && (
-                        <div className={cn('text-xs', VARIANT_TEXT[row.variant])}>
-                          {row.label}
-                        </div>
-                      )}
-                    </td>
-                    <td className="px-2 py-2">
-                      {row.symbol ? (
-                        <CoinPair
-                          pair={row.symbol}
-                          iconSize="sm"
-                          layout="horizontal"
-                          showText
-                        />
-                      ) : (
-                        <span className="text-muted-foreground">—</span>
-                      )}
-                    </td>
-                    <td className="hidden px-2 py-2 @[800px]:table-cell">
-                      <div className="flex flex-col items-start gap-1">
-                        {(row.ids ?? []).map((ref) => (
-                          <CopyableId
-                            key={`${ref.label}-${ref.id}`}
-                            id={ref.id}
-                            label={ref.label}
-                          />
-                        ))}
-                      </div>
-                    </td>
-                    <td className="px-2 py-2">
-                      {row.description ? (
-                        <ExpandableMessage text={row.description} />
-                      ) : null}
-                      {row.note}
-                      {row.details ? (
-                        <EventDetailsDialog title={row.details.title}>
-                          {row.details.content}
-                        </EventDetailsDialog>
-                      ) : null}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-        {/* Fade indicator for scrollable content */}
-        <div className="absolute bottom-0 left-0 right-0 h-4 bg-linear-to-t from-background to-transparent pointer-events-none" />
+      <div ref={boxRef} className="min-h-0 flex-1">
+        {boxWidth > 0 && (
+          <DataTable<EventFeedRow, unknown>
+            tableId={tableId}
+            columns={COLUMNS}
+            data={rows}
+            getRowId={(row) => row.id}
+            // The server filters and pages the feed; the table holds only the
+            // rows loaded so far, so it neither sorts, searches nor exports.
+            enableSorting={false}
+            enableGlobalFilter={false}
+            enableColumnFilters={false}
+            enableColumnReordering={false}
+            enableGrouping={false}
+            enableExport={false}
+            enableUrlSync={false}
+            showPagination={false}
+            timelineView={TIMELINE_VIEW}
+            defaultView={boxWidth < NARROW_FEED ? 'timeline' : 'table'}
+            emptyContent={emptyContent}
+            emptyReplacesBody
+            className="h-full"
+          />
+        )}
       </div>
       {/* Load more pinned at the bottom of the list, always visible */}
       {canLoadMore && (
@@ -355,9 +393,7 @@ export const EventFeed: React.FC<EventFeedProps> = ({
             disabled={isLoading}
             className="text-xs"
           >
-            {isLoading
-              ? 'Loading…'
-              : `Load more (${rows.length} of ${total})`}
+            {isLoading ? 'Loading…' : `Load more (${rows.length} of ${total})`}
           </Button>
         </div>
       )}

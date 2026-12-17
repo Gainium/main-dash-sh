@@ -18,9 +18,13 @@ import {
   ExchangeChip,
   StrategyChip,
 } from '@/components/ui/chip';
-import { DataTable } from '@/components/ui/data-table/data-table';
+import {
+  DataTable,
+  type DataTableTimelineView,
+} from '@/components/ui/data-table/data-table';
 import { DateInput } from '@/components/ui/date-input';
 import EmptyState from '@/components/ui/empty-state';
+import type { TimelineItem } from '@/components/ui/timeline';
 import CoinPair from '@/components/widgets/shared/CoinPair';
 import { useAccountTimeZone } from '@/hooks/useAccountTimeZone';
 import { useGraphQL } from '@/hooks/useGraphQL';
@@ -535,6 +539,111 @@ export const OrderTimeline: React.FC<OrderTimelineProps> = ({
     [timeZone, privacyMode, quoteToUsd, usdFooter],
   );
 
+  // Timeline view: one item per fill, the trade on the card and the bot
+  // under it.
+  const timelineView = useMemo<DataTableTimelineView<OrderTimelineRow>>(
+    () => ({
+      time: (r) => r.time,
+      timeZone,
+      item: (r): TimelineItem => {
+        const time = new Date(r.time).toLocaleTimeString(undefined, {
+          timeZone,
+          hour: '2-digit',
+          minute: '2-digit',
+        });
+        const fee =
+          r.feeQuote !== null ? (
+            <OrderFee order={r} />
+          ) : r.fee !== null ? (
+            <span>
+              {formatAssetAmount(r.fee)} {r.feeAsset ?? ''}
+            </span>
+          ) : null;
+        return {
+          id: r.id,
+          title: `${ROLE_LABEL[r.typeOrder] ?? r.typeOrder}${r.partial ? ' · partial' : ''}`,
+          timestamp: time,
+          time,
+          variant: r.side === 'BUY' ? 'success' : 'error',
+          badge: (
+            <div className="flex items-center gap-xs">
+              <BuySellChip side={r.side} size="sm" showIcon={true} />
+              <CoinPair
+                baseAsset={r.baseAsset}
+                quoteAsset={r.quoteAsset}
+                iconSize="sm"
+                showText={true}
+                textVariant="symbol"
+                layout="horizontal"
+              />
+            </div>
+          ),
+          content: (
+            <div className="flex flex-wrap items-center gap-x-sm text-xs text-muted-foreground">
+              <span className="text-foreground">
+                {hide(formatAssetAmount(r.qty))} {r.baseAsset}
+              </span>
+              <span>
+                @ {formatPairPrice(r.price)} {r.quoteAsset}
+              </span>
+              <span>
+                ={' '}
+                {hide(
+                  r.value.toLocaleString('en-US', {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  }),
+                )}{' '}
+                {r.quoteAsset}
+              </span>
+              {fee && !privacyMode ? (
+                <span className="flex items-center gap-xs">Fee {fee}</span>
+              ) : null}
+              {r.slippageBps !== null && !privacyMode ? (
+                <span className="flex items-center gap-xs">
+                  Slippage <OrderSlippage order={r} />
+                </span>
+              ) : null}
+            </div>
+          ),
+          metadata: (
+            <>
+              {r.botKind ? (
+                <BotTypeChip
+                  botType={CHIP_TYPE[r.botKind]}
+                  size="xs"
+                  chipStyle="solid"
+                  {...(r.botKind === 'signal' && { label: 'Signal' })}
+                />
+              ) : null}
+              {r.botName ? (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    window.open(timelineBotRoute(r), '_blank');
+                  }}
+                  className="flex min-w-0 items-center gap-xs text-xs text-muted-foreground hover:text-foreground"
+                  title="Open in new tab"
+                >
+                  <span className="truncate">{r.botName}</span>
+                  <ExternalLink className="h-3 w-3 shrink-0" />
+                </button>
+              ) : null}
+              <ExchangeChip
+                exchangeId={r.exchangeUUID}
+                size="sm"
+                chipStyle="soft"
+              />
+            </>
+          ),
+        };
+      },
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [timeZone, privacyMode],
+  );
+
   const firstLoad = loading && rows.length === 0;
 
   const controls = (
@@ -580,6 +689,7 @@ export const OrderTimeline: React.FC<OrderTimelineProps> = ({
             enableColumnReordering={false}
             enableGrouping={false}
             enableCardView={false}
+            timelineView={timelineView}
             showPagination={false}
             firstToolbarActions={controls}
             onExport={runExport}

@@ -53,6 +53,7 @@ import {
   EyeOff,
   Filter,
   Grid2x2,
+  GitCommitVertical,
   GripVertical,
   Menu,
   Minus,
@@ -76,6 +77,8 @@ import React, {
   useState,
 } from 'react';
 import { ColumnTotalToggle, DataTableFooter } from './data-table-footer';
+import { Timeline, type TimelineItem } from '../timeline';
+import { withDaySeparators } from '../timelineDays';
 import { singleFilters } from '../../../lib/botList/serverFilters';
 import { downloadCsv } from './exportCsv';
 import { usePinnedHeaderOnPageScroll } from './usePinnedHeaderOnPageScroll';
@@ -93,7 +96,10 @@ import { useAccountTimeZone } from '@/hooks/useAccountTimeZone';
 import { useContainerWidth } from '@/hooks/useContainerWidth';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useRenderLoopTripwire } from '@/hooks/useRenderLoopTripwire';
-import { useTablePreferences } from '../../../stores/tablePreferencesStore';
+import {
+  type DataTableViewMode,
+  useTablePreferences,
+} from '../../../stores/tablePreferencesStore';
 import { Badge } from '../badge';
 import { Button } from '../button';
 import { Card } from '../card';
@@ -1058,6 +1064,24 @@ const ColumnResizeHandle: React.FC<ColumnResizeHandleProps> = ({
 };
 
 // Main DataTable component props
+export interface DataTableTimelineView<TData> {
+  /** The row as a timeline item. */
+  item: (row: TData) => TimelineItem;
+  /** When the row happened; adds day separators. */
+  time?: (row: TData) => number | string | Date;
+  /** Zone the separators' days are in (default: the browser's). */
+  timeZone?: string;
+}
+
+const VIEW_META: Record<
+  DataTableViewMode,
+  { label: string; icon: React.ComponentType<{ className?: string }> }
+> = {
+  table: { label: 'Table', icon: Rows3 },
+  cards: { label: 'Cards', icon: Grid2x2 },
+  timeline: { label: 'Timeline', icon: GitCommitVertical },
+};
+
 interface DataTableProps<TData, TValue> {
   tableId: string; // Unique identifier for persisting preferences
   columns: ColumnDef<TData, TValue>[];
@@ -1150,13 +1174,20 @@ interface DataTableProps<TData, TValue> {
    * `firstToolbarActions` when space runs out (it normally overflows first).
    */
   prioritizeViewToggle?: boolean;
-  defaultView?: 'table' | 'cards';
+  defaultView?: DataTableViewMode;
   /**
    * View a phone-width screen (< 768 px) opens in, in place of `defaultView`,
    * until the user picks one with the toggle. Lets a wide table start as cards
    * on a phone and stay a table on desktop.
    */
-  mobileDefaultView?: 'table' | 'cards';
+  mobileDefaultView?: DataTableViewMode;
+  /**
+   * Offers a timeline view of the rows (the view toggle gains "Timeline").
+   * Rows render as timeline items in the table's current order, filtering
+   * and paging, with a day separator wherever the day changes when `time`
+   * is given. A row without its own `onClick` opens `onRowClick`.
+   */
+  timelineView?: DataTableTimelineView<TData>;
   /**
    * Component used to render each row in card view.
    *
@@ -1237,7 +1268,7 @@ interface DataTableProps<TData, TValue> {
     }[];
   };
   // View mode change callback
-  onViewModeChange?: (viewMode: 'table' | 'cards') => void;
+  onViewModeChange?: (viewMode: DataTableViewMode) => void;
   // Column filters visibility change callback
   onColumnFiltersVisibilityChange?: (visible: boolean) => void;
   // Quick filters configuration
@@ -1394,10 +1425,10 @@ interface ToolbarButtonRowProps<TData> {
   enableColumnResizing: boolean;
   enableColumnVisibility: boolean;
   enableExport: boolean;
-  enableCardView: boolean;
+  viewModes: DataTableViewMode[];
   enableQuickFilterBar: boolean;
-  viewMode: 'table' | 'cards';
-  setViewMode: (mode: 'table' | 'cards') => void;
+  viewMode: DataTableViewMode;
+  setViewMode: (mode: DataTableViewMode) => void;
   showColumnFilters: boolean;
   setShowColumnFilters: (show: boolean) => void;
   showQuickFilters: boolean;
@@ -1438,7 +1469,7 @@ function ToolbarButtonRow<TData>({
   enableColumnResizing,
   enableColumnVisibility,
   enableExport,
-  enableCardView,
+  viewModes,
   enableQuickFilterBar,
   viewMode,
   setViewMode,
@@ -1504,7 +1535,7 @@ function ToolbarButtonRow<TData>({
     const showFilter =
       enableQuickFilterBar ||
       (enableColumnFilters && viewMode === 'table') ||
-      (!!quickFilters && viewMode === 'cards');
+      (!!quickFilters && viewMode !== 'table');
     if (showFilter) {
       const activeFilterCount = countActiveFilters(columnFilters);
       const isFilterActive =
@@ -1745,66 +1776,92 @@ function ToolbarButtonRow<TData>({
       });
     }
 
-    // View toggle button
-    if (enableCardView) {
-      configs.push({
-        id: 'view-toggle',
-        priority: prioritizeViewToggle
-          ? TOOLBAR_PRIORITIES.FIRST_ACTIONS + 5
-          : TOOLBAR_PRIORITIES.VIEW_TOGGLE,
-        fullContent: (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() =>
-              setViewMode(viewMode === 'table' ? 'cards' : 'table')
-            }
-            className="h-9 gap-2 px-3"
-            title={
-              viewMode === 'table'
-                ? 'Switch to card view'
-                : 'Switch to table view'
-            }
-          >
-            {viewMode === 'table' ? (
-              <>
-                <Grid2x2 className="h-4 w-4" />
-                <span>Cards</span>
-              </>
-            ) : (
-              <>
-                <Rows3 className="h-4 w-4" />
-                <span>Table</span>
-              </>
-            )}
-          </Button>
-        ),
-        compactContent: (
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() =>
-              setViewMode(viewMode === 'table' ? 'cards' : 'table')
-            }
-            className="h-9 w-9"
-            title={
-              viewMode === 'table'
-                ? 'Switch to card view'
-                : 'Switch to table view'
-            }
-          >
-            {viewMode === 'table' ? (
-              <Grid2x2 className="h-4 w-4" />
-            ) : (
-              <Rows3 className="h-4 w-4" />
-            )}
-          </Button>
-        ),
-        menuLabel: viewMode === 'table' ? 'Card view' : 'Table view',
-        menuIcon: viewMode === 'table' ? Grid2x2 : Rows3,
-        onMenuClick: () =>
-          setViewMode(viewMode === 'table' ? 'cards' : 'table'),
-      });
+    // View toggle: with two views a button that switches to the other one,
+    // with three a menu of them.
+    if (viewModes.length > 1) {
+      const priority = prioritizeViewToggle
+        ? TOOLBAR_PRIORITIES.FIRST_ACTIONS + 5
+        : TOOLBAR_PRIORITIES.VIEW_TOGGLE;
+      if (viewModes.length === 2) {
+        const next = viewModes.find((m) => m !== viewMode) ?? 'table';
+        const NextIcon = VIEW_META[next].icon;
+        const title = `Switch to ${VIEW_META[next].label.toLowerCase()} view`;
+        configs.push({
+          id: 'view-toggle',
+          priority,
+          fullContent: (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setViewMode(next)}
+              className="h-9 gap-2 px-3"
+              title={title}
+            >
+              <NextIcon className="h-4 w-4" />
+              <span>{VIEW_META[next].label}</span>
+            </Button>
+          ),
+          compactContent: (
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => setViewMode(next)}
+              className="h-9 w-9"
+              title={title}
+            >
+              <NextIcon className="h-4 w-4" />
+            </Button>
+          ),
+          menuLabel: `${VIEW_META[next].label} view`,
+          menuIcon: NextIcon,
+          onMenuClick: () => setViewMode(next),
+        });
+      } else {
+        const CurrentIcon = VIEW_META[viewMode].icon;
+        const menu = (compact: boolean) => (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="ghost"
+                size={compact ? 'icon' : 'sm'}
+                className={compact ? 'h-9 w-9' : 'h-9 gap-2 px-3'}
+                title="Change view"
+              >
+                <CurrentIcon className="h-4 w-4" />
+                {!compact && <span>{VIEW_META[viewMode].label}</span>}
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {viewModes.map((mode) => {
+                const Icon = VIEW_META[mode].icon;
+                return (
+                  <DropdownMenuItem
+                    key={mode}
+                    onClick={() => setViewMode(mode)}
+                    className="text-xs"
+                  >
+                    <Icon className="h-3 w-3 mr-2" />
+                    {VIEW_META[mode].label}
+                  </DropdownMenuItem>
+                );
+              })}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        );
+        // In the overflow menu, one item that steps to the next view.
+        const next =
+          viewModes[(viewModes.indexOf(viewMode) + 1) % viewModes.length] ??
+          'table';
+        configs.push({
+          id: 'view-toggle',
+          priority,
+          fullContent: menu(false),
+          compactContent: menu(true),
+          menuLabel: `${VIEW_META[next].label} view`,
+          menuIcon: VIEW_META[next].icon,
+          onMenuClick: () => setViewMode(next),
+        });
+      }
     }
 
     /**
@@ -2003,7 +2060,7 @@ function ToolbarButtonRow<TData>({
     enableColumnFilters,
     enableColumnResizing,
     enableColumnVisibility,
-    enableCardView,
+    viewModes,
     prioritizeViewToggle,
     viewMode,
     showColumnFilters,
@@ -2298,6 +2355,7 @@ function DataTableComponent<TData, TValue>(
     enableCardView,
     prioritizeViewToggle,
     defaultView,
+    timelineView,
     cardComponent: CardComponent,
     cardViewBreakpoints,
     cardViewGap,
@@ -2376,6 +2434,7 @@ function DataTableComponent<TData, TValue>(
         (isMobile ? props.mobileDefaultView : undefined) ??
         props.defaultView ??
         'table',
+      timelineView: props.timelineView,
       cardComponent: props.cardComponent,
       cardViewBreakpoints: props.cardViewBreakpoints ?? {
         default: 1,
@@ -2657,21 +2716,34 @@ function DataTableComponent<TData, TValue>(
     setPersistedSorting,
   ]);
 
-  // View mode state - use persisted view mode when card view is enabled, otherwise use defaultView
-  const viewMode = useMemo(
-    () => (enableCardView ? persistedViewMode || defaultView : 'table'),
-    [enableCardView, defaultView, persistedViewMode]
+  // The views this table offers. A persisted or default view it doesn't
+  // offer (any more) falls back to the table.
+  const hasTimelineView = !!timelineView;
+  const viewModes = useMemo<DataTableViewMode[]>(
+    () => [
+      'table',
+      ...(enableCardView ? (['cards'] as const) : []),
+      ...(hasTimelineView ? (['timeline'] as const) : []),
+    ],
+    [enableCardView, hasTimelineView]
   );
+  const viewMode = useMemo<DataTableViewMode>(() => {
+    if (persistedViewMode && viewModes.includes(persistedViewMode)) {
+      return persistedViewMode;
+    }
+    return viewModes.includes(defaultView) ? defaultView : 'table';
+  }, [viewModes, defaultView, persistedViewMode]);
+  const canSwitchView = viewModes.length > 1;
   const setViewMode = useMemo(
     () =>
-      enableCardView
-        ? (newViewMode: 'table' | 'cards') => {
+      canSwitchView
+        ? (newViewMode: DataTableViewMode) => {
             setPersistedViewMode(newViewMode);
             onViewModeChange?.(newViewMode);
           }
         : () => {},
-    [enableCardView, setPersistedViewMode, onViewModeChange]
-  ); // No-op when card view is disabled
+    [canSwitchView, setPersistedViewMode, onViewModeChange]
+  ); // No-op when the table offers one view
 
   // Scroll indicator states
   const [canScrollLeft, setCanScrollLeft] = useState(false);
@@ -2694,7 +2766,7 @@ function DataTableComponent<TData, TValue>(
   }, []);
   usePinnedHeaderOnPageScroll(
     scrollContainerNode,
-    pinHeaderOnPageScroll && (viewMode === 'table' || !enableCardView)
+    pinHeaderOnPageScroll && viewMode === 'table'
   );
 
   // Row details span the visible width of the table, not its full scroll
@@ -4306,9 +4378,32 @@ function DataTableComponent<TData, TValue>(
   );
 
   const isTableView = useMemo(
-    () => viewMode === 'table' || !enableCardView,
-    [viewMode, enableCardView]
+    () => viewMode === 'table',
+    [viewMode]
   );
+
+  // Timeline view: the current page's rows, in the table's order.
+  const timelineItems = useMemo<TimelineItem[]>(() => {
+    if (viewMode !== 'timeline' || !timelineView) return [];
+    const rows = table.getRowModel().rows.map((row) => row.original);
+    const toItem = (row: TData): TimelineItem => {
+      const item = timelineView.item(row);
+      return item.onClick || !onRowClick
+        ? item
+        : { ...item, onClick: () => onRowClick(row) };
+    };
+    return timelineView.time
+      ? withDaySeparators(
+          rows,
+          timelineView.time,
+          toItem,
+          timelineView.timeZone
+        )
+      : rows.map(toItem);
+    // `table` keeps its identity while its rows change; the row model is
+    // what this reads.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [viewMode, timelineView, onRowClick, table.getRowModel().rows]);
 
   const onClearSection = useCallback(() => {
     setRowSelection({});
@@ -4402,7 +4497,7 @@ function DataTableComponent<TData, TValue>(
             enableColumnResizing={enableColumnResizing}
             enableColumnVisibility={enableColumnVisibility}
             enableExport={enableExport}
-            enableCardView={enableCardView}
+            viewModes={viewModes}
             prioritizeViewToggle={prioritizeViewToggle}
             enableQuickFilterBar={enableQuickFilterBar}
             viewMode={viewMode}
@@ -5124,6 +5219,20 @@ function DataTableComponent<TData, TValue>(
               </table>
             </DndContext>
           </div>
+        </div>
+      ) : viewMode === 'timeline' && timelineView ? (
+        <div className="w-full h-full min-h-0 overflow-y-auto overflow-x-hidden">
+          {timelineItems.length ? (
+            <Timeline className="py-2" items={timelineItems} />
+          ) : (
+            <div className="flex items-center justify-center text-center text-muted-foreground">
+              {emptyContent ?? (
+                <div className="h-24 flex items-center justify-center">
+                  {emptyMessage}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       ) : (
         // Card View. The masonry grid is one gap wider than this box (half a

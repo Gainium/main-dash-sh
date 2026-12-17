@@ -233,6 +233,7 @@ export const DrawerSignalLog: React.FC<DrawerSignalLogProps> = ({
                 onLoadMore={() => setVisibleCount((n) => n + PAGE_SIZE)}
                 noun="signals"
                 emptyHint="Signals will appear here as they arrive."
+                tableId="signal-log-feed"
               />
             </div>
           </>
