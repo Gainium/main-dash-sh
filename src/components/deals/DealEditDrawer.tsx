@@ -97,6 +97,7 @@ import { NumberInput } from '@/components/ui/number-input';
 import { TerminalButtonStack } from '@/components/ui/terminal-button-stack';
 import SettingsRow from '@/components/widgets/shared/SettingsRow';
 import { unitAdornment } from '@/features/bots/shared/utils/unit-adornment';
+import { dealSettingsDiffFromBot } from '@/components/deals/dealSettingsDiffFromBot';
 
 interface DealEditDrawerProps {
   children: React.ReactNode;
@@ -745,7 +746,20 @@ export const DealEditDrawerInner: React.FC<DealEditDrawerProps> = React.memo(
         menuLabel: cancelLabel,
       });
 
-      if (trade?.some((t) => t.settings.changed)) {
+      // Also offered when the bot changed after the deal opened: resetting
+      // applies the bot's current settings to the deal.
+      if (
+        trade?.some(
+          (t) =>
+            t.settings.changed ||
+            dealSettingsDiffFromBot(
+              t.settings as unknown as Record<string, unknown>,
+              t.dcaBot?.settings as unknown as
+                | Record<string, unknown>
+                | undefined
+            ).length > 0
+        )
+      ) {
         configs.push({
           id: 'reset',
           priority: BUTTON_PRIORITIES.TEMPLATES,

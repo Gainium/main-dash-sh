@@ -60,6 +60,7 @@ import {
 } from '@/types';
 import { math } from '@/lib/utils/math';
 import { DynamicArIndicatorPanel } from '@/features/bots/shared/components/DynamicArIndicatorPanel';
+import { DCA_FORM_DEFAULTS } from '@/contexts/bots/form/formDefaults';
 import { CloseConditionEnum } from '@/types/bots/dealConditions';
 import type {
   BotFormData,
@@ -102,7 +103,13 @@ import {
   sanitizeIndicatorParams,
 } from '@/utils/indicators/indicatorConfigUtils';
 import { Info } from 'lucide-react';
-import React, { useCallback, useEffect, useMemo, useRef } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { BaseStopLosslOn } from '../../bot-types/combo/form/components/BaseStopLossOn';
 import { IndicatorGroupsManager } from '../components/IndicatorGroupsManager';
 import MultiTarget from '../components/MultiTarget';
@@ -2092,6 +2099,23 @@ export const StopLossSettings: React.FC<StopLossSettingsRootProps> = ({
     [useRiskReward]
   );
   const isComboBot = useMemo(() => formData.type === 'combo', [formData.type]);
+  const slPerc = useBotFormSelector('slPerc');
+
+  // Deal edit: the stop loss type and % the deal(s) were seeded with. The
+  // drawer seeds `originalBot` together with the settings in one update, so a
+  // new `originalBot` marks a (re)seed; the values at that render are the
+  // deal's own. Drives the "current type or Percentage" selector below.
+  const seedIdentity = formData.originalBot;
+  const [dealSlSeed, setDealSlSeed] = useState(() => ({
+    seed: seedIdentity,
+    type: closeConditionSl,
+    slPerc,
+  }));
+  if (dealSlSeed.seed !== seedIdentity) {
+    setDealSlSeed({ seed: seedIdentity, type: closeConditionSl, slPerc });
+  }
+  const dealSlTypeSwitchable =
+    isDealEdit && !isComboBot && dealSlSeed.type !== CloseConditionEnum.tp;
 
   const currentSlIndicators = useMemo(
     () =>
@@ -2118,9 +2142,19 @@ export const StopLossSettings: React.FC<StopLossSettingsRootProps> = ({
     billableIndicatorCount >= indicatorsLimit;
 
   const previousRiskRewardRef = useRef(riskRewardActive);
+  const previousSeedRef = useRef(seedIdentity);
 
   useEffect(() => {
-    if (riskRewardActive && !previousRiskRewardRef.current) {
+    // Deal edit: Risk:Reward arriving with the seed is the deal's stored
+    // state, not a user toggle — clearing the SL then would send those
+    // cleared values on save.
+    const reseeded = previousSeedRef.current !== seedIdentity;
+    previousSeedRef.current = seedIdentity;
+    if (
+      riskRewardActive &&
+      !previousRiskRewardRef.current &&
+      !(isDealEdit && reseeded)
+    ) {
       setFormData((prev) => {
         const next: BotFormData['dca'] = {
           ...prev.dca,
@@ -2142,7 +2176,7 @@ export const StopLossSettings: React.FC<StopLossSettingsRootProps> = ({
     }
 
     previousRiskRewardRef.current = riskRewardActive;
-  }, [riskRewardActive, setFormData]);
+  }, [riskRewardActive, setFormData, seedIdentity, isDealEdit]);
 
   const closeConditionOptions = useMemo(() => {
     const options: CloseConditionEnum[] = [
@@ -2269,6 +2303,25 @@ export const StopLossSettings: React.FC<StopLossSettingsRootProps> = ({
     ]
   );
 
+  // Deal edit: only the deal's own type or Percentage. Deals hold no
+  // indicators of their own, so this only sets the type (never seeds
+  // indicators the way handleCloseConditionChange does for the bot form).
+  const handleDealSlTypeChange = useCallback(
+    (value: CloseConditionEnum) => {
+      if (value === CloseConditionEnum.tp) {
+        const current = Number(slPerc);
+        if (!(Number.isFinite(current) && current < 0)) {
+          updateFormData('slPerc', DCA_FORM_DEFAULTS.slPerc);
+        }
+      } else if (slPerc !== dealSlSeed.slPerc) {
+        // Back to the deal's type: put its % back so no SL change is sent.
+        updateFormData('slPerc', dealSlSeed.slPerc);
+      }
+      updateFormData('dealCloseConditionSL', value);
+    },
+    [updateFormData, slPerc, dealSlSeed.slPerc]
+  );
+
   // Indicator/ATR stops have no % level of their own; Move SL arms one once
   // the trigger is hit (legacy parity). Combo never offered Move SL.
   const indicatorMoveSlRow = isComboBot ? null : (
@@ -2276,22 +2329,49 @@ export const StopLossSettings: React.FC<StopLossSettingsRootProps> = ({
   );
 
   const renderSLContent = (condition: CloseConditionEnum) => {
-    if (isDealEdit && condition && condition !== CloseConditionEnum.tp) {
-      // The type is locked, but Move SL is a per-deal % setting the deal
-      // update accepts, so indicator stops keep it editable here.
-      const keepsMoveSl =
-        condition === CloseConditionEnum.techInd ||
-        condition === CloseConditionEnum.dynamicAr;
+    if (
+      isDealEdit &&
+      isComboBot &&
+      condition &&
+      condition !== CloseConditionEnum.tp
+    ) {
       return (
-        <>
-          <SettingsAlert
-            variant="info"
-            title="Stop loss type locked on open deals"
-            description="Change the type in the bot's settings."
-          />
-          {keepsMoveSl ? indicatorMoveSlRow : null}
-        </>
+        <SettingsAlert
+          variant="info"
+          title="Stop loss type locked on open deals"
+          description="Change the type in the bot's settings."
+        />
       );
+    }
+    if (isDealEdit && !isComboBot && condition) {
+      // A deal cannot hold indicators, so its indicator/ATR stop is shown
+      // without the indicator editor; Move SL and the execution are per-deal
+      // settings the deal update accepts. A webhook stop gets the bot form's
+      // webhook block without its setup notices.
+      if (
+        condition === CloseConditionEnum.techInd ||
+        condition === CloseConditionEnum.dynamicAr
+      ) {
+        return (
+          <>
+            {indicatorMoveSlRow}
+            <ExitExecutionRow stage="sl" isCombo={isComboBot} />
+          </>
+        );
+      }
+      if (condition === CloseConditionEnum.webhook) {
+        return (
+          <PercentageSL
+            currentExchange={currentExchange}
+            formData={formData}
+            updateFormData={updateFormData}
+            errors={mergedErrors}
+            isComboBot={isComboBot}
+            riskRewardActive={riskRewardActive}
+            closeConditionSl={condition}
+          />
+        );
+      }
     }
     switch (condition) {
       case CloseConditionEnum.techInd:
@@ -2380,9 +2460,30 @@ export const StopLossSettings: React.FC<StopLossSettingsRootProps> = ({
         <Tabs
           value={closeConditionSl}
           onValueChange={(value) =>
-            handleCloseConditionChange(value as CloseConditionEnum)
+            isDealEdit
+              ? handleDealSlTypeChange(value as CloseConditionEnum)
+              : handleCloseConditionChange(value as CloseConditionEnum)
           }
         >
+          {dealSlTypeSwitchable && (
+            <SettingsRow
+              name="Stop loss type"
+              tooltip="Open deals can switch to a percentage stop loss. Other types are changed in the bot's settings."
+              colSpan="full"
+            >
+              <TabsList className="w-full" fullWidth>
+                {[dealSlSeed.type, CloseConditionEnum.tp].map((value) => (
+                  <TabsTrigger
+                    key={value}
+                    value={value}
+                    className="justify-start"
+                  >
+                    {closeConditionsMap[value] ?? value}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </SettingsRow>
+          )}
           {!isDealEdit && (
             <SettingsRow
               name="Stop loss type"

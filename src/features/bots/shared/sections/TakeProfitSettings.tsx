@@ -48,7 +48,10 @@ import {
     useBotFormMode,
     useBotFormSelector,
     useBotFormTopLevelSelector,
+    type BotFormUpdateValue,
+    type Fields,
 } from '@/contexts/bots/form/BotFormProvider';
+import { DCA_FORM_DEFAULTS } from '@/contexts/bots/form/formDefaults';
 import { unitAdornment } from '@/features/bots/shared/utils/unit-adornment';
 import { useBotFormQuery } from '@/features/bots/widgets/BotForm/providers/BotFormQueryProvider';
 import { useDcaTradingContext } from '@/hooks/bots/dca/useDcaTradingContext';
@@ -552,6 +555,48 @@ export const TakeProfitSettings: React.FC = () => {
   const isWebhookSelected = closeCondition === CloseConditionEnum.webhook;
   const canSelectWebhook = canInteract || (isEditMode && isWebhookSelected);
 
+  // Deal edit: the deal's own take profit type and the TP values switching to
+  // Percentage can change, captured when the drawer seeds the form. The drawer
+  // replaces `originalBot` only when it seeds, so a new identity = a new seed.
+  // An open deal can move from indicators / Dynamic ATR / webhook to a
+  // percentage take profit (deals hold no indicators, so nothing else), and
+  // picking its own type again puts these values back.
+  const formOriginalBot = useBotFormTopLevelSelector('originalBot');
+  const [dealTpSeed, setDealTpSeed] = useState<{
+    key: unknown;
+    condition: CloseConditionEnum;
+    values: Partial<Record<Fields, unknown>>;
+  } | null>(null);
+  if (
+    isDealEdit &&
+    formOriginalBot &&
+    dealTpSeed?.key !== formOriginalBot
+  ) {
+    setDealTpSeed({
+      key: formOriginalBot,
+      condition: closeCondition,
+      values: {
+        tpPerc,
+        useMinTP,
+        trailingTp,
+        trailingTpPerc,
+        useMultiTp,
+        multiTp,
+      },
+    });
+  }
+  const dealSeedCondition = isDealEdit ? dealTpSeed?.condition : undefined;
+  // Only these can switch; a Percentage deal keeps the plain view (no selector).
+  const dealCanSwitchToPercent =
+    dealSeedCondition === CloseConditionEnum.techInd ||
+    dealSeedCondition === CloseConditionEnum.dynamicAr ||
+    dealSeedCondition === CloseConditionEnum.webhook;
+  // Deal edit on its own non-percentage type: the TP values are not in use, so
+  // the bot-form consistency effects must not rewrite them (an untouched save
+  // would otherwise send them as changes).
+  const dealKeepsNonPercentType =
+    dealCanSwitchToPercent && closeCondition === dealSeedCondition;
+
   const closeConditionOptions = useMemo(() => {
     // Keep the order consistent with StopLossSettings: tp, techInd, dynamicAr, webhook.
     // Webhook is always shown; `disabled` controls whether the user can pick it.
@@ -567,6 +612,18 @@ export const TakeProfitSettings: React.FC = () => {
       disabled: option === CloseConditionEnum.webhook && !canSelectWebhook,
     }));
   }, [canSelectWebhook]);
+
+  // Deal edit selector: the deal's own type and Percentage, nothing else.
+  const dealCloseConditionOptions = useMemo(
+    () =>
+      dealCanSwitchToPercent && dealSeedCondition
+        ? [
+            { value: dealSeedCondition, disabled: false },
+            { value: CloseConditionEnum.tp, disabled: false },
+          ]
+        : [],
+    [dealCanSwitchToPercent, dealSeedCondition]
+  );
 
   const closeIndicators = useMemo<IndicatorConfig[]>(
     () =>
@@ -609,6 +666,30 @@ export const TakeProfitSettings: React.FC = () => {
 
   const handleCloseConditionChange = useCallback(
     (value: CloseConditionEnum) => {
+      // Deal edit: only Percentage or back to the deal's own type. Indicators
+      // are not saved for a deal, so none are seeded here.
+      if (isDealEdit) {
+        if (!dealCanSwitchToPercent || !dealTpSeed) {
+          return;
+        }
+        if (value === dealTpSeed.condition) {
+          Object.entries(dealTpSeed.values).forEach(([field, seeded]) => {
+            updateFormData(field as Fields, seeded as BotFormUpdateValue);
+          });
+          updateFormData('dealCloseCondition', value);
+          return;
+        }
+        if (value !== CloseConditionEnum.tp) {
+          return;
+        }
+        const seededTp = Number.parseFloat(String(dealTpSeed.values.tpPerc));
+        if (!(Number.isFinite(seededTp) && seededTp > 0)) {
+          updateFormData('tpPerc', DCA_FORM_DEFAULTS.tpPerc);
+        }
+        updateFormData('dealCloseCondition', value);
+        return;
+      }
+
       if (value === CloseConditionEnum.webhook && !canSelectWebhook) {
         return;
       }
@@ -694,6 +775,9 @@ export const TakeProfitSettings: React.FC = () => {
       updateFormData('dealCloseCondition', value);
     },
     [
+      isDealEdit,
+      dealCanSwitchToPercent,
+      dealTpSeed,
       canSelectWebhook,
       updateFormData,
       closeIndicatorGroups,
@@ -2446,6 +2530,9 @@ export const TakeProfitSettings: React.FC = () => {
   }, [applyUpdates, closeByTimer, timerAllowed]);
 
   useEffect(() => {
+    if (dealKeepsNonPercentType) {
+      return;
+    }
     const updates = enforceMinTpGuardAvailability({
       guardAvailable: minTpGuardAvailable,
       useMinTp: useMinTP,
@@ -2455,9 +2542,18 @@ export const TakeProfitSettings: React.FC = () => {
     if (updates) {
       applyUpdates(updates);
     }
-  }, [applyUpdates, useMinTP, isMinTpBound, minTpGuardAvailable]);
+  }, [
+    applyUpdates,
+    useMinTP,
+    isMinTpBound,
+    minTpGuardAvailable,
+    dealKeepsNonPercentType,
+  ]);
 
   useEffect(() => {
+    if (dealKeepsNonPercentType) {
+      return;
+    }
     const compatibility = enforceTrailingCompatibility({
       closeConditionIsTp,
       isHedgeBot,
@@ -2469,10 +2565,17 @@ export const TakeProfitSettings: React.FC = () => {
     if (Boolean(trailingTp) !== compatibility.useTrailingTp) {
       applyUpdates([['trailingTp', compatibility.useTrailingTp]]);
     }
-  }, [applyUpdates, closeConditionIsTp, multiTargets.length, trailingTp, isHedgeBot]);
+  }, [
+    applyUpdates,
+    closeConditionIsTp,
+    multiTargets.length,
+    trailingTp,
+    isHedgeBot,
+    dealKeepsNonPercentType,
+  ]);
 
   useEffect(() => {
-    if (!trailingTp) {
+    if (!trailingTp || dealKeepsNonPercentType) {
       return;
     }
 
@@ -2488,12 +2591,18 @@ export const TakeProfitSettings: React.FC = () => {
     if (sanitized !== String(trailingTpPerc ?? '')) {
       updateFormData('trailingTpPerc', sanitized);
     }
-  }, [trailingTpPerc, trailingTp, trailingTpMax, updateFormData]);
+  }, [
+    trailingTpPerc,
+    trailingTp,
+    trailingTpMax,
+    updateFormData,
+    dealKeepsNonPercentType,
+  ]);
 
   useEffect(() => {
     // Spec 410 §3.4: a combo below its floor gets an inline error, never a
     // silent rewrite of the user's value.
-    if (!useTp || useMultiTp || isComboBot) {
+    if (!useTp || useMultiTp || isComboBot || dealKeepsNonPercentType) {
       return;
     }
 
@@ -2501,7 +2610,15 @@ export const TakeProfitSettings: React.FC = () => {
     if (Number.isFinite(currentTp) && currentTp > 0 && currentTp < minTpToUse) {
       updateFormData('tpPerc', minTpToUse.toString());
     }
-  }, [useTp, useMultiTp, isComboBot, tpPerc, minTpToUse, updateFormData]);
+  }, [
+    useTp,
+    useMultiTp,
+    isComboBot,
+    tpPerc,
+    minTpToUse,
+    updateFormData,
+    dealKeepsNonPercentType,
+  ]);
 
   const interactionDisabledClass = takeProfitLocked
     ? 'pointer-events-none select-none opacity-60'
@@ -2866,16 +2983,23 @@ export const TakeProfitSettings: React.FC = () => {
             handleCloseConditionChange(value as CloseConditionEnum)
           }
         >
-          {!isDealEdit && (
+          {(!isDealEdit || dealCanSwitchToPercent) && (
             <SettingsRow
               name="Take profit type"
-              tooltip="Select the condition under which the deal will close."
+              tooltip={
+                isDealEdit
+                  ? 'Open deals can switch to a percentage take profit. Other types are changed in the bot settings.'
+                  : 'Select the condition under which the deal will close.'
+              }
               colSpan="full"
               className={interactionDisabledClass}
             >
               <div className="space-y-md">
                 <TabsList className="w-full" fullWidth>
-                  {closeConditionOptions.map((option) => (
+                  {(isDealEdit
+                    ? dealCloseConditionOptions
+                    : closeConditionOptions
+                  ).map((option) => (
                     <TabsTrigger
                       key={option.value}
                       value={option.value}
@@ -2918,6 +3042,15 @@ export const TakeProfitSettings: React.FC = () => {
                   description="Turn off the risk/reward ratio to edit take profit."
                 />
                 </SettingsRow>
+              )}
+
+              {takeProfitLocked && isDealEdit && (
+                <div className="flex items-center gap-1 text-sm text-muted-foreground">
+                  Set by Risk/Reward
+                  <Tooltip tooltip="This deal's take profit is calculated from its risk/reward ratio, so it can't be edited here.">
+                    <InfoIcon className="h-3.5 w-3.5 text-muted-foreground" />
+                  </Tooltip>
+                </div>
               )}
 
               {option.value === CloseConditionEnum.webhook && !isDealEdit ? (

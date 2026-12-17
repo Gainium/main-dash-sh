@@ -1,5 +1,6 @@
 import {
   BotTypesEnum,
+  DCAConditionEnum,
   type ComboBotSettings,
   type DCABotSettings,
   type DCADealsSettings,
@@ -193,6 +194,17 @@ export const mapFromDataToDealSettings = (
     if (
       COMBO_ONLY_DEAL_SETTING_KEYS.has(k) &&
       formData.type !== BotTypesEnum.combo
+    ) {
+      return false;
+    }
+    // The custom ladder only means something on a Custom deal, and the form
+    // empties `dcaCustom` on every edit while the DCA type is anything else
+    // (handleSettingsUpdate). A bulk edit of a mixed selection seeds the type
+    // `undefined`, so a take-profit change alone used to send `dcaCustom: []`
+    // to every selected deal and wipe the ladders of the Custom ones.
+    if (
+      k === 'dcaCustom' &&
+      newState.dcaCondition !== DCAConditionEnum.custom
     ) {
       return false;
     }

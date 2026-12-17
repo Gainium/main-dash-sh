@@ -154,6 +154,64 @@ const clampMinimumDeviation = (value: number, max: number) =>
 const formatMinimumDeviation = (value: number, max: number) =>
   formatNumericInput(clampMinimumDeviation(value, max), 2);
 
+/**
+ * Custom DCA rows that place the same levels as a Scaled (percentage) ladder.
+ *
+ * Seeds the custom editor when a live deal switches from Scaled to Custom with
+ * no rows of its own. The engine (main-app `dcaHelper`) prices custom level i
+ * as `step_i` % beyond level i-1 and scaled level i as
+ * `step × stepScale^(i-1)` % of the start price beyond level i-1, both counted
+ * from the deal's start, so converting the deal's own ladder keeps every level
+ * (the filled ones included) where it already is.
+ */
+// Exported for tests/dealEditDcaType.vitest.test.ts.
+// eslint-disable-next-line react-refresh/only-export-components
+export const buildCustomRowsFromScaledLadder = ({
+  ordersCount,
+  step,
+  stepScale,
+  volumeScale,
+  orderSize,
+  strategy,
+}: {
+  ordersCount: string | number | undefined;
+  step: string | undefined;
+  stepScale: string | undefined;
+  volumeScale: string | undefined;
+  orderSize: string | undefined;
+  strategy: StrategyEnum | undefined;
+}): DCACustom[] => {
+  const count = Math.floor(Number(ordersCount));
+  const stepFraction = Number(step) / 100;
+  const scale = Number(stepScale) || 1;
+  const volume = Number(volumeScale) || 1;
+  const size = Number(orderSize);
+  if (!(count > 0) || !(stepFraction > 0)) {
+    return [];
+  }
+  const sign = strategy === StrategyEnum.short ? 1 : -1;
+  const seed = Date.now();
+  const rows: DCACustom[] = [];
+  // Distance of the previous level from the start price, as a fraction of it.
+  let offset = 0;
+  for (let i = 1; i <= count; i++) {
+    const delta = stepFraction * scale ** (i - 1);
+    const previous = 1 + sign * offset;
+    if (1 + sign * (offset + delta) <= 0) {
+      break;
+    }
+    rows.push({
+      uuid: `dca-custom-${seed}-${i}`,
+      step: formatNumericInput((delta / previous) * 100, 2),
+      size: Number.isFinite(size)
+        ? formatNumericInput(size * volume ** (i - 1), 8)
+        : '',
+    });
+    offset += delta;
+  }
+  return rows;
+};
+
 const normalizeCloseCondition = (
   value?: BotFormData['dca']['dealCloseCondition'] | string | null
 ): CloseConditionEnum => {
@@ -1435,20 +1493,42 @@ const ScaledDCA: React.FC<DCASectionProps> = ({
         {isScalingOnAtrAdr && useDca && dynamicArIndicator ? (
           <SettingsRow
             name={`${scaleDcaType === 'adr' ? 'ADR' : 'ATR'} indicator`}
-            tooltip="DCA order spacing scales off this dynamic ATR/ADR value instead of a fixed percentage."
+            tooltip={
+              isDealEdit
+                ? "DCA order spacing scales off this dynamic ATR/ADR value instead of a fixed percentage. A deal uses its bot's indicator; change it in the bot's settings."
+                : 'DCA order spacing scales off this dynamic ATR/ADR value instead of a fixed percentage.'
+            }
             colSpan="full"
           >
             <SettingsRowSurface tone="inner" spacing="md">
-              <DynamicArIndicatorConfig
-                indicator={dynamicArIndicator}
-                action={IndicatorAction.startDca}
-                exchange={currentExchange?.provider}
-                minIntervalMs={timeIntervalMap[ExchangeIntervals.oneH]}
-                onChangeParams={updateDynamicArIndicatorParams}
-                onChangeFactor={(value) =>
-                  updateDynamicArIndicator('dynamicArFactor', value)
+              {/* Read-only in deal edit: the deal update carries no
+                  `indicators`, so an edit here would be dropped on save. */}
+              <fieldset
+                disabled={isDealEdit}
+                aria-readonly={isDealEdit || undefined}
+                className={
+                  isDealEdit
+                    ? 'min-w-0 pointer-events-none opacity-60'
+                    : 'min-w-0'
                 }
-              />
+              >
+                <DynamicArIndicatorConfig
+                  indicator={dynamicArIndicator}
+                  action={IndicatorAction.startDca}
+                  exchange={currentExchange?.provider}
+                  minIntervalMs={timeIntervalMap[ExchangeIntervals.oneH]}
+                  onChangeParams={
+                    isDealEdit
+                      ? () => undefined
+                      : updateDynamicArIndicatorParams
+                  }
+                  onChangeFactor={(value) => {
+                    if (!isDealEdit) {
+                      updateDynamicArIndicator('dynamicArFactor', value);
+                    }
+                  }}
+                />
+              </fieldset>
             </SettingsRowSurface>
           </SettingsRow>
         ) : null}
@@ -3443,7 +3523,7 @@ const TechnicalIndicatorCard: React.FC<TechnicalIndicatorCardProps> = ({
   );
 };
 
-const CustomDCA: React.FC<DCASectionProps> = ({
+const CustomDCA: React.FC<DCASectionProps & { hideLevels?: boolean }> = ({
   formData,
   updateFormData,
   errors,
@@ -3452,6 +3532,7 @@ const CustomDCA: React.FC<DCASectionProps> = ({
   updateFieldError,
   mode,
   projection,
+  hideLevels = false,
 }) => {
   const isComboBot = useMemo(() => formData.type === 'combo', [formData.type]);
   const { coordinates, setCoordinates } = useTradingTerminalUtils();
@@ -3739,56 +3820,58 @@ const CustomDCA: React.FC<DCASectionProps> = ({
 
   return (
     <>
-      <SettingsRow name="DCA targets" colSpan="full" className="space-y-0!">
-        {(dcaCustom || []).length === 0 ? (
-          <div className="text-sm text-muted-foreground">
-            No custom DCA orders
+      {!hideLevels && (
+        <SettingsRow name="DCA targets" colSpan="full" className="space-y-0!">
+          {(dcaCustom || []).length === 0 ? (
+            <div className="text-sm text-muted-foreground">
+              No custom DCA orders
+            </div>
+          ) : (
+            <MasonryLayout
+              gap={16}
+              containerBreakpoints={{
+                default: 1,
+                640: 2,
+                1024: 3,
+              }}
+            >
+              {(dcaCustom || []).map((order, index) => (
+                <CustomDcaOrderRow
+                  key={order.uuid}
+                  order={order}
+                  index={index}
+                  formData={formData}
+                  updateFormData={updateFormData}
+                  errors={errors}
+                  tradingContext={tradingContext}
+                  availableBalance={availableBalance}
+                  currencyLabel={currencyLabel}
+                  stepRangeMin={stepRangeMin}
+                  stepRangeMax={stepRangeMax}
+                  stepHelperMessage={stepHelperMessage}
+                  clampStep={clampCustomStep}
+                  onRemove={removeCustomOrder}
+                  onUpdateOrder={updateCustomOrder}
+                  canTriggerBalanceRefresh={canTriggerBalanceRefresh}
+                  onRefreshBalances={handleRefreshBalances}
+                  updateFieldError={updateFieldError}
+                  mode={mode}
+                />
+              ))}
+            </MasonryLayout>
+          )}
+          <div className="flex items-center justify-between mb-3">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={addCustomOrder}
+              className="w-full"
+            >
+              Add DCA Order
+            </Button>
           </div>
-        ) : (
-          <MasonryLayout
-            gap={16}
-            containerBreakpoints={{
-              default: 1,
-              640: 2,
-              1024: 3,
-            }}
-          >
-            {(dcaCustom || []).map((order, index) => (
-              <CustomDcaOrderRow
-                key={order.uuid}
-                order={order}
-                index={index}
-                formData={formData}
-                updateFormData={updateFormData}
-                errors={errors}
-                tradingContext={tradingContext}
-                availableBalance={availableBalance}
-                currencyLabel={currencyLabel}
-                stepRangeMin={stepRangeMin}
-                stepRangeMax={stepRangeMax}
-                stepHelperMessage={stepHelperMessage}
-                clampStep={clampCustomStep}
-                onRemove={removeCustomOrder}
-                onUpdateOrder={updateCustomOrder}
-                canTriggerBalanceRefresh={canTriggerBalanceRefresh}
-                onRefreshBalances={handleRefreshBalances}
-                updateFieldError={updateFieldError}
-                mode={mode}
-              />
-            ))}
-          </MasonryLayout>
-        )}
-        <div className="flex items-center justify-between mb-3">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={addCustomOrder}
-            className="w-full"
-          >
-            Add DCA Order
-          </Button>
-        </div>
-      </SettingsRow>
+        </SettingsRow>
+      )}
 
       <DcaExecutionRow />
 
@@ -3949,24 +4032,15 @@ export const DCASettings: React.FC<Partial<DCASettingsProps>> = ({
       mode,
       projection,
     };
-    if (
-      isDealEdit &&
-      dcaCondition &&
-      dcaCondition !== DCAConditionEnum.percentage
-    ) {
-      return (
-        <SettingsAlert
-          variant="info"
-          title="DCA condition cannot be changed for existing deals. Showing percentage-based DCA settings."
-        />
-      );
-    }
-
     switch (dcaCondition) {
       case DCAConditionEnum.indicators:
-        return <TechnicalIndicatorsDCA {...sharedProps} />;
+        // A deal has no indicators of its own (the deal update carries no
+        // `indicators`), so there is nothing to edit; the selector says so.
+        return isDealEdit ? null : <TechnicalIndicatorsDCA {...sharedProps} />;
       case DCAConditionEnum.custom:
-        return <CustomDCA {...sharedProps} />;
+        // Bulk edit: one ladder would overwrite every selected deal's own,
+        // across pairs with different prices and quote coins.
+        return <CustomDCA {...sharedProps} hideLevels={isDealMassEdit} />;
       case DCAConditionEnum.percentage:
       default:
         return <ScaledDCA {...sharedProps} />;
@@ -3982,40 +4056,148 @@ export const DCASettings: React.FC<Partial<DCASettingsProps>> = ({
     () => mode === 'deal-edit' || mode === 'deal-mass-edit',
     [mode]
   );
+  const isDealMassEdit = mode === 'deal-mass-edit';
+
+  // Deal edit: Scaled and Custom are deal settings (dcaCondition + dcaCustom);
+  // indicator DCA is not (a deal has no indicators of its own), so Indicators
+  // is a tab only while it is the deal's type. A type the deal opened with
+  // stays a tab after switching away, so the user can switch back.
+  const [dealTypesSeen, setDealTypesSeen] = React.useState<DCAConditionEnum[]>(
+    []
+  );
+  useEffect(() => {
+    if (isDealEdit && dcaCondition && !dealTypesSeen.includes(dcaCondition)) {
+      setDealTypesSeen((prev) => [...prev, dcaCondition]);
+    }
+  }, [isDealEdit, dcaCondition, dealTypesSeen]);
+  // The engine applies a bot's ATR/ADR spacing to all its deals' levels
+  // (`scaleAr` is a bot flag), so a Custom ladder on such a deal would be
+  // re-priced off ATR/ADR. Read the seed too: the form resets `scaleDcaType`
+  // to percentage on edits while the type isn't Scaled.
+  const scaleDcaType = useBotFormSelector('scaleDcaType');
+  const seedScaleDcaType =
+    formData.originalBot?.type === BotTypesEnum.dca
+      ? formData.originalBot.settings.scaleDcaType
+      : undefined;
+  const isArSpaced = [scaleDcaType, seedScaleDcaType].some(
+    (t) => t === ScaleDcaTypeEnum.atr || t === ScaleDcaTypeEnum.adr
+  );
+  const dcaTypeTabs = useMemo(() => {
+    if (!isDealEdit) {
+      return [
+        DCAConditionEnum.percentage,
+        DCAConditionEnum.indicators,
+        DCAConditionEnum.custom,
+      ];
+    }
+    const canPickCustom = !isDealMassEdit && !isArSpaced;
+    return [
+      DCAConditionEnum.percentage,
+      ...(dealTypesSeen.includes(DCAConditionEnum.indicators)
+        ? [DCAConditionEnum.indicators]
+        : []),
+      ...(canPickCustom || dealTypesSeen.includes(DCAConditionEnum.custom)
+        ? [DCAConditionEnum.custom]
+        : []),
+    ];
+  }, [isDealEdit, isDealMassEdit, isArSpaced, dealTypesSeen]);
+  const dcaTypeTooltip = isDealEdit
+    ? [
+        "How this deal places its DCA orders. Indicator DCA can't be set per deal; change it in the bot's settings.",
+        isArSpaced
+          ? "Custom isn't available while the bot spaces DCA orders by ATR/ADR."
+          : null,
+        isDealMassEdit ? 'Custom levels are edited one deal at a time.' : null,
+      ]
+        .filter(Boolean)
+        .join(' ')
+    : 'Choose how the bot generates and manages DCA orders.';
+
+  // Rows for a deal switching to Custom with none: the ladder it last had in
+  // this drawer, else its Scaled ladder converted so no level moves.
+  const dcaCustom = useBotFormSelector('dcaCustom');
+  const ordersCount = useBotFormSelector('ordersCount');
+  const step = useBotFormSelector('step');
+  const stepScale = useBotFormSelector('stepScale');
+  const volumeScale = useBotFormSelector('volumeScale');
+  const orderSize = useBotFormSelector('orderSize');
+  const strategy = useBotFormSelector('strategy');
+  const lastCustomRowsRef = useRef<DCACustom[] | null>(null);
+  useEffect(() => {
+    if (dcaCondition === DCAConditionEnum.custom && dcaCustom?.length) {
+      lastCustomRowsRef.current = dcaCustom;
+    }
+  }, [dcaCondition, dcaCustom]);
+  const handleDcaTypeChange = useCallback(
+    (value: string) => {
+      updateFormData('dcaCondition', value);
+      if (
+        mode !== 'deal-edit' ||
+        value !== DCAConditionEnum.custom ||
+        (dcaCustom?.length ?? 0) > 0
+      ) {
+        return;
+      }
+      const rows =
+        lastCustomRowsRef.current ??
+        buildCustomRowsFromScaledLadder({
+          ordersCount,
+          step,
+          stepScale,
+          volumeScale,
+          orderSize,
+          strategy,
+        });
+      if (rows.length > 0) {
+        updateFormData('dcaCustom', rows);
+      }
+    },
+    [
+      updateFormData,
+      mode,
+      dcaCustom,
+      ordersCount,
+      step,
+      stepScale,
+      volumeScale,
+      orderSize,
+      strategy,
+    ]
+  );
 
   if (!useDca) {
     return null;
   }
 
+  const dcaTypeLabels: Partial<Record<DCAConditionEnum, string>> = {
+    [DCAConditionEnum.percentage]: 'Scaled',
+    [DCAConditionEnum.indicators]: 'Indicators',
+    [DCAConditionEnum.custom]: 'Custom',
+  };
+
   return (
     <>
-      {!isComboBot && !isDealEdit && (
+      {!isComboBot && !(isDealEdit && formData.terminal) && (
         <SettingsRow
           name="DCA type"
-          tooltip="Choose how the bot generates and manages DCA orders."
+          tooltip={dcaTypeTooltip}
           tooltipURL="/help/dca-mode"
         >
           <Tabs
-            value={dcaCondition || DCAConditionEnum.percentage}
-            onValueChange={(value) => updateFormData('dcaCondition', value)}
+            // A bulk edit of deals with different types selects no tab.
+            value={
+              dcaCondition ||
+              (isDealMassEdit ? '' : DCAConditionEnum.percentage)
+            }
+            onValueChange={handleDcaTypeChange}
             className="w-full"
           >
             <TabsList className="w-full">
-              <TabsTrigger
-                value={DCAConditionEnum.percentage}
-                className="w-1/3"
-              >
-                Scaled
-              </TabsTrigger>
-              <TabsTrigger
-                value={DCAConditionEnum.indicators}
-                className="w-1/3"
-              >
-                Indicators
-              </TabsTrigger>
-              <TabsTrigger value={DCAConditionEnum.custom} className="w-1/3">
-                Custom
-              </TabsTrigger>
+              {dcaTypeTabs.map((type) => (
+                <TabsTrigger key={type} value={type} className="flex-1">
+                  {dcaTypeLabels[type]}
+                </TabsTrigger>
+              ))}
             </TabsList>
           </Tabs>
         </SettingsRow>
