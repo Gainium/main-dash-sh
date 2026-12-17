@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.158.5] - 2026-12-17
+
+### Fixed
+
+- Move SL can be edited on open deals that use an indicator stop loss
+
 ## [2.158.4] - 2026-12-17
 
 ### Fixed
