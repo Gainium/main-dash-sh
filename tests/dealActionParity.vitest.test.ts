@@ -43,6 +43,7 @@ const MENU_ACTIONS: DealActionId[] = [
   'changeDcaLevels',
   'moveToTerminal',
   'moveToBot',
+  'split',
   'restore',
   'cancel',
   'close',
