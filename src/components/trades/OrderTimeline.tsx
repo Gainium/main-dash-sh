@@ -7,7 +7,7 @@
  * table neither sorts nor filters on the client, because it only holds the
  * pages loaded so far.
  */
-import type { ColumnDef } from '@tanstack/react-table';
+import type { ColumnDef, ColumnFiltersState } from '@tanstack/react-table';
 import {
   ArrowDown,
   ArrowUp,
@@ -19,7 +19,6 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ActivityRow } from '@/components/activity/ActivityEvent';
 import { activityTimelineItem } from '@/components/activity/activityTimelineItem';
 import { OrderFee, OrderSlippage } from '@/components/trades/OrderCostCells';
-import { Button } from '@/components/ui/button';
 import {
   BotTypeChip,
   BuySellChip,
@@ -30,13 +29,13 @@ import {
   DataTable,
   type DataTableTimelineView,
 } from '@/components/ui/data-table/data-table';
-import { DateInput } from '@/components/ui/date-input';
 import EmptyState from '@/components/ui/empty-state';
 import CoinPair from '@/components/widgets/shared/CoinPair';
 import { useAccountTimeZone } from '@/hooks/useAccountTimeZone';
 import { useGraphQL } from '@/hooks/useGraphQL';
 import { useLatestPrices } from '@/hooks/useLatestPrices';
 import { ORDER_ROLE_LABEL, orderHeadline } from '@/lib/activityEvents';
+import { dateRangeOfColumn } from '@/lib/eventFeedQuery';
 import { GraphQlQuery } from '@/lib/api';
 import { findUSDRate, type PriceData } from '@/lib/utils/unrealizedPnL';
 import { toast } from '@/lib/toast';
@@ -45,7 +44,6 @@ import { BotTypesEnum, type OrderSlippageSource } from '@/types';
 import { formatAssetAmount, formatPairPrice } from '@/utils/formatters';
 import { formatUsdAsReporting } from '@/utils/reportingCurrency';
 import { bpsTone, formatPnlBps } from '@/utils/tradingCosts';
-import { getTzDayBounds } from '@/utils/timeUtils';
 
 export type TimelineBotKind =
   'grid' | 'dca' | 'combo' | 'terminal' | 'hedgeDca' | 'hedgeCombo' | 'signal';
@@ -175,18 +173,6 @@ const fillActivityRow = (r: OrderTimelineRow): ActivityRow => {
   };
 };
 
-/** 'YYYY-MM-DD' in the account zone → that day's first / last ms. */
-const dayBound = (
-  day: string,
-  timeZone: string,
-  edge: 'start' | 'end',
-): number | undefined => {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
-  if (!m) return undefined;
-  const b = getTzDayBounds(Number(m[1]), Number(m[2]), Number(m[3]), timeZone);
-  return b ? b[edge] : undefined;
-};
-
 export interface OrderTimelineProps {
   paperContext: boolean;
   privacyMode?: boolean;
@@ -197,16 +183,12 @@ export const OrderTimeline: React.FC<OrderTimelineProps> = ({
   privacyMode = false,
 }) => {
   const timeZone = useAccountTimeZone();
-  const [fromDay, setFromDay] = useState('');
-  const [toDay, setToDay] = useState('');
-  const range = useMemo(() => {
-    const from = fromDay ? dayBound(fromDay, timeZone, 'start') : undefined;
-    const to = toDay ? dayBound(toDay, timeZone, 'end') : undefined;
-    return {
-      ...(from !== undefined && { from }),
-      ...(to !== undefined && { to }),
-    };
-  }, [fromDay, toDay, timeZone]);
+  // The date range is the Time column's own filter (the table's filter bar).
+  const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
+  const range = useMemo(
+    () => dateRangeOfColumn(columnFilters, 'time', timeZone),
+    [columnFilters, timeZone],
+  );
 
   // Pages loaded so far, and the cursor of the one being requested.
   const [pages, setPages] = useState<OrderTimelineRow[][]>([]);
@@ -282,7 +264,13 @@ export const OrderTimeline: React.FC<OrderTimelineProps> = ({
         }
         const blob = await res.blob();
         // Content-Disposition is not exposed cross-origin: name it here.
-        const name = `gainium-fills-${[fromDay, toDay].filter(Boolean).join('_to_') || new Date().toISOString().slice(0, 10)}.${format}`;
+        const day = (ms: number) =>
+          new Date(ms).toLocaleDateString('en-CA', { timeZone });
+        const span = [range.from, range.to]
+          .filter((v): v is number => v !== undefined)
+          .map(day)
+          .join('_to_');
+        const name = `gainium-fills-${span || new Date().toISOString().slice(0, 10)}.${format}`;
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
@@ -298,7 +286,7 @@ export const OrderTimeline: React.FC<OrderTimelineProps> = ({
         exportingRef.current = false;
       }
     },
-    [range, paperContext, fromDay, toDay],
+    [range, paperContext, timeZone],
   );
 
   const hide = (s: string) => (privacyMode ? '***' : s);
@@ -334,6 +322,7 @@ export const OrderTimeline: React.FC<OrderTimelineProps> = ({
         accessorKey: 'time',
         header: 'Time',
         enableSorting: false,
+        meta: { filterType: 'date' },
         cell: ({ row }) => {
           const d = new Date(row.original.time);
           return (
@@ -590,27 +579,16 @@ export const OrderTimeline: React.FC<OrderTimelineProps> = ({
 
   const firstLoad = loading && rows.length === 0;
 
-  const controls = (
-    <div className="flex flex-wrap items-center gap-xs">
-      <DateInput
-        value={fromDay}
-        onChange={setFromDay}
-        clearable
-        placeholder="From"
-        {...(toDay && { max: toDay })}
-        containerClassName="w-40"
-        aria-label="From day"
-      />
-      <DateInput
-        value={toDay}
-        onChange={setToDay}
-        clearable
-        placeholder="To"
-        {...(fromDay && { min: fromDay })}
-        containerClassName="w-40"
-        aria-label="To day"
-      />
-    </div>
+  // Only the time range reaches the server; the other columns don't filter
+  // (they would only narrow the pages loaded so far).
+  const filterableColumns = useMemo(
+    () =>
+      columns.map((c) =>
+        (c as { accessorKey?: string }).accessorKey === 'time'
+          ? c
+          : { ...c, enableColumnFilter: false },
+      ),
+    [columns],
   );
 
   return (
@@ -623,11 +601,14 @@ export const OrderTimeline: React.FC<OrderTimelineProps> = ({
         ) : (
           <DataTable<OrderTimelineRow, unknown>
             tableId={TABLE_ID}
-            columns={columns}
+            columns={filterableColumns}
             data={rows}
             getRowId={(r) => r.id}
             enableSorting={false}
-            enableColumnFilters={false}
+            enableColumnFilters={true}
+            enableQuickFilterBar={true}
+            columnFilters={columnFilters}
+            onColumnFiltersChange={setColumnFilters}
             enableGlobalFilter={false}
             enableColumnVisibility={true}
             enableColumnReordering={false}
@@ -635,7 +616,11 @@ export const OrderTimeline: React.FC<OrderTimelineProps> = ({
             enableCardView={false}
             timelineView={timelineView}
             showPagination={false}
-            firstToolbarActions={controls}
+            loadMore={{
+              onLoadMore: loadMore,
+              hasMore: !!next,
+              isLoading: loading,
+            }}
             onExport={runExport}
             emptyMessage="No fills found"
             emptyContent={
@@ -658,19 +643,6 @@ export const OrderTimeline: React.FC<OrderTimelineProps> = ({
           />
         )}
       </div>
-      {next && rows.length > 0 ? (
-        <div className="flex justify-center pb-sm">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={loadMore}
-            disabled={loading}
-          >
-            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-            Load more
-          </Button>
-        </div>
-      ) : null}
     </div>
   );
 };

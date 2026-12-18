@@ -8,7 +8,7 @@
  * `useBotStatusToggle(BotTypesEnum.hedgeDca)`, `useBotDelete`,
  * `useHedgeDcaDeals`).
  */
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
 import React from 'react';
 
 import { IS_CLOUD } from '@/config/mode';
@@ -193,6 +193,8 @@ export function useSignalBotLog(
     fallbackQuery: signalQueries.signalBotLog(input, false),
     staleTime: 5_000,
     refetchInterval: 15_000,
+    // Keep the shown page while the next page or filter loads.
+    placeholderData: keepPreviousData,
   });
   const ok = result.data?.status === 'OK';
   const logPage = ok ? result.data?.data : null;
@@ -200,6 +202,7 @@ export function useSignalBotLog(
     entries: Array.isArray(logPage?.result) ? logPage.result : [],
     total: logPage?.total ?? 0,
     isLoading: result.isLoading,
+    isFetching: result.isFetching,
     refetch: result.refetch,
     error:
       (result.data?.status === 'NOTOK'

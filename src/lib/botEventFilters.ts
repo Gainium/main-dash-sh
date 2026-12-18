@@ -159,10 +159,11 @@ export function buildBotEventsQuery(f: BotEventFilters): {
     });
   }
   if (f.symbol) {
+    // Several pairs arrive comma-joined.
     items.push({
       id: 'symbol',
       field: 'symbol',
-      operator: 'equals',
+      operator: f.symbol.includes(',') ? 'isAnyOf' : 'equals',
       value: f.symbol,
     });
   }

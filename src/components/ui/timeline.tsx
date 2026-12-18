@@ -192,14 +192,14 @@ export const Timeline: React.FC<TimelineProps> = ({
                 'relative gap-x-3 gap-y-1 py-1 first:pt-0 last:pb-0',
                 isRightLayout
                   ? 'grid grid-cols-[3.5rem_minmax(0,1fr)] items-center'
-                  : 'grid grid-cols-[minmax(0,1fr)_max-content_minmax(0,3fr)] items-center sm:grid-cols-[minmax(0,1.25fr)_max-content_minmax(0,3.75fr)]'
+                  : 'grid grid-cols-[3.5rem_max-content_minmax(0,1fr)] items-center'
               )}
             >
               {!isRightLayout && (
                 <div className="flex min-w-0 flex-col items-center justify-center gap-1 text-center text-xs text-muted-foreground" />
               )}
 
-              <div className="relative flex w-9 items-center justify-center">
+              <div className="relative flex w-9 items-center justify-center justify-self-center">
                 <div
                   className={cn(
                     'relative z-10 flex h-3 w-3 items-center justify-center rounded-full bg-card ring-2 ring-border',
@@ -263,7 +263,7 @@ export const Timeline: React.FC<TimelineProps> = ({
               'relative gap-x-3 gap-y-1 py-2 first:pt-0 last:pb-0',
               isRightLayout
                 ? 'grid grid-cols-[3.5rem_minmax(0,1fr)] items-center'
-                : 'grid grid-cols-[minmax(0,1fr)_max-content_minmax(0,3fr)] items-center sm:grid-cols-[minmax(0,1.25fr)_max-content_minmax(0,3.75fr)]'
+                : 'grid grid-cols-[3.5rem_max-content_minmax(0,1fr)] items-center'
             )}
           >
             {!isRightLayout && (

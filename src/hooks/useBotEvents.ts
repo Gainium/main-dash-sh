@@ -67,6 +67,8 @@ export interface UseBotEventsResult {
   counts: BotEventCounts;
   hasValidResponse: boolean;
   isLoading: boolean;
+  /** A request is in flight (the previous page stays on screen). */
+  isFetching: boolean;
   isError: boolean;
   error: Error | null;
   refetch: () => Promise<unknown>;
@@ -196,6 +198,7 @@ export function useBotEvents(
     counts: processedData.counts,
     hasValidResponse: processedData.hasValidResponse,
     isLoading: queryResult.isLoading,
+    isFetching: queryResult.isFetching,
     isError: queryResult.isError,
     error: queryResult.error,
     refetch: queryResult.refetch,

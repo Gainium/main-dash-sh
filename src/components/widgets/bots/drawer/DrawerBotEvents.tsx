@@ -6,21 +6,19 @@ import { type EventIconKey } from '../../../../lib/botEventTaxonomy';
 import { botEventToActivity } from '../../../../lib/activityEvents';
 import {
   BOT_EVENT_TYPE_OPTIONS,
-  EMPTY_BOT_EVENT_FILTERS,
   botEventsToCsv,
   buildBotEventsQuery,
-  countActiveBotEventFilters,
   extractOrderId,
   pairOptionsFromBot,
   parseBotEventTypes,
   type BotEventFilters,
+  type BotEventType,
 } from '../../../../lib/botEventFilters';
 import { GraphQLClient, getGraphQLConfig } from '../../../../lib/api';
 import { botQueries } from '../../../../lib/api/GraphQLQueries-bot-queries';
 import { useShareContext } from '../../../../hooks/useShareContext';
 import { useAuthStore } from '../../../../stores/authStore';
 import { useUIStore } from '../../../../stores/uiStore';
-import { BotEventsFilterBar } from './BotEventsFilterBar';
 /* import { useComboBots } from '../../../../hooks/useComboBots';
 import { useDcaBots } from '../../../../hooks/useDcaBots';
 import { useGridBots } from '../../../../hooks/useGridBots';
@@ -30,7 +28,8 @@ import { toast } from '../../../../lib/toast';
 import {
   EventDetailsPre,
   EventFeed,
-  EventFeedCount,
+  type EventFeedOption,
+  type EventFeedQuery,
   type EventFeedRow,
 } from './EventFeed';
 import { DrawerSection } from './DrawerSection';
@@ -131,28 +130,21 @@ export const DrawerBotEvents: React.FC<DrawerBotEventsProps> = ({
   const [searchParams, setSearchParams] = useSearchParams();
   // `?eventsType=errors` (or a comma list, `errors,warnings`) deep-links
   // straight to a filtered view (the bot error banner's "Review the bot
-  // events" uses it). Read once for the initial state, then consumed by the
-  // effect below.
+  // events" uses it). The feed opens with those types; the param is then
+  // dropped so a later reload doesn't re-impose it over the user's filters.
   const linkedType = searchParams.get('eventsType');
-  const [filters, setFilters] = useState<BotEventFilters>(() => {
-    const linkedTypes = parseBotEventTypes(linkedType);
-    return linkedTypes
-      ? { ...EMPTY_BOT_EVENT_FILTERS, types: linkedTypes }
-      : EMPTY_BOT_EVENT_FILTERS;
-  });
-  const updateFilters = useCallback(
-    (patch: Partial<BotEventFilters>) =>
-      setFilters((prev) => ({ ...prev, ...patch })),
-    []
+  const [linked, setLinked] = useState<{ key: number; types: string[] }>(
+    () => ({ key: 0, types: parseBotEventTypes(linkedType) ?? [] })
   );
-  // Apply a deep link that arrives while already mounted, then drop the param
-  // so a later reload or tab switch doesn't re-impose it over the user's own
-  // filter choices.
   useEffect(() => {
     if (!linkedType) return;
     const linkedTypes = parseBotEventTypes(linkedType);
     if (linkedTypes) {
-      setFilters({ ...EMPTY_BOT_EVENT_FILTERS, types: linkedTypes });
+      setLinked((prev) =>
+        prev.types.join() === linkedTypes.join()
+          ? prev
+          : { key: prev.key + 1, types: linkedTypes }
+      );
     }
     setSearchParams(
       (prev) => {
@@ -163,7 +155,6 @@ export const DrawerBotEvents: React.FC<DrawerBotEventsProps> = ({
       { replace: true }
     );
   }, [linkedType, setSearchParams]);
-  // const [selectedEvent, setSelectedEvent] = useState<BotEvent | null>(null);
 
   // Determine bot type from prop
   const botType = botProp?.type || botTypeProp || 'dca';
@@ -172,76 +163,34 @@ export const DrawerBotEvents: React.FC<DrawerBotEventsProps> = ({
   const isGrid = botType === 'grid';
   const hideDealsType = isGrid || !!deal;
 
-  // Get bot data
-  /* const { bots: dcaBots, isLoading: dcaLoading } = useDcaBots({
-    terminal: false,
-    paperContext: false,
-    all: true,
-  });
-
-  const { bots: gridBots, isLoading: gridLoading } = useGridBots({
-    paperContext: false,
-  });
-
-  const { bots: comboBots, isLoading: comboLoading } = useComboBots({
-    paperContext: false,
-  });
-
-  const { bots: hedgeDcaBots, isLoading: hedgeDcaLoading } = useHedgeDcaBots({
-    terminal: false,
-    paperContext: false,
-  });
-
-  const { bots: hedgeComboBots, isLoading: hedgeComboLoading } =
-    useHedgeComboBots({
-      terminal: false,
-      paperContext: false,
-    }); */
-
-  // Use prop bot if available, otherwise find from fetched data
-  const bot = botProp; /* ||
-    (botType === 'grid'
-      ? gridBots.find((b) => b._id === actualBotId)
-      : botType === 'combo'
-        ? comboBots.find((b) => b._id === actualBotId)
-        : botType === 'hedgeDca'
-          ? hedgeDcaBots.find((b) => b._id === actualBotId)
-          : botType === 'hedgeCombo'
-            ? hedgeComboBots.find((b) => b._id === actualBotId)
-            : dcaBots.find((b) => b._id === actualBotId)) */
-
-  /* const botsLoading =
-    dcaLoading ||
-    gridLoading ||
-    comboLoading ||
-    hedgeDcaLoading ||
-    hedgeComboLoading; */
-
-  // Determine bot type from bot data
+  const bot = botProp;
   const botTypeEnum = useMemo(
     () => bot?.type ?? botTypeProp,
     [bot, botTypeProp]
   );
 
-  // Server-side paging: fetch a handful and let "Load more" grow the page
-  // size. Reset whenever the filters change.
-  const PAGE_SIZE = 10;
-  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
-
-  // Debounce the search box so each keystroke doesn't hit the backend.
-  const [debouncedSearch, setDebouncedSearch] = useState('');
-  useEffect(() => {
-    const handle = setTimeout(() => {
-      setDebouncedSearch(filters.search.trim());
-    }, 300);
-    return () => clearTimeout(handle);
-  }, [filters.search]);
-
-  // The query follows the debounced search, never the raw keystrokes.
-  const { types, symbol, from, to } = filters;
+  // The feed's table reports page, search and filters; they become the
+  // server query here.
+  const [feedQuery, setFeedQuery] = useState<EventFeedQuery>({
+    page: 0,
+    pageSize: 10,
+    search: '',
+    types: linked.types,
+    symbols: [],
+  });
   const queryFilters = useMemo<BotEventFilters>(
-    () => ({ types, symbol, from, to, search: debouncedSearch }),
-    [types, symbol, from, to, debouncedSearch]
+    () => ({
+      search: feedQuery.search,
+      types: feedQuery.types as BotEventType[],
+      symbol: feedQuery.symbols.join(','),
+      from:
+        feedQuery.from !== undefined
+          ? new Date(feedQuery.from).toISOString()
+          : '',
+      to:
+        feedQuery.to !== undefined ? new Date(feedQuery.to).toISOString() : '',
+    }),
+    [feedQuery]
   );
   const {
     category,
@@ -249,24 +198,22 @@ export const DrawerBotEvents: React.FC<DrawerBotEventsProps> = ({
     types: typesUnion,
   } = useMemo(() => buildBotEventsQuery(queryFilters), [queryFilters]);
 
-  useEffect(() => {
-    setVisibleCount(PAGE_SIZE);
-  }, [queryFilters]);
-
-  // A deal has one pair, so its feed has no pair picker.
-  const pairOptions = useMemo(
-    () => (deal ? [] : pairOptionsFromBot(bot)),
+  // A deal has one pair, so its feed has no pair choices.
+  const pairOptions = useMemo<EventFeedOption[]>(
+    () =>
+      (deal ? [] : pairOptionsFromBot(bot)).map((o) => ({
+        value: o.symbol,
+        label: o.label,
+      })),
     [bot, deal]
   );
-  const typeOptions = useMemo(
+  const typeOptions = useMemo<EventFeedOption[]>(
     () =>
       hideDealsType
         ? BOT_EVENT_TYPE_OPTIONS.filter((o) => o.value !== 'deals')
         : BOT_EVENT_TYPE_OPTIONS,
     [hideDealsType]
   );
-  const isFiltered =
-    !!debouncedSearch || countActiveBotEventFilters(queryFilters) > 0;
 
   // Get bot events from backend — filtered + paginated server-side.
   const {
@@ -274,19 +221,17 @@ export const DrawerBotEvents: React.FC<DrawerBotEventsProps> = ({
     total: backendTotal,
     hasValidResponse,
     isLoading: eventsLoading,
+    isFetching: eventsFetching,
     isError: eventsError,
     refetch,
   } = useBotEvents(actualBotId || '', botTypeEnum, {
-    pageSize: visibleCount,
+    page: feedQuery.page,
+    pageSize: feedQuery.pageSize,
     ...(category ? { category } : {}),
     ...(filterModel ? { filterModel } : {}),
     ...(typesUnion ? { types: typesUnion } : {}),
     ...(deal ? { deal } : {}),
   });
-
-  const handleLoadMore = useCallback(() => {
-    setVisibleCount((current) => current + PAGE_SIZE);
-  }, []);
 
   // CSV export of the whole filtered set (not just the loaded page). Events
   // expire after 30 days, so the set is bounded; the cap guards a very chatty
@@ -295,10 +240,9 @@ export const DrawerBotEvents: React.FC<DrawerBotEventsProps> = ({
   const { shareId } = useShareContext();
   const tokens = useAuthStore((st) => st.tokens);
   const isLiveTrading = useUIStore((st) => st.isLiveTrading);
-  const [isExporting, setIsExporting] = useState(false);
-  const handleExport = useCallback(async () => {
+  const handleExport = useCallback(
+    async (format: 'csv' | 'json') => {
     if (!actualBotId) return;
-    setIsExporting(true);
     try {
       const { query, variables } = botQueries.getBotEvents({
         botId: actualBotId,
@@ -333,15 +277,20 @@ export const DrawerBotEvents: React.FC<DrawerBotEventsProps> = ({
       if (res.getBotEvents?.status !== 'OK') {
         throw new Error('export failed');
       }
-      const blob = new Blob([botEventsToCsv(rows)], {
-        type: 'text/csv;charset=utf-8;',
-      });
+      const blob =
+        format === 'json'
+          ? new Blob([JSON.stringify(rows, null, 2)], {
+              type: 'application/json;charset=utf-8;',
+            })
+          : new Blob([botEventsToCsv(rows)], {
+              type: 'text/csv;charset=utf-8;',
+            });
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
       link.setAttribute(
         'download',
-        `${deal ? `deal-events-${deal.id}` : `bot-events-${actualBotId}`}-${new Date().toISOString().slice(0, 10)}.csv`
+        `${deal ? `deal-events-${deal.id}` : `bot-events-${actualBotId}`}-${new Date().toISOString().slice(0, 10)}.${format}`
       );
       document.body.appendChild(link);
       link.click();
@@ -354,54 +303,19 @@ export const DrawerBotEvents: React.FC<DrawerBotEventsProps> = ({
       }
     } catch (_error) {
       toast.error('Could not export events. Try again.');
-    } finally {
-      setIsExporting(false);
     }
-  }, [
-    actualBotId,
-    category,
-    filterModel,
-    typesUnion,
-    botTypeEnum,
-    deal,
-    tokens,
-    isLiveTrading,
-  ]);
-
-  // State for refresh animation
-  const [isRefreshing, setIsRefreshing] = useState(false);
-
-  // Handle refresh with animation
-  const handleRefresh = useCallback(async () => {
-    setIsRefreshing(true);
-    try {
-      await refetch();
-      // Add a small delay to show completion animation
-      setTimeout(() => {
-        setIsRefreshing(false);
-      }, 500);
-    } catch (_error) {
-      setIsRefreshing(false);
-    }
-  }, [refetch]);
-
-  // Reset refreshing state when loading changes
-  useEffect(() => {
-    let timer: NodeJS.Timeout | null = null;
-
-    if (!eventsLoading && isRefreshing) {
-      // Add a small delay to show completion
-      timer = setTimeout(() => {
-        setIsRefreshing(false);
-      }, 300);
-    }
-
-    return () => {
-      if (timer) {
-        clearTimeout(timer);
-      }
-    };
-  }, [eventsLoading, isRefreshing]);
+    },
+    [
+      actualBotId,
+      category,
+      filterModel,
+      typesUnion,
+      botTypeEnum,
+      deal,
+      tokens,
+      isLiveTrading,
+    ]
+  );
 
   // Events as feed rows. All title/label/variant/icon derivation is
   // delegated to the canonical taxonomy (keyed on the backend event name).
@@ -443,7 +357,7 @@ export const DrawerBotEvents: React.FC<DrawerBotEventsProps> = ({
     [events, deal]
   );
 
-  if (/* botsLoading || */ eventsLoading) {
+  if (eventsLoading && events.length === 0) {
     return (
       <div className="w-full">
         <div className="text-center text-muted-foreground py-8">
@@ -490,32 +404,21 @@ export const DrawerBotEvents: React.FC<DrawerBotEventsProps> = ({
       title={deal ? 'Deal events' : 'Events'}
       bare={!deal}
     >
-      <div className="@container w-full h-full flex flex-col">
-        <BotEventsFilterBar
-          filters={filters}
-          pairOptions={pairOptions}
-          typeOptions={typeOptions}
-          onChange={updateFilters}
-          onRefresh={handleRefresh}
-          isRefreshing={eventsLoading || isRefreshing}
-          {...(shareId ? {} : { onExport: handleExport, isExporting })}
-        />
-        <EventFeedCount
+      <div className="h-full w-full">
+        <EventFeed
+          key={linked.key}
+          rows={feedRows}
           total={backendTotal}
-          isFiltered={isFiltered}
-          singular="event"
-          plural="events"
+          isFetching={eventsFetching}
+          tableId={deal ? 'deal-event-feed' : 'bot-event-feed'}
+          typeOptions={typeOptions}
+          pairOptions={pairOptions}
+          multiPair
+          initialTypes={linked.types}
+          onQueryChange={setFeedQuery}
+          onRefresh={refetch}
+          {...(shareId ? {} : { onExport: handleExport })}
         />
-        <div className="min-h-0 flex-1 overflow-hidden">
-          <EventFeed
-            rows={feedRows}
-            total={backendTotal}
-            isLoading={eventsLoading}
-            isFiltered={isFiltered}
-            onLoadMore={handleLoadMore}
-            tableId={deal ? 'deal-event-feed' : 'bot-event-feed'}
-          />
-        </div>
       </div>
     </DrawerSection>
   );

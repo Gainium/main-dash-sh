@@ -62,6 +62,7 @@ import {
   PinOff,
   Plus,
   RotateCcw,
+  RefreshCw,
   Rows3,
   ScanLine,
   Search,
@@ -1244,6 +1245,20 @@ interface DataTableProps<TData, TValue> {
    * with `unsupportedSortReason` as the tooltip. Only one sort key is used.
    */
   serverSide?: DataTableServerSide;
+  /**
+   * Shows a Refresh button in the toolbar. Its icon spins until the returned
+   * promise settles.
+   */
+  onRefresh?: () => unknown;
+  /**
+   * For a source paged by a cursor with no total (no page numbers): a
+   * "Load more" button under the rows, in place of the page controls.
+   */
+  loadMore?: {
+    onLoadMore: () => void;
+    hasMore: boolean;
+    isLoading?: boolean;
+  };
   // Row interaction props
   onRowClick?: (row: TData) => void;
   /**
@@ -1439,6 +1454,7 @@ interface ToolbarButtonRowProps<TData> {
   autoResizeColumns: (reset?: boolean) => void;
   handleExportToCsv: () => void;
   handleExportToJson: () => void;
+  onRefresh?: (() => unknown) | undefined;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   table: any;
   firstToolbarActions?: React.ReactNode;
@@ -1483,6 +1499,7 @@ function ToolbarButtonRow<TData>({
   autoResizeColumns,
   handleExportToCsv,
   handleExportToJson,
+  onRefresh,
   table,
   firstToolbarActions,
   firstToolbarActionsCompact,
@@ -1522,6 +1539,17 @@ function ToolbarButtonRow<TData>({
           )
           .join('|')
       : '';
+
+  const [refreshing, setRefreshing] = useState(false);
+  const runRefresh = useCallback(async () => {
+    if (!onRefresh) return;
+    setRefreshing(true);
+    try {
+      await onRefresh();
+    } finally {
+      setRefreshing(false);
+    }
+  }, [onRefresh]);
 
   // Build button configs for ResponsiveButtonRow
   const buttonConfigs = useMemo((): ResponsiveButtonConfig[] => {
@@ -1621,6 +1649,45 @@ function ToolbarButtonRow<TData>({
         menuLabel: filterTitle,
         menuIcon: activeFilterCount > 0 && !quickFilters ? X : Filter,
         onMenuClick: handleFilterClick,
+      });
+    }
+
+    // Refresh: reload the rows from their source.
+    if (onRefresh) {
+      const icon = (
+        <RefreshCw className={refreshing ? 'h-4 w-4 animate-spin' : 'h-4 w-4'} />
+      );
+      configs.push({
+        id: 'refresh',
+        priority: TOOLBAR_PRIORITIES.EXPORT,
+        fullContent: (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={runRefresh}
+            disabled={refreshing}
+            className="h-9 gap-2 px-3"
+            title="Refresh"
+          >
+            {icon}
+            <span>Refresh</span>
+          </Button>
+        ),
+        compactContent: (
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={runRefresh}
+            disabled={refreshing}
+            className="h-9 w-9"
+            title="Refresh"
+          >
+            {icon}
+          </Button>
+        ),
+        menuLabel: 'Refresh',
+        menuIcon: RefreshCw,
+        onMenuClick: runRefresh,
       });
     }
 
@@ -2088,6 +2155,9 @@ function ToolbarButtonRow<TData>({
     onResetTable,
     enableQuickFilterBar,
     tableId,
+    onRefresh,
+    refreshing,
+    runRefresh,
   ]);
 
   // Build export menu items for overflow
@@ -2366,6 +2436,8 @@ function DataTableComponent<TData, TValue>(
     onExport,
     serverTotalRows,
     serverSide,
+    onRefresh,
+    loadMore,
     // Row interaction props
     onRowClick,
     renderRowDetail,
@@ -2449,6 +2521,8 @@ function DataTableComponent<TData, TValue>(
       onExport: props.onExport,
       serverTotalRows: props.serverTotalRows,
       serverSide: props.serverSide,
+      onRefresh: props.onRefresh,
+      loadMore: props.loadMore,
       onRowClick: props.onRowClick,
       renderRowDetail: props.renderRowDetail,
       getRowIsSelected: props.getRowIsSelected,
@@ -4512,6 +4586,7 @@ function DataTableComponent<TData, TValue>(
             autoResizeColumns={autoResizeColumns}
             handleExportToCsv={handleExportToCsv}
             handleExportToJson={handleExportToJson}
+            onRefresh={onRefresh}
             table={table}
             firstToolbarActions={firstToolbarActions}
             firstToolbarActionsCompact={firstToolbarActionsCompact}
@@ -5262,6 +5337,22 @@ function DataTableComponent<TData, TValue>(
               )}
             </div>
           )}
+        </div>
+      )}
+
+      {loadMore?.hasMore && data.length > 0 && (
+        <div className="flex shrink-0 justify-center pt-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={loadMore.onLoadMore}
+            disabled={!!loadMore.isLoading}
+          >
+            {loadMore.isLoading ? (
+              <RefreshCw className="h-4 w-4 animate-spin" />
+            ) : null}
+            Load more
+          </Button>
         </div>
       )}
 
