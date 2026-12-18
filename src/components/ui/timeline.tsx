@@ -225,8 +225,8 @@ export const Timeline: React.FC<TimelineProps> = ({
             {(item.date || item.time) && (
               <div
                 className={cn(
-                  'flex items-center gap-2 text-xs text-muted-foreground/80',
-                  align === 'center' ? 'justify-center' : 'justify-start'
+                  'flex flex-col gap-0.5 text-xs leading-tight text-muted-foreground/80',
+                  align === 'center' ? 'items-center' : 'items-start'
                 )}
               >
                 {item.date && (

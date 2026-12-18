@@ -27,6 +27,20 @@ export const activityTimeLabel = (
   });
 };
 
+/** "Dec 18" in the given zone (the browser's when none). */
+export const activityDateLabel = (
+  created: string | number,
+  timeZone?: string
+): string => {
+  const date = new Date(created);
+  if (Number.isNaN(date.getTime())) return '';
+  return date.toLocaleDateString([], {
+    month: 'short',
+    day: 'numeric',
+    ...(timeZone ? { timeZone } : {}),
+  });
+};
+
 /** An event as a timeline card. */
 export const activityTimelineItem = (
   row: ActivityRow,
@@ -34,6 +48,7 @@ export const activityTimelineItem = (
 ): TimelineItem => {
   const Icon = row.icon;
   const time = activityTimeLabel(row.created, timeZone);
+  const date = activityDateLabel(row.created, timeZone);
   const pair = <ActivityPair row={row} />;
   const hasPair = !!(row.symbol || (row.baseAsset && row.quoteAsset));
   const footerEmpty =
@@ -42,6 +57,7 @@ export const activityTimelineItem = (
     id: row.id,
     title: row.title,
     timestamp: time,
+    ...(date ? { date } : {}),
     ...(time ? { time } : {}),
     icon: <Icon className="h-full w-full" />,
     variant: row.variant,
