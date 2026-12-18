@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.159.4] - 2026-12-18
+
+### Fixed
+
+- Backtest results: breakeven deals are now labelled and filtered as losses in the deal list and CSV export, matching the summary's win count
+
 ## [2.159.3] - 2026-12-18
 
 ### Changed
