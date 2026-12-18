@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.161.0] - 2026-12-18
+
+### Added
+
+- Recent Closed Deals dashboard widget: your latest closed deals across all bots, with close reason and profit
+
+### Fixed
+
+- Trading page Closed trades: the Close Trigger column now shows why each deal closed, as a readable reason (e.g. Take Profit, Trailing)
+- Closed trades and Recent Closed Deals: the Type filter now applies across every page and offers every bot type
+
 ## [2.160.0] - 2026-12-18
 
 ### Added
