@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.159.6] - 2026-12-18
+
+### Changed
+
+- Create Bot dialog: cleaner DCA, Grid and Combo illustrations, and a new animated Signal illustration
+
 ## [2.159.5] - 2026-12-18
 
 ### Fixed
