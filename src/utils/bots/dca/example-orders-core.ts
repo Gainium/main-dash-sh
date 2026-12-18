@@ -125,6 +125,37 @@ export type BotSettings = Pick<
   | 'feeOrder'
 >;
 
+/** What the engine keeps from a saved grid bot to size its levels on edit. */
+export type GridEditAnchor = {
+  /** `initialPriceStart`: the price every level is sized from. */
+  startPrice: number;
+  /** `initialPrice`, and the saved range, for the engine's re-base rule. */
+  initialPrice?: number;
+  lowPrice: number;
+  topPrice: number;
+};
+
+/**
+ * The price an edited grid bot's levels are sized from. The engine keeps the
+ * saved start price across edits, except when the edit moves the range past
+ * the saved initial price: then it re-bases on the live price (main-app
+ * `changeBot`), which the caller falls back to when this returns undefined.
+ */
+export const gridEditAnchorPrice = (
+  anchor: GridEditAnchor | undefined,
+  lowPrice: number,
+  topPrice: number
+): number | undefined => {
+  if (!anchor || !(anchor.startPrice > 0)) return undefined;
+  const rangeChanged =
+    lowPrice !== +anchor.lowPrice || topPrice !== +anchor.topPrice;
+  const ref = anchor.initialPrice;
+  if (rangeChanged && ref && (ref < lowPrice || ref > topPrice)) {
+    return undefined;
+  }
+  return anchor.startPrice;
+};
+
 export type ExampleOrdersStoreContext = {
   botType: BotTypesEnum;
   settings: DCABotSettings | null;
@@ -141,6 +172,8 @@ export type ExampleOrdersStoreContext = {
   _minigrids: ComboMinigrid[];
   userFee: number;
   percOrderSize: number;
+  /** Grid bots: the saved bot an edit preview is sized against. */
+  gridEditAnchor?: GridEditAnchor;
   baseOrderPrice?: string;
   startOrderType?: OrderTypeEnum;
   useLimitPrice?: boolean;
@@ -2919,10 +2952,16 @@ export function createGridBotOrders(
     userFee,
     sellDisplacement: `${sellDisplacement}`,
     gridType,
-    // The form chart (ExampleOrdersStore) recalculates with no initialPrice:
-    // anchor it at the live price, as the legacy form preview did. With 0,
-    // every level counts as a sell and sizing falls to the exchange minimum.
-    initialPrice: initialPrice || latestPrice || 0,
+    // The form chart (ExampleOrdersStore) recalculates with no initialPrice.
+    // An existing bot anchors at its stored start price, as the engine sizes
+    // its levels and the legacy form preview does; a new bot anchors at the
+    // live price. With 0, every level counts as a sell and sizing falls to the
+    // exchange minimum.
+    initialPrice:
+      initialPrice ||
+      gridEditAnchorPrice(context.gridEditAnchor, +lowPrice, +topPrice) ||
+      latestPrice ||
+      0,
     futures: !!futures,
     profitCurrency,
     orderFixedIn,

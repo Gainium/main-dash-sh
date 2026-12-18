@@ -46,6 +46,7 @@ import {
   computeLadderLiquidation,
   type LiquidationParams,
 } from '@/utils/bots/dca/liquidation';
+import { mergeLiveOrderLines } from './liveOrderOverlay';
 
 const DEFAULT_SYMBOL = 'BTCUSDT';
 const DEFAULT_EXCHANGE = 'binance';
@@ -676,9 +677,7 @@ const BotChart: React.FC<BotChartProps> = ({
 
   const orders = useMemo(() => {
     if (!showOrders) return EMPTY_CHART_ORDER_LINES;
-    const base = liveOrderLines.length
-      ? [...rawOrders, ...liveOrderLines]
-      : rawOrders;
+    const base = mergeLiveOrderLines(rawOrders, liveOrderLines);
     return liquidationLine ? [...base, liquidationLine] : base;
   }, [rawOrders, liveOrderLines, showOrders, liquidationLine]);
 

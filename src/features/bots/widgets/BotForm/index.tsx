@@ -2461,6 +2461,37 @@ const BotForm: React.FC<BotFormProps> = ({
     });
   }, [exampleOrdersStore]);
 
+  // An existing grid bot's levels are sized from its saved start price, which
+  // the engine keeps across edits, so the edit preview is sized from it too.
+  const savedGrid =
+    isGridBot && mode === 'edit'
+      ? (bot as
+          | {
+              initialPriceStart?: number;
+              initialPrice?: number;
+              settings?: { lowPrice?: string | number; topPrice?: string | number };
+            }
+          | null
+          | undefined)
+      : undefined;
+  const anchorStart = savedGrid?.initialPriceStart;
+  const anchorInitial = savedGrid?.initialPrice;
+  const anchorLow = savedGrid?.settings?.lowPrice;
+  const anchorTop = savedGrid?.settings?.topPrice;
+  useEffect(() => {
+    const gridEditAnchor =
+      anchorStart && anchorStart > 0
+        ? {
+            startPrice: anchorStart,
+            initialPrice: anchorInitial || undefined,
+            lowPrice: +(anchorLow ?? 0),
+            topPrice: +(anchorTop ?? 0),
+          }
+        : undefined;
+    exampleOrdersStore.setContext({ gridEditAnchor });
+    return () => exampleOrdersStore.setContext({ gridEditAnchor: undefined });
+  }, [exampleOrdersStore, anchorStart, anchorInitial, anchorLow, anchorTop]);
+
   useEffect(() => {
     // The chart follows the first pair by default, but a clicked pair chip
     // (activeChartPair) takes precedence as long as it's still a member of
