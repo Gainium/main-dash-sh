@@ -1078,6 +1078,23 @@ export const dealQueries = {
     return { query, variables };
   },
 
+  splitDCADeal: (input: {
+    botId: string;
+    dealId: string;
+    pieces: { share: number; avgPrice: number }[];
+    copyExits: boolean;
+  }) => {
+    const query = `mutation splitDCADeal($input: splitDCADealInput!) {
+  splitDCADeal(input: $input) {
+  status
+  reason
+  data
+  }
+  }`;
+    const variables = { input };
+    return { query, variables };
+  },
+
   restoreDeal: (input: { botId: string; dealId: string }) => {
     const query = `mutation restoreDeal($input: restoreDealInput!) {
   restoreDeal(input: $input) {

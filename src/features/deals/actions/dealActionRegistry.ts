@@ -20,6 +20,7 @@ import {
   RefreshCw,
   RotateCcw,
   SlidersHorizontal,
+  Split,
   X,
   XCircle,
   Zap,
@@ -48,6 +49,7 @@ export type DealActionId =
   | 'changeDcaLevels'
   | 'moveToTerminal'
   | 'moveToBot'
+  | 'split'
   | 'restore'
   | 'cancel'
   | 'close';
@@ -262,6 +264,17 @@ export const DEAL_ACTIONS: readonly DealActionDef[] = [
     disabledReason: firstReason(needsBot, needsOpen),
   },
   {
+    id: 'split',
+    label: 'Split Deal',
+    icon: Split,
+    group: 'move',
+    menu: true,
+    // Terminal deals only (main-app spec 447): each piece becomes its own
+    // terminal deal.
+    visible: kinds('terminal'),
+    disabledReason: firstReason(needsBot, needsOpen),
+  },
+  {
     id: 'restore',
     label: 'Restore',
     icon: RotateCcw,
@@ -337,6 +350,7 @@ export const DEAL_ACTION_SURFACES = {
       'changeDcaLevels',
       'moveToTerminal',
       'moveToBot',
+      'split',
     ],
   },
   /**

@@ -776,6 +776,63 @@ export function useMoveDealToTerminal() {
   });
 }
 
+export interface SplitDealInput {
+  botId: string;
+  dealId: string;
+  pieces: { share: number; avgPrice: number }[];
+  copyExits: boolean;
+}
+
+/**
+ * Split an open terminal deal into several terminal deals (main-app spec 447).
+ * The deal itself ends (cancelled, its coins kept) and the new deals take its
+ * place, so it is dropped from the lists the same way a move to terminal is.
+ */
+export function useSplitDeal() {
+  const { tokens } = useAuthStore();
+  const isLiveTrading = useUIStore((s) => s.isLiveTrading);
+  const client = new GraphQLClient(
+    import.meta.env['VITE_API_ENDPOINT'],
+    tokens?.accessToken,
+    !isLiveTrading
+  );
+
+  return useMutation<DealResponse, Error, SplitDealInput>({
+    mutationFn: async (input) => {
+      const { query, variables } = dealQueries.splitDCADeal(input);
+      const response = await client.request<{ splitDCADeal: DealResponse }>(
+        query,
+        variables
+      );
+      if (response.splitDCADeal.status !== 'OK') {
+        throw new Error(response.splitDCADeal.reason || 'Failed to split deal');
+      }
+      return response.splitDCADeal;
+    },
+    onSuccess: (_data, variables) => {
+      const existing = useDealStore
+        .getState()
+        .getDeal(variables.botId, variables.dealId);
+      useDealStore.getState().removeDeal(variables.botId, variables.dealId);
+      recordDealTombstone(
+        variables.botId,
+        variables.dealId,
+        'split',
+        existing?.updateTime ?? 0
+      );
+      removeDealFromListCaches(variables.dealId, DEAL_LIST_QUERY_KEYS);
+      invalidateListCaches(DEAL_LIST_QUERY_KEYS);
+    },
+    onError: (error, variables) => {
+      logger.error('[useSplitDeal] Failed to split deal', {
+        dealId: variables.dealId,
+        botId: variables.botId,
+        error: error.message,
+      });
+    },
+  });
+}
+
 /**
  * Best-effort cleanup of the now-empty terminal bot a deal was moved out of.
  *

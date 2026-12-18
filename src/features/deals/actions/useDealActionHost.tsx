@@ -6,6 +6,7 @@ import { ConfirmationDialog } from '@/components/ui/confirmation-dialog';
 import { DialogPresentationProvider } from '@/components/ui/dialog';
 import type { DialogPresentation } from '@/components/ui/dialog-presentation';
 import { MoveDealToBotDialog } from '@/components/deals/MoveDealToBotDialog';
+import { SplitDealDialog } from '@/components/deals/SplitDealDialog';
 import {
   MergeDealsDialog,
   type MergeDealsOptions,
@@ -963,6 +964,11 @@ export function useDealActionHost({
               }
             : null
         }
+      />
+      <SplitDealDialog
+        open={pendingId === 'split'}
+        onOpenChange={onOpenChange}
+        deal={pendingId === 'split' ? (pendingDeal ?? null) : null}
       />
       {bulkAdjustFundsDialog}
     </DialogPresentationProvider>

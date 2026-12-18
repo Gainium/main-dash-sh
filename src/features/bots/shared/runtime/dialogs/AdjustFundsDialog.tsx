@@ -332,7 +332,7 @@ export const useMarketPrice = (symbol?: string, exchange?: string) => {
  * checks the order against. Null when the pair is not in the loaded list, or
  * on a coin-margined deal, whose orders the engine sizes in contracts.
  */
-const usePairLimits = (
+export const usePairLimits = (
   symbol?: string,
   exchange?: string,
   baseAsset?: string,
