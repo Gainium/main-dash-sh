@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.159.3] - 2026-12-18
+
+### Changed
+
+- Event timelines show the date above each item's time again
+
 ## [2.159.2] - 2026-12-18
 
 ### Changed
