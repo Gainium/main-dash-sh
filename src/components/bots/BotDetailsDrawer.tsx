@@ -1874,8 +1874,10 @@ const BotDetailsDrawerInner: React.FC<BotDetailsDrawerProps> = React.memo(
                         dotOnly
                         className="shrink-0"
                       />
-                      <DetailDrawerTitle className="text-balance text-2xl leading-tight sm:text-3xl min-w-0 truncate">
-                        {bot.settings.name}
+                      <DetailDrawerTitle className="min-w-0 truncate text-xl leading-tight sm:text-2xl xl:text-3xl">
+                        <span title={bot.settings.name}>
+                          {bot.settings.name}
+                        </span>
                       </DetailDrawerTitle>
                       {signal ? (
                         <SignalLegProblemChip bot={signal} size="sm" />

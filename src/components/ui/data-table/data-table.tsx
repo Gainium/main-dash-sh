@@ -5223,7 +5223,7 @@ function DataTableComponent<TData, TValue>(
       ) : viewMode === 'timeline' && timelineView ? (
         <div className="w-full h-full min-h-0 overflow-y-auto overflow-x-hidden">
           {timelineItems.length ? (
-            <Timeline className="py-2" items={timelineItems} />
+            <Timeline className="py-2" items={timelineItems} surface="muted" />
           ) : (
             <div className="flex items-center justify-center text-center text-muted-foreground">
               {emptyContent ?? (

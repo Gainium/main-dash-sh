@@ -8,8 +8,16 @@
  * pages loaded so far.
  */
 import type { ColumnDef } from '@tanstack/react-table';
-import { ExternalLink, History, Loader2 } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowUp,
+  ExternalLink,
+  History,
+  Loader2,
+} from 'lucide-react';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import type { ActivityRow } from '@/components/activity/ActivityEvent';
+import { activityTimelineItem } from '@/components/activity/activityTimelineItem';
 import { OrderFee, OrderSlippage } from '@/components/trades/OrderCostCells';
 import { Button } from '@/components/ui/button';
 import {
@@ -24,11 +32,11 @@ import {
 } from '@/components/ui/data-table/data-table';
 import { DateInput } from '@/components/ui/date-input';
 import EmptyState from '@/components/ui/empty-state';
-import type { TimelineItem } from '@/components/ui/timeline';
 import CoinPair from '@/components/widgets/shared/CoinPair';
 import { useAccountTimeZone } from '@/hooks/useAccountTimeZone';
 import { useGraphQL } from '@/hooks/useGraphQL';
 import { useLatestPrices } from '@/hooks/useLatestPrices';
+import { ORDER_ROLE_LABEL, orderHeadline } from '@/lib/activityEvents';
 import { GraphQlQuery } from '@/lib/api';
 import { findUSDRate, type PriceData } from '@/lib/utils/unrealizedPnL';
 import { toast } from '@/lib/toast';
@@ -98,23 +106,7 @@ const CHIP_TYPE: Record<TimelineBotKind, BotTypesEnum> = {
   signal: BotTypesEnum.dca,
 };
 
-const ROLE_LABEL: Record<string, string> = {
-  dealStart: 'Base',
-  dealRegular: 'DCA',
-  dealTP: 'Take profit',
-  stop: 'Stop loss',
-  dealGrid: 'Grid',
-  regular: 'Grid',
-  swap: 'Swap',
-  stab: 'Rebalance',
-  rebalance: 'Rebalance',
-  split: 'Split',
-  fee: 'Fee',
-  liquidation: 'Liquidation',
-  br: 'Reduce',
-  hedge: 'Hedge',
-  funding: 'Funding',
-};
+const ROLE_LABEL = ORDER_ROLE_LABEL;
 
 /** The page a row's bot opens: the hedge / Signal container for a leg. */
 const timelineBotRoute = (row: OrderTimelineRow): string => {
@@ -135,6 +127,52 @@ const timelineBotRoute = (row: OrderTimelineRow): string => {
     default:
       return `/bot/view/${row.botId}`;
   }
+};
+
+/** A fill as the shared activity row. */
+const fillActivityRow = (r: OrderTimelineRow): ActivityRow => {
+  const fee =
+    r.feeQuote !== null ? (
+      <OrderFee order={r} />
+    ) : r.fee !== null ? (
+      <span>
+        {formatAssetAmount(r.fee)} {r.feeAsset ?? ''}
+      </span>
+    ) : null;
+  const buy = r.side === 'BUY';
+  return {
+    id: r.id,
+    created: r.time,
+    icon: buy ? ArrowUp : ArrowDown,
+    variant: buy ? 'profit' : 'loss',
+    title: orderHeadline(r.side, r.partial ? 'partial' : 'filled'),
+    baseAsset: r.baseAsset,
+    quoteAsset: r.quoteAsset,
+    order: {
+      side: r.side,
+      action: r.partial ? 'partial' : 'filled',
+      role: ROLE_LABEL[r.typeOrder] ?? r.typeOrder,
+      orderType: r.type,
+      qty: r.qty,
+      price: r.price,
+      value: r.value,
+      ...(fee ? { fee } : {}),
+      ...(r.slippageBps !== null
+        ? { slippage: <OrderSlippage order={r} /> }
+        : {}),
+    },
+    ...(r.botName
+      ? {
+          bot: {
+            name: r.botName,
+            type: r.botKind ? CHIP_TYPE[r.botKind] : null,
+            ...(r.botKind === 'signal' ? { typeLabel: 'Signal' } : {}),
+            href: timelineBotRoute(r),
+          },
+        }
+      : {}),
+    exchangeUUID: r.exchangeUUID,
+  };
 };
 
 /** 'YYYY-MM-DD' in the account zone → that day's first / last ms. */
@@ -539,109 +577,15 @@ export const OrderTimeline: React.FC<OrderTimelineProps> = ({
     [timeZone, privacyMode, quoteToUsd, usdFooter],
   );
 
-  // Timeline view: one item per fill, the trade on the card and the bot
-  // under it.
+  // Timeline view: each fill as the shared activity card — the same headline,
+  // order line and footer the bot Events feeds use.
   const timelineView = useMemo<DataTableTimelineView<OrderTimelineRow>>(
     () => ({
       time: (r) => r.time,
       timeZone,
-      item: (r): TimelineItem => {
-        const time = new Date(r.time).toLocaleTimeString(undefined, {
-          timeZone,
-          hour: '2-digit',
-          minute: '2-digit',
-        });
-        const fee =
-          r.feeQuote !== null ? (
-            <OrderFee order={r} />
-          ) : r.fee !== null ? (
-            <span>
-              {formatAssetAmount(r.fee)} {r.feeAsset ?? ''}
-            </span>
-          ) : null;
-        return {
-          id: r.id,
-          title: `${ROLE_LABEL[r.typeOrder] ?? r.typeOrder}${r.partial ? ' · partial' : ''}`,
-          timestamp: time,
-          time,
-          variant: r.side === 'BUY' ? 'success' : 'error',
-          badge: (
-            <div className="flex items-center gap-xs">
-              <BuySellChip side={r.side} size="sm" showIcon={true} />
-              <CoinPair
-                baseAsset={r.baseAsset}
-                quoteAsset={r.quoteAsset}
-                iconSize="sm"
-                showText={true}
-                textVariant="symbol"
-                layout="horizontal"
-              />
-            </div>
-          ),
-          content: (
-            <div className="flex flex-wrap items-center gap-x-sm text-xs text-muted-foreground">
-              <span className="text-foreground">
-                {hide(formatAssetAmount(r.qty))} {r.baseAsset}
-              </span>
-              <span>
-                @ {formatPairPrice(r.price)} {r.quoteAsset}
-              </span>
-              <span>
-                ={' '}
-                {hide(
-                  r.value.toLocaleString('en-US', {
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2,
-                  }),
-                )}{' '}
-                {r.quoteAsset}
-              </span>
-              {fee && !privacyMode ? (
-                <span className="flex items-center gap-xs">Fee {fee}</span>
-              ) : null}
-              {r.slippageBps !== null && !privacyMode ? (
-                <span className="flex items-center gap-xs">
-                  Slippage <OrderSlippage order={r} />
-                </span>
-              ) : null}
-            </div>
-          ),
-          metadata: (
-            <>
-              {r.botKind ? (
-                <BotTypeChip
-                  botType={CHIP_TYPE[r.botKind]}
-                  size="xs"
-                  chipStyle="solid"
-                  {...(r.botKind === 'signal' && { label: 'Signal' })}
-                />
-              ) : null}
-              {r.botName ? (
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    window.open(timelineBotRoute(r), '_blank');
-                  }}
-                  className="flex min-w-0 items-center gap-xs text-xs text-muted-foreground hover:text-foreground"
-                  title="Open in new tab"
-                >
-                  <span className="truncate">{r.botName}</span>
-                  <ExternalLink className="h-3 w-3 shrink-0" />
-                </button>
-              ) : null}
-              <ExchangeChip
-                exchangeId={r.exchangeUUID}
-                size="sm"
-                chipStyle="soft"
-              />
-            </>
-          ),
-        };
-      },
+      item: (r) => activityTimelineItem(fillActivityRow(r), timeZone),
     }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [timeZone, privacyMode],
+    [timeZone],
   );
 
   const firstLoad = loading && rows.length === 0;

@@ -2,10 +2,8 @@ import type { DrawerBot } from '@/types/bots/drawer';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { useBotEvents, type BotEvent } from '../../../../hooks/useBotEvents';
-import {
-  classifyBotEvent,
-  type EventIconKey,
-} from '../../../../lib/botEventTaxonomy';
+import { type EventIconKey } from '../../../../lib/botEventTaxonomy';
+import { botEventToActivity } from '../../../../lib/activityEvents';
 import {
   BOT_EVENT_TYPE_OPTIONS,
   EMPTY_BOT_EVENT_FILTERS,
@@ -249,10 +247,7 @@ export const DrawerBotEvents: React.FC<DrawerBotEventsProps> = ({
     category,
     filterModel,
     types: typesUnion,
-  } = useMemo(
-    () => buildBotEventsQuery(queryFilters),
-    [queryFilters]
-  );
+  } = useMemo(() => buildBotEventsQuery(queryFilters), [queryFilters]);
 
   useEffect(() => {
     setVisibleCount(PAGE_SIZE);
@@ -413,23 +408,24 @@ export const DrawerBotEvents: React.FC<DrawerBotEventsProps> = ({
   const feedRows = useMemo<EventFeedRow[]>(
     () =>
       events.map((event) => {
-        const classified = classifyBotEvent(event);
-        const orderId = extractOrderId(event);
+        const activity = botEventToActivity(event);
+        const orderId = activity.orderId ?? extractOrderId(event);
         return {
           id: event._id,
           created: event.created,
-          icon: ICON_BY_KEY[classified.iconKey] ?? Info,
-          variant: classified.variant,
-          title: classified.title,
-          label: classified.label,
+          icon: ICON_BY_KEY[activity.iconKey] ?? Info,
+          variant: activity.variant,
+          title: activity.title,
           symbol: event.symbol,
+          ...(activity.order ? { order: activity.order } : {}),
+          ...(activity.pnl !== undefined ? { pnl: activity.pnl } : {}),
+          description: activity.text ?? null,
           ids: [
             ...(orderId ? [{ id: orderId, label: 'Order ID' }] : []),
             ...(event.deal && !deal
               ? [{ id: event.deal, label: 'Deal ID' }]
               : []),
           ],
-          description: event.description,
           ...(event.metadata
             ? {
                 details: {

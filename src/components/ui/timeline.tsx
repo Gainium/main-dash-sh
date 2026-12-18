@@ -35,6 +35,11 @@ export interface TimelineProps {
   items: TimelineItem[];
   className?: string;
   layout?: 'default' | 'right';
+  /**
+   * The cards' fill. `card` suits a page background; `muted` stands out when
+   * the timeline itself sits on a card (a table, a widget).
+   */
+  surface?: 'card' | 'muted';
 }
 
 const variantStyles: Record<
@@ -94,6 +99,7 @@ export const Timeline: React.FC<TimelineProps> = ({
   items,
   className,
   layout = 'default',
+  surface = 'card',
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [lineOffset, setLineOffset] = useState<number | null>(null);
@@ -193,12 +199,7 @@ export const Timeline: React.FC<TimelineProps> = ({
                 <div className="flex min-w-0 flex-col items-center justify-center gap-1 text-center text-xs text-muted-foreground" />
               )}
 
-              <div
-                className={cn(
-                  'relative flex items-center justify-center',
-                  isRightLayout ? '' : ''
-                )}
-              >
+              <div className="relative flex w-9 items-center justify-center">
                 <div
                   className={cn(
                     'relative z-10 flex h-3 w-3 items-center justify-center rounded-full bg-card ring-2 ring-border',
@@ -303,7 +304,10 @@ export const Timeline: React.FC<TimelineProps> = ({
             <Card
               compact
               className={cn(
-                'min-w-0 space-y-1 bg-card/90 px-4 py-2 text-sm [box-shadow:none] hover:bg-card relative min-h-0',
+                'min-w-0 space-y-1 px-4 py-2 text-sm [box-shadow:none] relative min-h-0',
+                surface === 'muted'
+                  ? 'bg-muted/50 hover:bg-muted/70'
+                  : 'bg-card/90 hover:bg-card',
                 isRightLayout && 'space-y-2',
                 item.onClick &&
                   'cursor-pointer transition-colors hover:bg-muted/50',
