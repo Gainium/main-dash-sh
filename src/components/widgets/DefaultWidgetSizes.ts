@@ -75,6 +75,7 @@ export const BREAKPOINT_CONFIGURATIONS: BreakpointConfigurations = {
       'bot-status': { w: 6, h: 7 },
       'bot-stats-advanced': { w: 8, h: 8 },
       'latest-orders': { w: 6, h: 7 },
+      'recent-closed-deals': { w: 12, h: 7 },
       screener: { w: 6, h: 7 },
       'portfolio-allocation': { w: 6, h: 7 },
       'portfolio-balances': { w: 6, h: 7 },
@@ -157,6 +158,7 @@ export const BREAKPOINT_CONFIGURATIONS: BreakpointConfigurations = {
       'bot-status': { w: 6, h: 7 },
       'bot-stats-advanced': { w: 12, h: 8 },
       'latest-orders': { w: 6, h: 7 },
+      'recent-closed-deals': { w: 12, h: 7 },
       screener: { w: 6, h: 7 },
       'portfolio-allocation': { w: 6, h: 7 },
       'portfolio-balances': { w: 6, h: 7 },
@@ -233,6 +235,7 @@ export const BREAKPOINT_CONFIGURATIONS: BreakpointConfigurations = {
       'bot-status': { w: 6, h: 7 },
       'bot-stats-advanced': { w: 12, h: 9 },
       'latest-orders': { w: 6, h: 7 },
+      'recent-closed-deals': { w: 12, h: 7 },
       screener: { w: 6, h: 7 },
       'portfolio-allocation': { w: 6, h: 7 },
       'portfolio-balances': { w: 6, h: 7 },
@@ -304,6 +307,7 @@ export const BREAKPOINT_CONFIGURATIONS: BreakpointConfigurations = {
       'bot-status': { w: 12, h: 7 },
       'bot-stats-advanced': { w: 12, h: 9 },
       'latest-orders': { w: 12, h: 7 },
+      'recent-closed-deals': { w: 12, h: 7 },
       screener: { w: 12, h: 7 },
       'portfolio-allocation': { w: 12, h: 7 },
       'portfolio-balances': { w: 12, h: 7 },
@@ -375,6 +379,7 @@ export const BREAKPOINT_CONFIGURATIONS: BreakpointConfigurations = {
       'bot-status': { w: 12, h: 7 },
       'bot-stats-advanced': { w: 12, h: 9 },
       'latest-orders': { w: 12, h: 7 },
+      'recent-closed-deals': { w: 12, h: 7 },
       screener: { w: 12, h: 7 },
       'portfolio-allocation': { w: 12, h: 7 },
       'portfolio-balances': { w: 12, h: 7 },
@@ -586,6 +591,14 @@ export const DEFAULT_WIDGET_SIZES: DefaultWidgetSizesConfig = {
     xxs: BREAKPOINT_CONFIGURATIONS.xxs.widgetSizes[
       'portfolio-exchange-distribution'
     ],
+  },
+
+  'recent-closed-deals': {
+    lg: BREAKPOINT_CONFIGURATIONS.lg.widgetSizes['recent-closed-deals'],
+    md: BREAKPOINT_CONFIGURATIONS.md.widgetSizes['recent-closed-deals'],
+    sm: BREAKPOINT_CONFIGURATIONS.sm.widgetSizes['recent-closed-deals'],
+    xs: BREAKPOINT_CONFIGURATIONS.xs.widgetSizes['recent-closed-deals'],
+    xxs: BREAKPOINT_CONFIGURATIONS.xxs.widgetSizes['recent-closed-deals'],
   },
 
   'treemap-deals': {

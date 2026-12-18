@@ -108,6 +108,9 @@ export type { CoinChartProps } from './CoinChart';
 export { default as TreemapBase } from './TreemapBase';
 export type { TreemapBaseProps } from './TreemapBase';
 
+export { default as RecentClosedDeals } from './RecentClosedDeals';
+export type { RecentClosedDealsProps } from './RecentClosedDeals';
+
 export { default as TreemapDeals } from './TreemapDeals';
 export type { TreemapDealsProps } from './TreemapDeals';
 
@@ -290,6 +293,20 @@ export const WIDGET_REGISTRY: Record<string, WidgetRegistryEntry> = {
       minSize: { w: 4, h: 4 },
       maxSize: { w: 12, h: 8 },
       hasOptions: true,
+    },
+  },
+  'recent-closed-deals': {
+    component: 'RecentClosedDeals',
+    metadata: {
+      id: 'recent-closed-deals',
+      type: 'recent-closed-deals',
+      title: 'Recent Closed Deals',
+      description: 'Latest closed deals across all your bots',
+      category: 'Trading',
+      defaultSize: getCompatibilityDefaultSize('recent-closed-deals'),
+      minSize: { w: 4, h: 4 },
+      maxSize: { w: 12, h: 10 },
+      hasOptions: false,
     },
   },
   // Treemap variants

@@ -24,22 +24,31 @@ const pageSource = readFileSync(
   resolve(process.cwd(), 'core/src/pages/Trading.tsx'),
   'utf8'
 );
+// The rows are built by `buildTradeItems` (shared with the dashboard's Recent
+// Closed Deals widget), which the page feeds its live P&L map.
+const builderSource = readFileSync(
+  resolve(process.cwd(), 'core/src/lib/utils/buildTradeItems.ts'),
+  'utf8'
+);
 
 /**
  * The source of the `forEach` block that transforms one deal list into cards.
- * Since 92c5160a (closed trades list) the cards are built from `tradeDcaDeals`
- * / `tradeTerminalDeals` (the open hooks, or the closed page), and an earlier
- * `tradeTerminalDeals.forEach((deal) =>` only collects ids, so the transform is
- * the one that also takes the row `index`.
+ * The cards are built from `dcaDeals` / `terminalDeals` (the open hooks, or
+ * the closed page), and the transform is the `forEach` that also takes the row
+ * `index`.
  */
 const transformBlock = (list: string): string => {
-  const start = pageSource.search(
+  const start = builderSource.search(
     new RegExp(`${list}\\.forEach\\(\\(deal[^,)]*, index`)
   );
-  expect(start, `${list} transform must exist in Trading.tsx`).toBeGreaterThan(
-    -1
+  expect(
+    start,
+    `${list} transform must exist in buildTradeItems.ts`
+  ).toBeGreaterThan(-1);
+  return builderSource.slice(
+    start,
+    builderSource.indexOf('trades.push(', start)
   );
-  return pageSource.slice(start, pageSource.indexOf('trades.push(', start));
 };
 
 describe('trade cards price unrealized P&L live (spec 112)', () => {
@@ -79,9 +88,10 @@ describe('trade cards price unrealized P&L live (spec 112)', () => {
     expect(pageSource).toMatch(
       /\[\.\.\.dcaDealsOnly, \.\.\.\(terminalDeals \|\| \[\]\)\]\.filter\(\(deal\) =>\s*isActiveDealStatus\(deal\.status\)/
     );
+    expect(pageSource).toMatch(/buildTradeItems\(\{[^}]*liveDealPnl,?\s*\}\)/);
   });
 
-  it.each(['tradeDcaDeals', 'tradeTerminalDeals'])(
+  it.each(['dcaDeals', 'terminalDeals'])(
     '§1.1/§1.2 the %s cards prefer the live value, then the stored one',
     (list) => {
       const block = transformBlock(list);

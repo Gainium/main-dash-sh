@@ -327,6 +327,58 @@ export const LatestOrdersIcon: React.FC<WidgetIconProps> = ({ className }) => (
   </svg>
 );
 
+// Recent Closed Deals - Closed deals with their profit or loss
+export const RecentClosedDealsIcon: React.FC<WidgetIconProps> = ({
+  className,
+}) => (
+  <svg
+    viewBox="0 0 80 80"
+    fill="none"
+    xmlns="http://www.w3.org/2000/svg"
+    className={className}
+  >
+    <style>{iconBaseStyle}</style>
+    <rect width="80" height="80" rx="8" fill={CARD_BG} />
+    <rect x="14" y="18" width="52" height="12" rx="3" fill={SURFACE} />
+    <path
+      d="M20 24l2.5 2.5L27 22"
+      stroke="#22c55e"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+    <rect x="31" y="22" width="16" height="4" rx="1" fill={MUTED} />
+    <rect x="51" y="22" width="11" height="4" rx="1" fill="#22c55e" />
+    <rect
+      x="14"
+      y="34"
+      width="52"
+      height="12"
+      rx="3"
+      fill={SURFACE}
+      className="animate-slide"
+    />
+    <path
+      d="M21 37.5l5 5M26 37.5l-5 5"
+      stroke="#ef4444"
+      strokeWidth="2"
+      strokeLinecap="round"
+    />
+    <rect x="31" y="38" width="14" height="4" rx="1" fill={MUTED} />
+    <rect x="53" y="38" width="9" height="4" rx="1" fill="#ef4444" />
+    <rect x="14" y="50" width="52" height="12" rx="3" fill={SURFACE} />
+    <path
+      d="M20 56l2.5 2.5L27 54"
+      stroke="#22c55e"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+    <rect x="31" y="54" width="18" height="4" rx="1" fill={MUTED} />
+    <rect x="49" y="54" width="13" height="4" rx="1" fill="#22c55e" />
+  </svg>
+);
+
 // Screener - Grid with data
 export const ScreenerIcon: React.FC<WidgetIconProps> = ({ className }) => (
   <svg

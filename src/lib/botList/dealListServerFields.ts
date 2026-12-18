@@ -118,6 +118,19 @@ export const CLOSED_DEAL_SORT_TOOLTIP =
 
 export { SERVER_SORT_UNAVAILABLE_TOOLTIP };
 
+/**
+ * The closed-trades list on a backend that filters it by kind (main-app spec
+ * 200 §1.7): the Type column's labels are sent as the kinds, which the server
+ * matches without case.
+ */
+export const CLOSED_TRADE_SERVER_FIELDS: Fields = {
+  ...CLOSED_DEAL_SERVER_FIELDS,
+  type: {
+    filter: { field: 'kind', kind: 'enum' },
+    filterOptions: ['DCA', 'Combo', 'Grid', 'Signal', 'Terminal'],
+  },
+};
+
 /** Bot drawer deal tables (DrawerDealsTable column ids). */
 export const DRAWER_OPEN_DEAL_SERVER_FIELDS: Fields = {
   created: { sort: 'createTime', filter: DAY_OPENED },

@@ -8,6 +8,7 @@ import {
 import { dealQueries } from '../lib/api/GraphQLQueries-deal-queries';
 import {
   CLOSED_DEAL_SERVER_FIELDS,
+  CLOSED_TRADE_SERVER_FIELDS,
   DEAL_SEARCH_FIELD,
 } from '../lib/botList/dealListServerFields';
 import {
@@ -17,12 +18,16 @@ import {
 import {
   resolveServerFilters,
   singleFilterStatus,
+  singleFilters,
   type ServerFilterSpec,
 } from '../lib/botList/serverFilters';
 import { DCATypeEnum, type ComboDeals, type DCADeals } from '../types';
 import type { GridBot } from '../types/gridBot';
 import { useAccountTimeZone } from './useAccountTimeZone';
-import { useDealFilterBackend } from './useDealListServerSupport';
+import {
+  useClosedTradeKindFilter,
+  useDealFilterBackend,
+} from './useDealListServerSupport';
 import { useGraphQL } from './useGraphQL';
 import { useServerTableQuery } from './useServerTableQuery';
 
@@ -75,8 +80,17 @@ export function useClosedTrades(opts: {
   const { enabled, paperContext, tableId } = opts;
   const timeZone = useAccountTimeZone();
   const { query, fetchQuery, onQueryChange } = useServerTableQuery(tableId);
-  const fields = CLOSED_DEAL_SERVER_FIELDS;
   const backend = useDealFilterBackend(enabled);
+  // The Type filter reaches the server only where it is applied there.
+  const kindSupport = useClosedTradeKindFilter(enabled);
+  const fields =
+    kindSupport === 'yes' ? CLOSED_TRADE_SERVER_FIELDS : CLOSED_DEAL_SERVER_FIELDS;
+  // A Type filter set before the probe answers holds the fetch.
+  const kindPending =
+    kindSupport === 'unknown' &&
+    query.columnFilters.some(
+      (cf) => cf.id === 'type' && singleFilters(cf.value).length > 0
+    );
   const filterOpts = useMemo(
     () => ({ backend, timeZone }),
     [backend, timeZone]
@@ -105,9 +119,11 @@ export function useClosedTrades(opts: {
   );
   const filterStatus = useCallback(
     (columnId: string, filter: unknown) =>
-      resolvedNow.statusOf.get(filter) ??
-      singleFilterStatus(specs[columnId], filter, backend, timeZone),
-    [resolvedNow, specs, backend, timeZone]
+      columnId === 'type' && kindPending
+        ? 'pending'
+        : (resolvedNow.statusOf.get(filter) ??
+          singleFilterStatus(specs[columnId], filter, backend, timeZone)),
+    [resolvedNow, specs, backend, timeZone, kindPending]
   );
 
   const result = useGraphQL<ClosedTradeListData>(
@@ -120,7 +136,7 @@ export function useClosedTrades(opts: {
       ),
       paperContext,
       // A filter waiting on the backend probe holds the fetch.
-      enabled: enabled && !fetchSq.filtersPending,
+      enabled: enabled && !fetchSq.filtersPending && !kindPending,
       // The previous page stays on screen while the next one loads.
       placeholderData: keepPreviousData,
     }
@@ -146,7 +162,8 @@ export function useClosedTrades(opts: {
       isFetching:
         result.isFetching ||
         JSON.stringify(query) !== JSON.stringify(fetchQuery) ||
-        !!fetchSq.filtersPending,
+        !!fetchSq.filtersPending ||
+        kindPending,
       unsupportedSortReason: CLOSED_TRADES_SORT_TOOLTIP,
       onQueryChange,
       filterStatus,
@@ -158,6 +175,7 @@ export function useClosedTrades(opts: {
       query,
       fetchQuery,
       fetchSq.filtersPending,
+      kindPending,
       onQueryChange,
       filterStatus,
     ]

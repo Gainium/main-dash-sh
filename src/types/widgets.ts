@@ -10,6 +10,7 @@ export type DashboardWidgetType =
   | 'bot-status'
   | 'bot-stats-advanced'
   | 'latest-orders'
+  | 'recent-closed-deals'
   | 'screener'
   | 'treemap-market'
   | 'treemap-portfolio'

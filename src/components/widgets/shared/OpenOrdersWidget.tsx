@@ -66,9 +66,13 @@ import {
     toDealSortEpochMs,
     toSortableMetricValue,
 } from '@/lib/utils/tradingMetrics';
-import { useTableCustomState } from '@/stores/tablePreferencesStore';
+import {
+    useTableCustomState,
+    type DataTableViewMode,
+} from '@/stores/tablePreferencesStore';
 import {
     BotTypesEnum,
+    DCACloseTriggerEnumMap,
     DCADealStatusEnum,
     type DCADeals,
     type DealStartBlock,
@@ -446,6 +450,10 @@ export interface OpenTradesWidgetProps {
   /** Rich empty-state node; takes precedence over `emptyMessage`. */
   emptyContent?: React.ReactNode;
   enableCardView?: boolean;
+  /** Columns shown until the user changes them; defaults to the Trades set. */
+  defaultColumnVisibility?: Record<string, boolean>;
+  /** View the list opens in until the user switches it; defaults to cards. */
+  defaultView?: DataTableViewMode;
   privacyMode?: boolean;
   /** Pin the table header while the page scrolls (full-page deal lists). */
   pinHeaderOnPageScroll?: boolean;
@@ -547,6 +555,8 @@ const OpenOrdersWidget: React.FC<OpenTradesWidgetProps> = ({
   emptyMessage = 'No trades found',
   emptyContent,
   enableCardView = true,
+  defaultColumnVisibility = TRADES_DEFAULT_COLUMN_VISIBILITY,
+  defaultView = 'cards',
   privacyMode = false,
   pinHeaderOnPageScroll = false,
   hideBotName = false,
@@ -2470,7 +2480,12 @@ const OpenOrdersWidget: React.FC<OpenTradesWidgetProps> = ({
           // Only show for closed deals
           if (!isClosedDealStatus(status) || !value)
             return <span className="text-muted-foreground">-</span>;
-          return <span className="text-sm">{value}</span>;
+          return (
+            <span className="text-sm">
+              {DCACloseTriggerEnumMap[value as keyof typeof DCACloseTriggerEnumMap] ??
+                value}
+            </span>
+          );
         },
       },
       {
@@ -2953,7 +2968,7 @@ const OpenOrdersWidget: React.FC<OpenTradesWidgetProps> = ({
           enableColumnFilters={true}
           enableSorting={true}
           enableColumnVisibility={true}
-          defaultColumnVisibility={TRADES_DEFAULT_COLUMN_VISIBILITY}
+          defaultColumnVisibility={defaultColumnVisibility}
           enableCardView={enableCardView}
           emptyMessage={emptyMessage}
           emptyContent={
@@ -2968,7 +2983,7 @@ const OpenOrdersWidget: React.FC<OpenTradesWidgetProps> = ({
           }
           className="flex-1"
           cardComponent={TradeCardWrapper}
-          defaultView="cards"
+          defaultView={defaultView}
           cardViewBreakpoints={{
             default: 1,
             600: 2,

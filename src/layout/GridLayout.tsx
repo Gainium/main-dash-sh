@@ -45,6 +45,7 @@ import {
   PortfolioExchangeDistribution,
   PortfolioValue,
   Profit,
+  RecentClosedDeals,
   TreemapDeals,
   Watchlist,
 } from '../components/widgets/dashboard';
@@ -81,6 +82,7 @@ const Memo = {
   BotStatus: React.memo(BotStatus),
   BotStatsAdvanced: React.memo(BotStatsAdvanced),
   LatestOrders: React.memo(LatestOrders),
+  RecentClosedDeals: React.memo(RecentClosedDeals),
   TreemapDeals: React.memo(TreemapDeals),
   Watchlist: React.memo(Watchlist),
   PortfolioAllocation: React.memo(PortfolioAllocation),
@@ -324,6 +326,15 @@ const GridLayout: React.FC<GridLayoutProps> = ({
                 isEditable={!isGridLayoutLocked}
                 onCollapse={handleWidgetCollapse}
                 showPagination={true}
+                menuActions={menuActions}
+              />
+            );
+          case 'recent-closed-deals':
+            return (
+              <Memo.RecentClosedDeals
+                widgetId={widget.id}
+                isEditable={!isGridLayoutLocked}
+                onCollapse={handleWidgetCollapse}
                 menuActions={menuActions}
               />
             );

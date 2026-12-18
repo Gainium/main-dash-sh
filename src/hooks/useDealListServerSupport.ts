@@ -69,6 +69,47 @@ export function useDealFilterBackend(active = true): FilterBackend {
   return q.data ?? 'unknown';
 }
 
+/** Whether the backend filters the closed-trades list by kind. */
+export type KindFilterSupport = 'unknown' | 'yes' | 'no';
+
+const CLOSED_TRADE_FILTERS_PROBE = `query closedTradeListFiltersProbe {
+  closedTradeListFilters
+}`;
+
+/**
+ * Whether `closedTradeList` applies the `kind` filter (main-app spec 200
+ * §1.7). An older backend would pass the unknown field to the database and
+ * return nothing, so it is only ever sent where this says 'yes'. Probed once
+ * per session; a transport failure reads as 'no' without being cached.
+ */
+export function useClosedTradeKindFilter(active = true): KindFilterSupport {
+  const { make, enabled, paperContext } = useClient();
+  const q = useQuery<KindFilterSupport>({
+    queryKey: ['closedTradeListFiltersProbe', paperContext],
+    enabled: enabled && active,
+    retry: false,
+    staleTime: Infinity,
+    gcTime: Infinity,
+    // Asked again on each load: a 'no' kept across reloads would outlive a
+    // backend upgrade until the dashboard's own next release.
+    meta: { persist: false },
+    queryFn: async () => {
+      try {
+        const res = await make().request<{
+          closedTradeListFilters?: string[] | null;
+        }>(CLOSED_TRADE_FILTERS_PROBE, {});
+        return res?.closedTradeListFilters?.includes('kind') ? 'yes' : 'no';
+      } catch (e) {
+        const message = e instanceof Error ? e.message : String(e);
+        if (isSchemaRejection(message)) return 'no';
+        throw e;
+      }
+    },
+  });
+  if (q.isError) return 'no';
+  return q.data ?? 'unknown';
+}
+
 export interface DealListTotals {
   count: number;
   cost: number | null;
