@@ -352,8 +352,10 @@ function buildDealVM(
   // would book (the engine stamps it per open deal).
   const pnl = status === 'open' && deal.unrealized ? deal.unrealized : deal.profit;
   const pnlPerc = num(pnl?.perc);
+  // The engine's own rule (`isWinningDeal`), so the list matches the summary's
+  // win count: `profit.total` keeps the unrounded sign, and breakeven is a loss.
   const out: DealVM['out'] =
-    status === 'open' ? 'open' : pnlPerc >= 0 ? 'win' : 'loss';
+    status === 'open' ? 'open' : num(deal.profit?.total) > 0 ? 'win' : 'loss';
 
   const entry = num(deal.startPrice);
   const avg = num(deal.avgPrice);
