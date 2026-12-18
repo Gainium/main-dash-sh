@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.159.5] - 2026-12-18
+
+### Fixed
+
+- Grid bot edit preview sizes orders from the bot's start price and no longer draws a preview line on top of each live order.
+
 ## [2.159.4] - 2026-12-18
 
 ### Fixed
