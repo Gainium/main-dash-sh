@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.160.0] - 2026-12-18
+
+### Added
+
+- Split Deal on terminal deals: divide a deal into several deals with linked quantity, %, and average price, from the deal menu and the deal panel
+
 ## [2.159.6] - 2026-12-18
 
 ### Changed
