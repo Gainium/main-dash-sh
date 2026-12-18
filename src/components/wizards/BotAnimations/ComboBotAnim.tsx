@@ -1,9 +1,11 @@
 import React from 'react';
 import {
+  ChartBackdrop,
   DESTRUCTIVE,
   FillDot,
-  PRIMARY,
+  OrderLevel,
   PendingLine,
+  PriceLine,
   SUCCESS,
   SmoothPendingLine,
   type AnimCycle,
@@ -56,13 +58,13 @@ const COMBO_PRICE_FADE: AnimCycle = {
 
 const COMBO_ORIG_SELL_Y = [15, 35, 55] as const;
 
-const COMBO_DCA = { y: 170, x: 75, fillT: 0.16 };
+const COMBO_DCA = { y: 170, x: 100, fillT: 0.16 };
 const COMBO_START_Y = 90; // middle of viewBox
 
 const COMBO_NEW_SELLS = [
-  { y: 115, x: 140, fillT: 0.34, appearT: 0.2 },
-  { y: 95, x: 170, fillT: 0.46, appearT: 0.2 },
-  { y: 75, x: 200, fillT: 0.58, appearT: 0.2 },
+  { y: 115, x: 180, fillT: 0.34, appearT: 0.2 },
+  { y: 95, x: 215, fillT: 0.46, appearT: 0.2 },
+  { y: 75, x: 250, fillT: 0.58, appearT: 0.2 },
 ];
 
 // NEW BUYs appear ONE GRID LEVEL BELOW the SELL that filled
@@ -77,50 +79,18 @@ const COMBO_RESTORE_DONE = 0.74; // moment DCA fully restored
 
 /** DCA line for Combo — custom smooth-fade animation:
     visible from start → fast hide on fill → smooth fade-in on restore. */
-const ComboDcaLine: React.FC = () => {
-  const values = '1; 1; 0; 0; 1; 1';
-  const keyTimes = `0; ${COMBO_DCA.fillT - 0.005}; ${COMBO_DCA.fillT}; ${COMBO_MINIGRID_DONE}; ${COMBO_RESTORE_DONE}; 1`;
-  return (
-    <g>
-      <line
-        x1="10"
-        x2="310"
-        y1={COMBO_DCA.y}
-        y2={COMBO_DCA.y}
-        stroke={SUCCESS}
-        strokeWidth="1.25"
-        strokeDasharray="5 4"
-        strokeOpacity="0.85"
-      >
-        <animate
-          attributeName="opacity"
-          dur={COMBO_CYCLE}
-          repeatCount="indefinite"
-          values={values}
-          keyTimes={keyTimes}
-        />
-      </line>
-      <text
-        x="16"
-        y={COMBO_DCA.y - 3}
-        fontSize="8"
-        fontWeight="700"
-        fill={SUCCESS}
-        fillOpacity="0.9"
-        fontFamily="ui-sans-serif, system-ui, sans-serif"
-      >
-        DCA
-        <animate
-          attributeName="opacity"
-          dur={COMBO_CYCLE}
-          repeatCount="indefinite"
-          values={values}
-          keyTimes={keyTimes}
-        />
-      </text>
-    </g>
-  );
-};
+const ComboDcaLine: React.FC = () => (
+  <OrderLevel
+    y={COMBO_DCA.y}
+    color={SUCCESS}
+    label="DCA"
+    cycle={COMBO_CYCLE}
+    opacity={{
+      values: '1; 1; 0; 0; 1; 1',
+      keyTimes: `0; ${COMBO_DCA.fillT - 0.005}; ${COMBO_DCA.fillT}; ${COMBO_MINIGRID_DONE}; ${COMBO_RESTORE_DONE}; 1`,
+    }}
+  />
+);
 
 export const ComboBotAnim: React.FC<Props> = ({
   className,
@@ -134,6 +104,8 @@ export const ComboBotAnim: React.FC<Props> = ({
     role="img"
     aria-label={title}
   >
+    <ChartBackdrop />
+
     {/* 3 ORIGINAL SELLs at top — decorative context (never filled in this cycle) */}
     {COMBO_ORIG_SELL_Y.map((y, i) => (
       <PendingLine
@@ -148,17 +120,6 @@ export const ComboBotAnim: React.FC<Props> = ({
     {/* DCA — custom smooth fade-in on restore */}
     <ComboDcaLine />
 
-    {/* Initial price marker (orange) — hidden once price starts moving */}
-    <circle cx="14" cy={COMBO_START_Y} r="3.5" fill={PRIMARY}>
-      <animate
-        attributeName="opacity"
-        dur={COMBO_CYCLE}
-        repeatCount="indefinite"
-        calcMode="discrete"
-        values="1; 0; 1"
-        keyTimes={`0; 0.06; ${COMBO_PERSIST.reset}`}
-      />
-    </circle>
 
     {/* NEW SELLs — appear after DCA fills, between DCA and ORIG SELLs */}
     {COMBO_NEW_SELLS.map((s, i) => (
@@ -190,42 +151,29 @@ export const ComboBotAnim: React.FC<Props> = ({
     ))}
 
     {/* Price line: descend from middle (y=90) → DCA (y=170) → bottom dip → ascend
-        through 3 minigrid SELLs. Explicit cubic curves (no S commands) so the
-        reflected control points don't bulge the path out of the 0-180 viewBox. */}
-    <path
-      d={`M 14 ${COMBO_START_Y}
-          C 35 100, 60 165, 75 ${COMBO_DCA.y}
-          C 90 174, 100 175, 115 173
-          C 125 170, 130 130, 140 ${COMBO_NEW_SELLS[0].y}
-          C 150 100, 160 100, 170 ${COMBO_NEW_SELLS[1].y}
-          C 185 85, 195 78, 200 ${COMBO_NEW_SELLS[2].y}`}
-      stroke={PRIMARY}
-      strokeWidth="2.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      strokeDasharray="279"
-      strokeDashoffset="279"
-    >
-      {/* Offsets measured via path.getPointAtLength so price stops AT each level:
-            start=279, DCA=178, BOTTOM=138, NEW@115=75, NEW@95=37, NEW@75=0 */}
-      <animate
-        attributeName="stroke-dashoffset"
-        dur={COMBO_CYCLE}
-        repeatCount="indefinite"
-        values="279; 279; 178; 178; 138; 75; 75; 37; 37; 0; 0; 0; 0"
-        keyTimes="0; 0.04; 0.16; 0.22; 0.27; 0.34; 0.39; 0.46; 0.51; 0.58; 0.64; 0.85; 1"
-      />
-      {/* Price line stays visible through DCA restore (0.66-0.74). Fades only
-          later (0.85-0.92), so the user sees the full price journey while
-          DCA fades back in. */}
-      <animate
-        attributeName="opacity"
-        dur={COMBO_CYCLE}
-        repeatCount="indefinite"
-        values="0; 0; 1; 1; 0; 0"
-        keyTimes="0; 0.035; 0.04; 0.85; 0.92; 1"
-      />
-    </path>
+        through 3 minigrid SELLs. Explicit cubic curves with matched tangents at every
+        joint (each segment's first control point continues the previous one's
+        last), so the line bends smoothly instead of kinking at the stops.
+        Offsets measured via path.getPointAtLength so price stops AT each level:
+          start=290, DCA=191, BOTTOM=155, NEW@115=81, NEW@95=41, NEW@75=0
+        It stays visible through the DCA restore (0.66-0.74) and fades only
+        later (0.85-0.92), so the whole journey shows while DCA re-appears. */}
+    <PriceLine
+      d={`M 46 ${COMBO_START_Y}
+          C 66 96, 78 160, ${COMBO_DCA.x} ${COMBO_DCA.y}
+          C 112 175.5, 124 176, 136 172
+          C 154 166, 165 130, ${COMBO_NEW_SELLS[0].x} ${COMBO_NEW_SELLS[0].y}
+          C 192 103, 202 98, ${COMBO_NEW_SELLS[1].x} ${COMBO_NEW_SELLS[1].y}
+          C 228 92, 238 81, ${COMBO_NEW_SELLS[2].x} ${COMBO_NEW_SELLS[2].y}`}
+      len={290}
+      offsets="290; 290; 191; 191; 155; 81; 81; 41; 41; 0; 0; 0; 0"
+      keyTimes="0; 0.04; 0.16; 0.22; 0.27; 0.34; 0.39; 0.46; 0.51; 0.58; 0.64; 0.85; 1"
+      cycle={COMBO_CYCLE}
+      opacity={{
+        values: '0; 1; 1; 0; 0',
+        keyTimes: '0; 0.02; 0.85; 0.92; 1',
+      }}
+    />
 
     {/* Green DCA fill dot — fades with the price line, not with the DCA restore. */}
     <FillDot

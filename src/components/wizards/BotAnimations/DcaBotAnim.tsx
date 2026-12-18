@@ -1,9 +1,12 @@
 import React from 'react';
 import {
+  ChartBackdrop,
   DESTRUCTIVE,
+  FillDot,
+  OrderLevel,
   PRIMARY,
+  PriceLine,
   SUCCESS,
-  dotPopValues,
   type AnimCycle,
   type Props,
 } from './shared';
@@ -35,13 +38,15 @@ const DCA_ANIM: AnimCycle = {
   reset: DCA_RESET,
 };
 
-const ENTRY_X = 14;
+// Entry sits right of the level tags so the first fill never hides a label.
+const ENTRY_X = 46;
 const ENTRY_Y = 35;
 const TP_X = 310;
 
 const DCA_X = [78, 132, 184] as const;
 const DCA_Y = [70, 100, 135] as const;
-const DCA_R = [5, 7, 9] as const;
+// Fill markers grow with each DCA order (bigger order, bigger dot).
+const DCA_SIZE = [0.8, 1, 1.2] as const;
 const DCA_T = [0.18, 0.33, 0.48] as const;
 
 const TP_Y_STEPS = [20, 38, 56, 74] as const;
@@ -53,6 +58,13 @@ const TP_FILL_T = 0.7;
 const consumeAt = (hideT: number) => ({
   values: '1; 0; 1',
   keyTimes: `0; ${hideT}; ${DCA_RESET}`,
+  discrete: true,
+});
+
+/** Discrete vertical steps for a level that follows the average down. */
+const stepShift = (steps: readonly number[]) => ({
+  values: [...steps, steps[0]].map((y) => `0 ${y - steps[0]}`).join('; '),
+  keyTimes: STEP_KEYTIMES,
 });
 
 export const DcaBotAnim: React.FC<Props> = ({
@@ -67,306 +79,91 @@ export const DcaBotAnim: React.FC<Props> = ({
     role="img"
     aria-label={title}
   >
-    {/* faint horizontal grid */}
-    <g
-      stroke="currentColor"
-      strokeOpacity="0.10"
-      strokeWidth="1"
-      strokeDasharray="2 4"
-    >
-      <line x1="10" y1="30" x2="310" y2="30" />
-      <line x1="10" y1="80" x2="310" y2="80" />
-      <line x1="10" y1="130" x2="310" y2="130" />
-    </g>
+    <ChartBackdrop />
 
-    {/* TP line (red dashed) — steps down with each DCA fill, disappears when hit */}
-    <g>
-      <line
-        x1="10"
-        x2="310"
-        y1={TP_Y_STEPS[0]}
-        y2={TP_Y_STEPS[0]}
-        stroke={DESTRUCTIVE}
-        strokeWidth="1.5"
-        strokeDasharray="6 4"
-        strokeOpacity="0.9"
-      >
-        <animate
-          attributeName="y1"
-          dur={DCA_CYCLE}
-          repeatCount="indefinite"
-          calcMode="discrete"
-          values={TP_Y_STEPS.join('; ') + `; ${TP_Y_STEPS[0]}`}
-          keyTimes={STEP_KEYTIMES}
-        />
-        <animate
-          attributeName="y2"
-          dur={DCA_CYCLE}
-          repeatCount="indefinite"
-          calcMode="discrete"
-          values={TP_Y_STEPS.join('; ') + `; ${TP_Y_STEPS[0]}`}
-          keyTimes={STEP_KEYTIMES}
-        />
-        <animate
-          attributeName="opacity"
-          dur={DCA_CYCLE}
-          repeatCount="indefinite"
-          calcMode="discrete"
-          values={consumeAt(TP_FILL_T).values}
-          keyTimes={consumeAt(TP_FILL_T).keyTimes}
-        />
-      </line>
-      <text
-        fontSize="10"
-        fontWeight="700"
-        fill={DESTRUCTIVE}
-        fontFamily="ui-sans-serif, system-ui, sans-serif"
-        x="16"
-        y={TP_Y_STEPS[0] - 4}
-      >
-        TP
-        <animate
-          attributeName="y"
-          dur={DCA_CYCLE}
-          repeatCount="indefinite"
-          calcMode="discrete"
-          values={
-            TP_Y_STEPS.map((y) => y - 4).join('; ') + `; ${TP_Y_STEPS[0] - 4}`
-          }
-          keyTimes={STEP_KEYTIMES}
-        />
-        <animate
-          attributeName="opacity"
-          dur={DCA_CYCLE}
-          repeatCount="indefinite"
-          calcMode="discrete"
-          values={consumeAt(TP_FILL_T).values}
-          keyTimes={consumeAt(TP_FILL_T).keyTimes}
-        />
-      </text>
-    </g>
+    {/* TP — steps down with each DCA fill, disappears when hit */}
+    <OrderLevel
+      y={TP_Y_STEPS[0]}
+      color={DESTRUCTIVE}
+      label="TP"
+      cycle={DCA_CYCLE}
+      emphasis
+      shift={stepShift(TP_Y_STEPS)}
+      opacity={consumeAt(TP_FILL_T)}
+    />
 
-    {/* AVG line (orange dashed) — steps down with each fill, persists past TP */}
-    <g>
-      <line
-        x1="10"
-        x2="310"
-        y1={AVG_Y_STEPS[0]}
-        y2={AVG_Y_STEPS[0]}
-        stroke={PRIMARY}
-        strokeWidth="1.5"
-        strokeDasharray="4 3"
-        strokeOpacity="0.75"
-      >
-        <animate
-          attributeName="y1"
-          dur={DCA_CYCLE}
-          repeatCount="indefinite"
-          calcMode="discrete"
-          values={AVG_Y_STEPS.join('; ') + `; ${AVG_Y_STEPS[0]}`}
-          keyTimes={STEP_KEYTIMES}
-        />
-        <animate
-          attributeName="y2"
-          dur={DCA_CYCLE}
-          repeatCount="indefinite"
-          calcMode="discrete"
-          values={AVG_Y_STEPS.join('; ') + `; ${AVG_Y_STEPS[0]}`}
-          keyTimes={STEP_KEYTIMES}
-        />
-      </line>
-      <text
-        fontSize="9"
-        fontWeight="600"
-        fill={PRIMARY}
-        fillOpacity="0.85"
-        fontFamily="ui-sans-serif, system-ui, sans-serif"
-        x="16"
-        y={AVG_Y_STEPS[0] - 3}
-      >
-        AVG
-        <animate
-          attributeName="y"
-          dur={DCA_CYCLE}
-          repeatCount="indefinite"
-          calcMode="discrete"
-          values={
-            AVG_Y_STEPS.map((y) => y - 3).join('; ') + `; ${AVG_Y_STEPS[0] - 3}`
-          }
-          keyTimes={STEP_KEYTIMES}
-        />
-      </text>
-    </g>
+    {/* AVG — steps down with each fill, persists past TP */}
+    <OrderLevel
+      y={AVG_Y_STEPS[0]}
+      color={PRIMARY}
+      label="AVG"
+      cycle={DCA_CYCLE}
+      shift={stepShift(AVG_Y_STEPS)}
+    />
 
-    {/* 3 standing DCA order lines (green dashed) — disappear when filled */}
-    {DCA_Y.map((y, i) => {
-      const consume = consumeAt(DCA_T[i]);
-      return (
-        <g key={`order-${i}`}>
-          <line
-            x1="10"
-            x2="310"
-            y1={y}
-            y2={y}
-            stroke={SUCCESS}
-            strokeWidth="1.25"
-            strokeDasharray="5 4"
-            strokeOpacity="0.85"
-          >
-            <animate
-              attributeName="opacity"
-              dur={DCA_CYCLE}
-              repeatCount="indefinite"
-              calcMode="discrete"
-              values={consume.values}
-              keyTimes={consume.keyTimes}
-            />
-          </line>
-          <text
-            x="16"
-            y={y - 3}
-            fontSize="8"
-            fontWeight="600"
-            fill={SUCCESS}
-            fillOpacity="0.9"
-            fontFamily="ui-sans-serif, system-ui, sans-serif"
-          >
-            DCA {i + 1}
-            <animate
-              attributeName="opacity"
-              dur={DCA_CYCLE}
-              repeatCount="indefinite"
-              calcMode="discrete"
-              values={consume.values}
-              keyTimes={consume.keyTimes}
-            />
-          </text>
-        </g>
-      );
-    })}
-
-    {/* Initial entry marker — visible from start */}
-    <circle cx={ENTRY_X} cy={ENTRY_Y} r="3.5" fill={SUCCESS}>
-      <animate
-        attributeName="opacity"
-        dur={DCA_CYCLE}
-        repeatCount="indefinite"
-        calcMode="discrete"
-        values="1; 0; 1"
-        keyTimes={`0; ${DCA_FADE_OUT}; ${DCA_RESET}`}
+    {/* 3 standing DCA orders — disappear when filled */}
+    {DCA_Y.map((y, i) => (
+      <OrderLevel
+        key={`order-${i}`}
+        y={y}
+        color={SUCCESS}
+        label={`DCA ${i + 1}`}
+        cycle={DCA_CYCLE}
+        opacity={consumeAt(DCA_T[i])}
       />
-    </circle>
+    ))}
 
     {/* Price line: descends from entry, PAUSES at each fill, dips, recovers to TP.
         Offsets measured via path.getPointAtLength so price stops AT each level. */}
-    <path
+    <PriceLine
       d={`M ${ENTRY_X} ${ENTRY_Y}
-          Q 45 50 ${DCA_X[0]} ${DCA_Y[0]}
+          Q 62 50 ${DCA_X[0]} ${DCA_Y[0]}
           Q ${(DCA_X[0] + DCA_X[1]) / 2} 88 ${DCA_X[1]} ${DCA_Y[1]}
           Q ${(DCA_X[1] + DCA_X[2]) / 2} 122 ${DCA_X[2]} ${DCA_Y[2]}
           Q 200 148 215 152
           Q 260 130 ${TP_X} ${TP_Y_STEPS[3]}`}
-      stroke={PRIMARY}
-      strokeWidth="2.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      strokeDasharray="357"
-      strokeDashoffset="357"
-    >
-      <animate
-        attributeName="stroke-dashoffset"
-        dur={DCA_CYCLE}
-        repeatCount="indefinite"
-        values="357; 357; 285; 285; 222; 222; 160; 160; 124; 0; 0; 0; 0"
-        keyTimes="0; 0.05; 0.18; 0.23; 0.33; 0.38; 0.48; 0.53; 0.60; 0.70; 0.75; 0.93; 1"
-      />
-      <animate
-        attributeName="opacity"
-        dur={DCA_CYCLE}
-        repeatCount="indefinite"
-        values="0; 1; 1; 0; 0"
-        keyTimes={`0; 0.05; ${DCA_FADE_OUT}; ${DCA_RESET}; 1`}
-      />
-    </path>
+      len={331}
+      offsets="331; 331; 284; 284; 222; 222; 159; 159; 124; 0; 0; 0; 0"
+      keyTimes="0; 0.05; 0.18; 0.23; 0.33; 0.38; 0.48; 0.53; 0.60; 0.70; 0.75; 0.93; 1"
+      cycle={DCA_CYCLE}
+      opacity={{
+        values: '0; 1; 1; 0; 0',
+        keyTimes: `0; 0.02; ${DCA_FADE_OUT}; ${DCA_RESET}; 1`,
+      }}
+    />
+
+    {/* Entry fill — the base order, filled at the start */}
+    <FillDot
+      x={ENTRY_X}
+      y={ENTRY_Y}
+      color={SUCCESS}
+      t={0.01}
+      size={0.7}
+      anim={DCA_ANIM}
+    />
 
     {/* Green fill dots — pop at each DCA fill, each bigger than the last */}
-    {DCA_Y.map((y, i) => {
-      const cx = DCA_X[i];
-      const t = DCA_T[i];
-      const r = DCA_R[i];
-      const halo = dotPopValues(t, r * 2.4, r * 1.8, DCA_ANIM);
-      const solid = dotPopValues(t, r * 1.4, r, DCA_ANIM);
-      return (
-        <g key={`fill-${i}`}>
-          <circle cx={cx} cy={y} r="0" fill={SUCCESS} fillOpacity="0.3">
-            <animate
-              attributeName="r"
-              dur={DCA_CYCLE}
-              repeatCount="indefinite"
-              values={halo.values}
-              keyTimes={halo.keyTimes}
-            />
-          </circle>
-          <circle cx={cx} cy={y} r="0" fill={SUCCESS}>
-            <animate
-              attributeName="r"
-              dur={DCA_CYCLE}
-              repeatCount="indefinite"
-              values={solid.values}
-              keyTimes={solid.keyTimes}
-            />
-          </circle>
-        </g>
-      );
-    })}
+    {DCA_Y.map((y, i) => (
+      <FillDot
+        key={`fill-${i}`}
+        x={DCA_X[i]}
+        y={y}
+        color={SUCCESS}
+        t={DCA_T[i]}
+        size={DCA_SIZE[i]}
+        anim={DCA_ANIM}
+      />
+    ))}
 
-    {/* Red TP fill dot + $ — pops when price reaches TP */}
-    <g>
-      <circle
-        cx={TP_X - 4}
-        cy={TP_Y_STEPS[3]}
-        r="0"
-        fill={DESTRUCTIVE}
-        fillOpacity="0.3"
-      >
-        <animate
-          attributeName="r"
-          dur={DCA_CYCLE}
-          repeatCount="indefinite"
-          values="0; 0; 22; 16; 16; 0; 0"
-          keyTimes={`0; ${TP_FILL_T}; ${TP_FILL_T + 0.025}; ${TP_FILL_T + 0.05}; ${DCA_FADE_OUT}; ${DCA_RESET}; 1`}
-        />
-      </circle>
-      <circle cx={TP_X - 4} cy={TP_Y_STEPS[3]} r="0" fill={DESTRUCTIVE}>
-        <animate
-          attributeName="r"
-          dur={DCA_CYCLE}
-          repeatCount="indefinite"
-          values="0; 0; 14; 11; 11; 0; 0"
-          keyTimes={`0; ${TP_FILL_T}; ${TP_FILL_T + 0.025}; ${TP_FILL_T + 0.05}; ${DCA_FADE_OUT}; ${DCA_RESET}; 1`}
-        />
-      </circle>
-      <text
-        x={TP_X - 4}
-        y={TP_Y_STEPS[3]}
-        textAnchor="middle"
-        dominantBaseline="central"
-        fontSize="13"
-        fontWeight="800"
-        fill="white"
-        fontFamily="ui-sans-serif, system-ui, sans-serif"
-        opacity="0"
-      >
-        $
-        <animate
-          attributeName="opacity"
-          dur={DCA_CYCLE}
-          repeatCount="indefinite"
-          calcMode="discrete"
-          values="0; 1; 0"
-          keyTimes={`0; ${TP_FILL_T + 0.04}; ${DCA_FADE_OUT}`}
-        />
-      </text>
-    </g>
+    {/* TP fill + $ — pops when price reaches the (lowered) TP */}
+    <FillDot
+      x={TP_X - 4}
+      y={TP_Y_STEPS[3]}
+      color={DESTRUCTIVE}
+      t={TP_FILL_T}
+      showDollar
+      size={1.15}
+      anim={DCA_ANIM}
+    />
   </svg>
 );

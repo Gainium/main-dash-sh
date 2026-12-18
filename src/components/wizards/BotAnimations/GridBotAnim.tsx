@@ -1,9 +1,10 @@
 import React from 'react';
 import {
   DESTRUCTIVE,
+  ChartBackdrop,
   FillDot,
-  PRIMARY,
   PendingLine,
+  PriceLine,
   SUCCESS,
   type AnimCycle,
   type Props,
@@ -41,7 +42,8 @@ const GRID_ANIM: AnimCycle = {
   reset: GRID_RESET,
 };
 
-const GRID_START_X = 15;
+// Start right of the level tags so the price never runs over a label.
+const GRID_START_X = 46;
 
 // 5 evenly-spaced grid levels, 30 units apart (top → bottom).
 const Y_SELL_30 = 30; // original SELL — visible from start
@@ -82,6 +84,8 @@ export const GridBotAnim: React.FC<Props> = ({
     role="img"
     aria-label={title}
   >
+    <ChartBackdrop />
+
     {/* Original BUYs — visible from start, consumed when price hits */}
     {ORIG_BUY.map((b, i) => (
       <PendingLine
@@ -94,17 +98,6 @@ export const GridBotAnim: React.FC<Props> = ({
       />
     ))}
 
-    {/* Initial price marker (orange) — hidden as soon as price starts moving */}
-    <circle cx={GRID_START_X} cy={Y_START} r="3.5" fill={PRIMARY}>
-      <animate
-        attributeName="opacity"
-        dur={GRID_CYCLE}
-        repeatCount="indefinite"
-        calcMode="discrete"
-        values="1; 0; 1"
-        keyTimes={`0; 0.06; ${GRID_RESET}`}
-      />
-    </circle>
 
     {/* SELL ladder — always above price.
         Two ORIG SELLs visible from start; the lowest (y=90) appears after BUY 1 fills. */}
@@ -132,41 +125,28 @@ export const GridBotAnim: React.FC<Props> = ({
       />
     ))}
 
-    {/* Price line: smooth descent through 2 BUYs → bottom dip → ascent touching 3 SELLs. */}
-    <path
+    {/* Price line: smooth descent through 2 BUYs → bottom dip → ascent touching 3 SELLs.
+        Offsets measured via path.getPointAtLength so price stops AT each level:
+          start=342, BUY1=300, BUY2=237, BOTTOM=201,
+          SELL@120=150, SELL@90=116, SELL@60=72, SELL@30=22, END=0 */}
+    <PriceLine
       d={`M ${GRID_START_X} ${Y_START}
-          C 35 100, 55 112, 75 ${Y_BUY_1}
+          C 54 100, 55 112, 75 ${Y_BUY_1}
           S 115 144, 130 ${Y_BUY_2}
           S 156 158, 165 156
           S 215 100, 220 ${Y_SELL_90}
           S 240 70, 250 ${Y_SELL_60}
           S 280 40, 290 ${Y_SELL_30}
           L 310 24`}
-      stroke={PRIMARY}
-      strokeWidth="2.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      strokeDasharray="366"
-      strokeDashoffset="366"
-    >
-      {/* Offsets measured via path.getPointAtLength so price stops AT each level:
-            start=366, BUY1=300, BUY2=237, BOTTOM=201,
-            SELL@120=150, SELL@90=116, SELL@60=72, SELL@30=22, END=0 */}
-      <animate
-        attributeName="stroke-dashoffset"
-        dur={GRID_CYCLE}
-        repeatCount="indefinite"
-        values="366; 366; 300; 300; 237; 237; 201; 150; 150; 116; 116; 72; 72; 22; 22; 0; 0"
-        keyTimes="0; 0.05; 0.16; 0.21; 0.30; 0.35; 0.42; 0.46; 0.50; 0.54; 0.58; 0.64; 0.68; 0.78; 0.82; 0.88; 1"
-      />
-      <animate
-        attributeName="opacity"
-        dur={GRID_CYCLE}
-        repeatCount="indefinite"
-        values="0; 1; 1; 0; 0"
-        keyTimes={`0; 0.05; ${GRID_FADE_OUT}; ${GRID_RESET}; 1`}
-      />
-    </path>
+      len={342}
+      offsets="342; 342; 300; 300; 237; 237; 201; 150; 150; 116; 116; 72; 72; 22; 22; 0; 0"
+      keyTimes="0; 0.05; 0.16; 0.21; 0.30; 0.35; 0.42; 0.46; 0.50; 0.54; 0.58; 0.64; 0.68; 0.78; 0.82; 0.88; 1"
+      cycle={GRID_CYCLE}
+      opacity={{
+        values: '0; 1; 1; 0; 0',
+        keyTimes: `0; 0.02; ${GRID_FADE_OUT}; ${GRID_RESET}; 1`,
+      }}
+    />
 
     {/* Green BUY fill dots */}
     {ORIG_BUY.map((b, i) => (
