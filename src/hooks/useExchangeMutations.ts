@@ -470,7 +470,18 @@ export function useExchangeMutations() {
   const updateBalance = useMutation({
     mutationFn: async (input: UpdateBalanceInput) => {
       const service = createExchangeServiceInstance(tokens, isLiveTrading);
-      return service.updateBalance(input);
+      const result = await service.updateBalance(input);
+      // Re-verify every connection, as the legacy dashboard does after its
+      // own balance refresh: `status` (the card's ok/error dot) is written
+      // only by this probe, so without it a stored "not working" flag is
+      // never re-checked. The `['user']` invalidate below shows the result.
+      // A failed probe must not fail the balance refresh that succeeded.
+      try {
+        await service.updateStatus();
+      } catch (error) {
+        logger.error('Failed to re-verify exchange status:', error);
+      }
+      return result;
     },
     onSuccess: (data) => {
       logger.info('Balance updated successfully:', data);
