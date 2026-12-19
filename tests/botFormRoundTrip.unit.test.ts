@@ -138,6 +138,10 @@ const PROBE_OVERRIDES: Record<string, unknown> = {
   // 'techInd' in an unrelated enum and the mapper corrects it back, which reads
   // as a normalization rather than the pass it should be.
   dcaVolumeRequiredChangeRef: 'avg',
+  // Grid trailing limits default to null. The grid baseline spans 100–200, so
+  // the up limit sits above the top and the down floor below the low.
+  trailingUpLimit: 250,
+  trailingDownLimit: 50,
   // 'inherit' is normalized to 'isolated' whatever futures is set to, so probe
   // the one value that survives.
   marginType: 'cross',
@@ -228,6 +232,13 @@ const PROBE_COMPANIONS: Record<string, Record<string, unknown>> = {
     useBotController: true,
     botStart: BotStartTypeEnum.price,
   },
+
+  // --- Grid trailing: each limit only applies with its toggle on, and a
+  //     toggle on without its limit is rejected by validation. ---
+  trailingUp: { trailingUpLimit: 250 },
+  trailingDown: { trailingDownLimit: 50 },
+  trailingUpLimit: { trailingUp: true },
+  trailingDownLimit: { trailingDown: true },
 };
 
 /**
