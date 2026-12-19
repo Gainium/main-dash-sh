@@ -81,6 +81,10 @@ import {
   stripPriceChangeRange,
 } from '@/utils/indicators/priceChangeRange';
 import { normalizeMultiTpTargets } from '@/utils/bots/dca/take-profit';
+import {
+  activeProfitSplit,
+  PROFIT_SPLIT_MULTI_TP_ERROR,
+} from '@/utils/bots/dca/profit-split';
 import { enforceMultiTargetLimit } from '@/utils/bots/dca/take-profit-behaviours';
 import {
   MAX_DCA_ORDER_STEP_PERCENT,
@@ -498,6 +502,7 @@ export const mapBasicFields = (formData: BotFormData): FieldMappingResult => {
         | 'name'
         | 'baseOrderSize'
         | 'profitCurrency'
+        | 'profitSplitBase'
         | 'startCondition'
         | 'startOrderType'
         | 'orderFixedIn'
@@ -600,6 +605,19 @@ export const mapBasicFields = (formData: BotFormData): FieldMappingResult => {
 
     if (profitCurrencyValue) {
       fieldsMapped.push('profitCurrency');
+    }
+
+    if (!isComboBot) {
+      const split = { ...formData.dca, type: botTypeValue };
+      const several = !!split.useMultiTp && (split.multiTp?.length ?? 0) > 1;
+      basicFields['profitSplitBase'] = `${activeProfitSplit(split) ?? 0}`;
+      fieldsProcessed.push('profitSplitBase');
+      if (several && activeProfitSplit({ ...split, useMultiTp: false })) {
+        errors.push(PROFIT_SPLIT_MULTI_TP_ERROR);
+        fieldsSkipped.push('profitSplitBase');
+      } else {
+        fieldsMapped.push('profitSplitBase');
+      }
     }
 
     fieldsMapped.push('startCondition', 'startOrderType', 'orderFixedIn');

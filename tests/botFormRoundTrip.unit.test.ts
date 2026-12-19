@@ -545,6 +545,7 @@ const VERDICT: Record<string, string> = {
   reduceToAvailableMinSize: 'gated:DCA only — the combo form does not offer a reduced deal',
   singlePosition: 'gated:DCA only — combo bots are excluded from single position per pair',
   maxPositionEntries: 'gated:DCA only — combo bots are excluded from single position per pair',
+  profitSplitBase: 'gated:DCA only — a combo deal closes in one currency',
 };
 
 const NEVER_MAPPED: Record<'dca' | 'combo', string[]> = {
@@ -576,7 +577,7 @@ const NEVER_MAPPED: Record<'dca' | 'combo', string[]> = {
     'stopBotPriceCondition', 'stopBotPriceValue', 'stopDealLogic',
     'stopDealSlLogic', 'tpSlTargetFilled', 'useExperimental', 'useRiskReward',
     'volumeTop', 'reduceToAvailableBalance', 'reduceToAvailableMinSize',
-    'singlePosition', 'maxPositionEntries',
+    'singlePosition', 'maxPositionEntries', 'profitSplitBase',
   ].sort(),
 };
 
@@ -607,6 +608,8 @@ const NOT_IN_PAYLOAD: Record<Section, string[]> = {
     'minOpenDeal',
     'multiSl',
     'multiTp',
+    // Cloud builds send it; this runner builds for self-hosted.
+    'profitSplitBase',
     'slExecution',
     'startBotPriceValue',
     'stopBotPriceValue',
@@ -625,6 +628,7 @@ const NOT_IN_PAYLOAD: Record<Section, string[]> = {
     'minOpenDeal',
     'multiSl',
     'multiTp',
+    'profitSplitBase',
     'reduceToAvailableBalance',
     'reduceToAvailableMinSize',
     'singlePosition',

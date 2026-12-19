@@ -15,6 +15,7 @@ import type { BotFormData } from '@/types/bots/form';
 // imported.
 import type { DealSettingsInput } from '@/lib/api/GraphQLQueries-deal-queries';
 import { sanitizeExecution } from '@/types/orderExecution';
+import { parseProfitSplit } from '@/utils/bots/dca/profit-split';
 
 const EXECUTION_DEAL_SETTING_KEYS = new Set<string>([
   'dcaExecution',
@@ -81,6 +82,7 @@ export const mapFromDataToDealSettings = (
     'startOrderType',
     'tpPerc',
     'profitCurrency',
+    'profitSplitBase',
     'baseOrderSize',
     'orderSize',
     'useTp',
@@ -194,6 +196,18 @@ export const mapFromDataToDealSettings = (
     if (
       COMBO_ONLY_DEAL_SETTING_KEYS.has(k) &&
       formData.type !== BotTypesEnum.combo
+    ) {
+      return false;
+    }
+    // A combo deal has no split, and a deal saved before it existed must not read as changed from unset
+    // to the form's '0'.
+    if (
+      k === 'profitSplitBase' &&
+      (formData.type === BotTypesEnum.combo ||
+        parseProfitSplit(formData.dca.profitSplitBase) ===
+          parseProfitSplit(
+            (originalState as DCABotSettings | undefined)?.profitSplitBase
+          ))
     ) {
       return false;
     }

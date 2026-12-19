@@ -2221,6 +2221,8 @@ export interface DCABotSettings extends BaseSettings {
   moveSLTrigger?: string;
   moveSLValue?: string;
   moveSLForAll?: boolean;
+  /** Percent of the net profit kept in base, 1-99; '0' = off. Spot DCA. */
+  profitSplitBase?: string;
   trailingSl?: boolean;
   //useExperimental?: boolean;
   trailingTp?: boolean | undefined;
@@ -3695,6 +3697,7 @@ export type DCADealsSettings = Pick<
   | 'startOrderType'
   | 'tpPerc'
   | 'profitCurrency'
+  | 'profitSplitBase'
   | 'baseOrderSize'
   | 'orderSize'
   | 'useTp'

@@ -3,13 +3,13 @@
   "source": {
     "repo": "main-app",
     "path": "core/src/graphql/schema.ts",
-    "commit": "0c4b6d143be311df0dccebab03affc8ebaeaa910",
-    "commitShort": "0c4b6d14"
+    "commit": "af9440bfb61823e8cead1eb42cadedc882607953",
+    "commitShort": "af9440bf"
   },
   "inputs": {
     "changeDCABotInput": {
       "mutation": "changeDCABot",
-      "fieldCount": 182,
+      "fieldCount": 183,
       "fields": [
         "activeOrdersCount",
         "adaptiveClose",
@@ -112,6 +112,7 @@
         "pairPrioritization",
         "pairSource",
         "profitCurrency",
+        "profitSplitBase",
         "quoteAsset",
         "reduceToAvailableBalance",
         "reduceToAvailableMinSize",
@@ -443,7 +444,7 @@
     },
     "createDCABotInput": {
       "mutation": "createDCABot",
-      "fieldCount": 193,
+      "fieldCount": 194,
       "fields": [
         "activeOrdersCount",
         "adaptiveClose",
@@ -551,6 +552,7 @@
         "pairPrioritization",
         "pairSource",
         "profitCurrency",
+        "profitSplitBase",
         "quoteAsset",
         "reduceToAvailableBalance",
         "reduceToAvailableMinSize",
@@ -835,7 +837,7 @@
     },
     "dcaDealSettingsInputSet": {
       "mutation": "changeDCADealSettings",
-      "fieldCount": 68,
+      "fieldCount": 69,
       "fields": [
         "activeOrdersCount",
         "avgPrice",
@@ -883,6 +885,7 @@
         "ordersCount",
         "pairPrioritization",
         "profitCurrency",
+        "profitSplitBase",
         "slExecution",
         "slPerc",
         "startOrderType",

@@ -66,6 +66,7 @@ import { isActiveDeal } from '@/lib/utils/unrealizedPnL';
 import {
   BotTypesEnum,
   DCAOrderTypeEnum,
+  DCATypeEnum,
   ExchangeEnum,
   type DCADeals,
 } from '@/types';
@@ -93,8 +94,13 @@ import ResponsiveButtonRow, {
 } from '../ui/ResponsiveButtonRow';
 import { Button } from '../ui/button';
 import type { TradingPair } from '@/hooks/useTradingPairs';
+import { useTradingPairsDataStore } from '@/stores/tradingPairsDataStore';
+import { findTradingPair } from '@/utils/pairs';
 import { NumberInput } from '@/components/ui/number-input';
-import { TerminalButtonStack } from '@/components/ui/terminal-button-stack';
+import {
+  ProfitCurrencyField,
+  profitCurrencyTooltip,
+} from '@/features/bots/shared/components/ProfitCurrencyField';
 import SettingsRow from '@/components/widgets/shared/SettingsRow';
 import { unitAdornment } from '@/features/bots/shared/utils/unit-adornment';
 import { dealPositionCost } from '@/utils/bots/dca/expected-profit';
@@ -869,6 +875,16 @@ export const DealEditDrawerInner: React.FC<DealEditDrawerProps> = React.memo(
       ]
     );
 
+    // The lot step the split is rounded to. The form's own pair metadata is a
+    // stub here (see the seed above).
+    const pairsByProvider = useTradingPairsDataStore((s) => s.pairsByProvider);
+    const baseStep =
+      findTradingPair(
+        pairsByProvider,
+        trade?.[0]?.exchange,
+        trade?.[0]?.symbol.symbol
+      )?.baseAsset.step ?? 0;
+
     // Deal-edit "Strategy" section is rendered inline (not via the generic
     // descriptor.Component path) because the breakeven Reset and the profit
     // currency labels need the deal data, not just the form state.
@@ -887,6 +903,25 @@ export const DealEditDrawerInner: React.FC<DealEditDrawerProps> = React.memo(
         isSingle &&
         typeof computedAvg === 'number' &&
         computedAvg !== overrideAvg;
+      // Bots only: a terminal deal and a hedge leg close in one currency.
+      const canTakeBoth =
+        !isCombo &&
+        !formData.terminal &&
+        trade.every(
+          (t) =>
+            t.type !== DCATypeEnum.terminal &&
+            !(t as { parentBotId?: string }).parentBotId
+        );
+      const held = trade[0]
+        ? Math.abs(
+            Number(trade[0].currentBalances?.base ?? 0) -
+              Number(trade[0].initialBalances?.base ?? 0)
+          )
+        : 0;
+      const position =
+        isSingle && held > 0 && computedAvg
+          ? { qty: held, price: computedAvg, step: baseStep }
+          : undefined;
       return (
         <div className="space-y-md">
           {isSingle && (
@@ -916,20 +951,18 @@ export const DealEditDrawerInner: React.FC<DealEditDrawerProps> = React.memo(
           {!futures && (
             <SettingsRow
               name="Profit Currency"
-              tooltip="Choose quote currency if you expect the pair to move sideways or down and you want to make profit in quote currency. Choose the base currency if you expect the pair to move sideways or up and you want to make profit in base currency."
+              tooltip={profitCurrencyTooltip(canTakeBoth)}
               tooltipURL="/help/profit-in-base-and-quote"
             >
-              <TerminalButtonStack
-                value={(slice.profitCurrency as string | undefined) ?? 'quote'}
-                onValueChange={(value) =>
-                  updateFormData('profitCurrency', value as 'base' | 'quote')
-                }
-                options={[
-                  { value: 'base', label: baseAsset },
-                  { value: 'quote', label: quoteAsset },
-                ]}
-                className="w-full"
+              <ProfitCurrencyField
+                formData={formData}
+                updateFormData={updateFormData}
+                baseAsset={baseAsset}
+                quoteAsset={quoteAsset}
+                allowBoth={canTakeBoth}
                 disabled={isCombo || !!isFieldLocked('profitCurrency')}
+                position={position}
+                showAmounts={!!position}
               />
             </SettingsRow>
           )}
@@ -938,8 +971,8 @@ export const DealEditDrawerInner: React.FC<DealEditDrawerProps> = React.memo(
     }, [
       trade,
       isCombo,
-      formData.combo,
-      formData.dca,
+      baseStep,
+      formData,
       updateFormData,
       isFieldLocked,
     ]);

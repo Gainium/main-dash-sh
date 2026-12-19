@@ -256,8 +256,8 @@ describe('spec 023 — the Execute next DCA rows on the reporter\'s deal', () =>
     // The bound budget (330, rounded through the level's price/qty precision)
     // and that budget in BTC at ~80.9K — the reporter's expected figures, in
     // units he can compare against Bitget.
-    expect(rows['Estimated cost']).toBe('330.04 USDT');
-    expect(rows['Amount']).toBe('0.00407966 BTC');
+    expect(rows['Estimated cost']).toBe('329.98 USDT');
+    expect(rows['Amount']).toBe('0.00407886 BTC');
     expect(rows['Amount']).not.toMatch(/e-/);
   });
 
@@ -272,6 +272,6 @@ describe('spec 023 — the Execute next DCA rows on the reporter\'s deal', () =>
     // pins that this fix changes nothing for bots without global variables.
     const rows = await renderRows(null);
 
-    expect(rows['Estimated cost']).toBe('300.04 USDT');
+    expect(rows['Estimated cost']).toBe('299.98 USDT');
   });
 });

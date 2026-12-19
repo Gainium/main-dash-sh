@@ -72,6 +72,7 @@ export const DECLARED_BY_DCA_ONLY = [
   'reduceToAvailableMinSize',
   'singlePosition',
   'maxPositionEntries',
+  'profitSplitBase',
 ] as const;
 
 /**

@@ -1,3 +1,4 @@
+import { activeProfitSplit, profitSplitKeep } from '@/utils/bots/dca/profit-split';
 import { startDcaLevelAnchors } from '@/utils/bots/dca/indicatorLevels';
 import { globalVariablesStore } from '@/stores/globalVariablesStore';
 import {
@@ -80,6 +81,8 @@ export type DCABotSettings = Pick<
   | 'strategy'
   | 'useMultiTp'
   | 'profitCurrency'
+  | 'profitSplitBase'
+  | 'type'
   | 'trailingTp'
   | 'fixedTpPrice'
   | 'fixedSlPrice'
@@ -820,7 +823,24 @@ export async function createDCAOrders(
           }
         });
     }
-    if (settings.profitCurrency === 'base') {
+    const splitShare = activeProfitSplit(settings);
+    if (splitShare && symbol) {
+      const keep = profitSplitKeep({
+        long: settings.strategy === StrategyEnum.long,
+        share: splitShare,
+        entryQty: baseOrder.qty,
+        avgPrice: latestPrice,
+        price: tpOrder.price,
+        fee: userFee,
+        step: +symbol.baseAsset.step,
+      });
+      tpOrder.qty = math.round(
+        settings.strategy === StrategyEnum.long
+          ? tpOrder.qty - keep
+          : tpOrder.qty + keep,
+        precision
+      );
+    } else if (settings.profitCurrency === 'base') {
       const qty = math.round(
         (baseOrder.qty * latestPrice) / tpOrder.price,
         precision

@@ -898,6 +898,7 @@ export const HedgeBotEditLayout: React.FC = () => {
           delete payload['reduceToAvailableMinSize'];
           delete payload['singlePosition'];
           delete payload['maxPositionEntries'];
+          delete payload['profitSplitBase'];
         }
         const input = {
           long: longPayload as Parameters<

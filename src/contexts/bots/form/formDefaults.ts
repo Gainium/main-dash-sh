@@ -56,6 +56,7 @@ export const SHARED_FORM_DEFAULTS: Readonly<
 export const DCA_FORM_DEFAULTS: Readonly<Required<BotFormData['dca']>> = {
   strategy: StrategyEnum.long,
   profitCurrency: 'quote',
+  profitSplitBase: '0',
   baseOrderSize: '10',
   startOrderType: OrderTypeEnum.limit,
   startCondition: StartConditionEnum.asap,

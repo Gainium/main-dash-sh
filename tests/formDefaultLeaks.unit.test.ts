@@ -243,6 +243,8 @@ test.describe('no mapper gap can revert a field to its factory default', () => {
     'reduceToAvailableMinSize',
     'singlePosition',
     'maxPositionEntries',
+    // Also held back from self-hosted backends, which this runner builds for.
+    'profitSplitBase',
   ]);
 
   /** A value valid for the field's type but different from `current`. */

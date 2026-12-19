@@ -18,6 +18,7 @@ import React from 'react';
 import { formatCurrency, formatPercentage } from '../../lib/utils';
 import { formatPriceWithPrecision } from '@/utils/formatters';
 import { formatNumber } from '../../utils/numberFormatter';
+import { plainAmount } from '@/utils/bots/dca/profit-split';
 import { calculateDealOpenPnl } from '@/lib/utils/tradingMetrics';
 import { Card } from '../ui/card';
 import {
@@ -405,9 +406,9 @@ export const TradeDetailContent: React.FC<TradeDetailContentProps> = ({
                     size="lg"
                   />
                   <div className="text-sm text-muted-foreground">
-                    {formatNumber(trade.profit?.pureBase || 0, false)}{' '}
+                    {plainAmount(trade.profit?.pureBase)}{' '}
                     {baseAsset} /{' '}
-                    {formatNumber(trade.profit?.pureQuote || 0, false)}{' '}
+                    {plainAmount(trade.profit?.pureQuote)}{' '}
                     {quoteAsset}
                   </div>
                 </>

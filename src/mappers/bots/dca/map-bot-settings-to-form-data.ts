@@ -2,6 +2,7 @@ import { sanitizeExecution } from '@/types/orderExecution';
 import { toBaseFundingMode } from '@/lib/baseFunding/baseFundingApi';
 import type { BotFormData } from '@/types/bots/form';
 import { normalizeMultiTpTargets } from '@/utils/bots/dca/take-profit';
+import { parseProfitSplit } from '@/utils/bots/dca/profit-split';
 import { maxPositionEntriesToForm } from '@/lib/singlePosition/singlePosition';
 import {
   BaseSlOnEnum,
@@ -832,6 +833,7 @@ export const mapBotSettingsToFormData = (
       }
       return 'quote';
     })(),
+    profitSplitBase: `${parseProfitSplit(getStringOrNumberAsString('profitSplitBase', '0')) ?? 0}`,
     useTp: getBoolean('useTp'),
     tpPerc: getString('tpPerc') || '0',
     useFixedTPPrices: getBoolean('useFixedTPPrices', false),

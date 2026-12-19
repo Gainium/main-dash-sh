@@ -56,6 +56,7 @@ const SETTING_LABELS: Record<string, string> = {
   startOrderType: 'Base order type',
   orderSizeType: 'Order size type',
   profitCurrency: 'Profit currency',
+  profitSplitBase: 'Profit kept in base (%)',
   leverage: 'Leverage',
   marginType: 'Margin type',
   closeByTimer: 'Close by timer',

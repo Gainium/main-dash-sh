@@ -1,3 +1,4 @@
+import { PROFIT_SPLIT_BACKEND } from '@/utils/bots/dca/profit-split';
 import type { BotFormMode } from '@/features/bots';
 import {
   BotTypesEnum,
@@ -599,6 +600,12 @@ export const mapFormDataToPayload = (
     delete updatePayload.reduceToAvailableBalance;
     delete updatePayload.reduceToAvailableMinSize;
   }
+  // Profit in both currencies: same spread, and a backend without it rejects
+  // the whole save.
+  const sendProfitSplit = !isComboBot && PROFIT_SPLIT_BACKEND;
+  if (!sendProfitSplit) {
+    delete updatePayload.profitSplitBase;
+  }
   // Single position per pair rides the same DCA_FORM_DEFAULTS spread. It is
   // sent only for a DCA bot on a backend that has it: an older main-app
   // rejects the whole save (BAD_USER_INPUT) on an input field it does not
@@ -686,6 +693,9 @@ export const mapFormDataToPayload = (
       delete createPayload.importFrom;
       delete createPayload.reduceToAvailableBalance;
       delete createPayload.reduceToAvailableMinSize;
+    }
+    if (!sendProfitSplit) {
+      delete createPayload.profitSplitBase;
     }
     if (!sendSinglePosition) {
       delete createPayload.singlePosition;

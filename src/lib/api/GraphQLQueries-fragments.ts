@@ -1,6 +1,7 @@
 import { isColdStoreArchiveUx } from '@/utils/coldStore';
 import { IS_CLOUD } from '../../config/mode';
 import { TRAILING_EXECUTION_BACKEND } from '@/types/orderExecution';
+import { PROFIT_SPLIT_BACKEND } from '@/utils/bots/dca/profit-split';
 
 // Cold-store adds `coldArchived` to the bot GraphQL types. Only REQUEST it once
 // the cold-store UX is live (flag on) — a backend that predates the field would
@@ -60,6 +61,9 @@ const GRID_TRAILING_STATE_SELECTION = GRID_TRAILING_BACKEND
     history { at dir low top levels }
 }`
   : '';
+
+// Profit in both currencies. Same reason as the selections above.
+const PROFIT_SPLIT_SELECTION = PROFIT_SPLIT_BACKEND ? 'profitSplitBase' : '';
 
 const botSettings = `
     name
@@ -345,6 +349,7 @@ pair
                 name
                 strategy
                 profitCurrency
+                ${PROFIT_SPLIT_SELECTION}
                 baseOrderSize
                 baseOrderPrice
                 useLimitPrice
@@ -1200,6 +1205,7 @@ baseSlOn
                     tpPerc
                     slPerc
                     profitCurrency
+                    ${PROFIT_SPLIT_SELECTION}
                     avgPrice
                     baseOrderSize
                     baseOrderPrice

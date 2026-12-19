@@ -9,7 +9,11 @@ import SettingsAlert from '@/components/ui/SettingsAlert';
 import { SettingsLoadMore } from '@/components/ui/SettingsLoadMore';
 import { Slider } from '@/components/ui/slider';
 import { Switch } from '@/components/ui/switch';
-import { TerminalButtonStack } from '@/components/ui/terminal-button-stack';
+import {
+  ProfitCurrencyField,
+  profitCurrencyTooltip,
+} from '@/features/bots/shared/components/ProfitCurrencyField';
+import { parseProfitSplit } from '@/utils/bots/dca/profit-split';
 import { ExitExecutionRow } from '@/features/bots/shared/components/OrderExecutionSettings';
 import { InfoIcon, Tooltip } from '@/components/ui/tooltip';
 import { IS_CLOUD } from '@/config/mode';
@@ -38,6 +42,7 @@ import useLadderLiquidation from '@/hooks/bots/dca/useLadderLiquidation';
 import {
   BotTypesEnum,
   OrderSizeTypeEnum,
+  StrategyEnum,
 } from '@/types';
 import type {
   BotFormData,
@@ -155,7 +160,6 @@ export const StrategySettings: React.FC<StrategySettingsRootProps> = ({
   );
   const orderSizeType = useBotFormSelector('orderSizeType');
   const strategy = useBotFormSelector('strategy');
-  const profitCurrency = useBotFormSelector('profitCurrency');
   const marginType = useBotFormSelector('marginType');
   const riskReductionValue = useBotFormSelector('riskReductionValue');
   const reinvestValue = useBotFormSelector('reinvestValue');
@@ -170,6 +174,10 @@ export const StrategySettings: React.FC<StrategySettingsRootProps> = ({
   // Hedge-DCA legs render this form too, but the engine never refuses on a
   // hedge leg, so the switch would do nothing there.
   const isHedgeContext = useHedgeBotFormOptional() !== undefined;
+  const canTakeBoth =
+    formData.type === BotTypesEnum.dca && !formData.terminal && !isHedgeContext;
+  const takesBoth =
+    canTakeBoth && parseProfitSplit(formData.dca.profitSplitBase) !== undefined;
   const { active: baseFundingActive } = useBaseFundingState();
   const futures = useBotFormSelector('futures');
   // Estimated liquidation price for the ladder this form describes. Null for
@@ -307,20 +315,16 @@ export const StrategySettings: React.FC<StrategySettingsRootProps> = ({
         {!futures && (
           <SettingsRow
             name="Profit Currency"
-            tooltip="Choose quote currency if you expect the pair to move sideways or down and you want to make profit in quote currency. Choose the base currency if you expect the pair to move sideways or up and you want to make profit in base currency."
+            tooltip={profitCurrencyTooltip(canTakeBoth)}
             tooltipURL="/help/profit-in-base-and-quote"
           >
             <div className="space-y-xs">
-              <TerminalButtonStack
-                value={profitCurrency}
-                onValueChange={(value) =>
-                  updateFormData('profitCurrency', value as 'base' | 'quote')
-                }
-                options={[
-                  { value: 'base', label: displayBaseAsset },
-                  { value: 'quote', label: displayQuoteAsset },
-                ]}
-                className="w-full"
+              <ProfitCurrencyField
+                formData={formData}
+                updateFormData={updateFormData}
+                baseAsset={displayBaseAsset}
+                quoteAsset={displayQuoteAsset}
+                allowBoth={canTakeBoth}
                 disabled={profitCurrencyDisabled}
               />
               {profitCurrencyNotice && (
@@ -960,6 +964,12 @@ export const StrategySettings: React.FC<StrategySettingsRootProps> = ({
                 />
               )}
             </div>
+          )}
+          {useReinvest && takesBoth && (
+            <SettingsAlert
+              variant="info"
+              title={`Only the ${strategy === StrategyEnum.short ? displayBaseAsset : displayQuoteAsset} share is reinvested`}
+            />
           )}
           {reinvestDisabledReason && (
             <SettingsAlert
