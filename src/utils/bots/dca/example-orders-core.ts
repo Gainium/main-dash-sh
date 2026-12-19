@@ -2567,7 +2567,9 @@ function createGridOrders(
       );
     }
     let gridQty = same ? (side === 'SELL' ? sellQty : buyQty) : qty;
-    const mod = math.remainder(gridQty, symbol.baseAsset.step);
+    // An aligned size has no remainder; the float remainder of an exact
+    // multiple can read as almost a whole step and gain a lot (as the engine).
+    const mod = math.gridRemainder(gridQty, symbol.baseAsset.step);
     if (mod > Number.EPSILON) {
       gridQty = math.round(
         gridQty - mod + symbol.baseAsset.step,

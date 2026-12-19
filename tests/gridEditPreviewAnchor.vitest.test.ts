@@ -9,6 +9,7 @@ import {
   gridEditAnchorPrice,
 } from '@/utils/bots/dca/example-orders-core';
 import { createExampleOrdersStore } from '@/utils/bots/dca/example-orders';
+import { math } from '@/utils/math';
 
 /**
  * Spec 195. On an existing grid bot the engine sizes every level from the
@@ -121,6 +122,33 @@ describe('grid edit preview anchor (spec 195)', () => {
     expect(shape(create)).not.toEqual(
       shape(createGridBotOrders({ initialPrice: START }, ctx()))
     );
+  });
+});
+
+describe('grid preview lot-step alignment (spec 196)', () => {
+  it('§1.1 sells match the engine (20.31), buys stay at 20.32', () => {
+    const orders = createGridBotOrders(undefined, ctx({ gridEditAnchor: ANCHOR }));
+    const sells = orders.filter((o) => o.side === 'SELL');
+    const buys = orders.filter((o) => o.side === 'BUY');
+    expect(sells.length).toBeGreaterThan(0);
+    expect(buys.length).toBeGreaterThan(0);
+    for (const o of sells) expect(o.qty).toBe(20.31);
+    for (const o of buys) expect(o.qty).toBe(20.32);
+  });
+
+  it('§1.2 gridRemainder reads an aligned value as on the grid', () => {
+    // plain remainder misreads it as almost a whole step
+    expect(math.remainder(20.31, 0.01)).toBeGreaterThan(0.009);
+    expect(math.gridRemainder(20.31, 0.01)).toBe(0);
+    expect(math.gridRemainder(20.06, 0.01)).toBe(0);
+    expect(math.gridRemainder(0.118, 0.001)).toBe(0);
+    expect(math.gridRemainder(0.00000491, 1e-8)).toBe(0);
+  });
+
+  it('§1.2 a genuinely off-grid value keeps its remainder', () => {
+    expect(math.gridRemainder(20.315, 0.01)).toBeCloseTo(0.005, 10);
+    expect(math.gridRemainder(0.1179, 0.001)).toBeCloseTo(0.0009, 12);
+    expect(math.gridRemainder(0.291, 0.01)).toBeCloseTo(0.001, 12);
   });
 });
 
