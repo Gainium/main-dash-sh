@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.161.3] - 2026-12-19
+
+### Fixed
+
+- DCA and combo bot order preview no longer shows a base, DCA, take-profit or stop-loss order one lot step larger than the bot places when the size is already a whole number of lot steps
+
 ## [2.161.2] - 2026-12-19
 
 ### Fixed
