@@ -182,6 +182,15 @@ const deriveMetrics = (bot?: GridBot) => {
   };
 };
 
+/**
+ * The order status the grid page asks the backend for. getBotOrders knows
+ * only NEW (open and partially filled) and FILLED; any other value is
+ * answered with filled orders.
+ */
+export const gridOrdersQueryStatus = (
+  view: GridPageState['preferences']['ordersView']
+): 'NEW' | 'FILLED' => (view === 'completed' ? 'FILLED' : 'NEW');
+
 const deriveOrdersState = (
   orders: BotOrder[],
   total: number,
@@ -291,7 +300,7 @@ export const useGridPage = (options: GridPageOptions = {}): GridPageApi => {
   const botQuery = useGraphQL<GridBot>('getBot', botQueryInput);
 
   const ordersResult = useBotOrders(options.botId ?? '', botType, {
-    status: preferences.ordersView === 'completed' ? 'completed' : 'open',
+    status: gridOrdersQueryStatus(preferences.ordersView),
   });
 
   const transactionsResult = useBotTransactions(options.botId ?? '');

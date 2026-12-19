@@ -46,7 +46,7 @@ import {
   computeLadderLiquidation,
   type LiquidationParams,
 } from '@/utils/bots/dca/liquidation';
-import { mergeLiveOrderLines } from './liveOrderOverlay';
+import { mergeLiveOrderLines, toLiveOrderLines } from './liveOrderOverlay';
 
 const DEFAULT_SYMBOL = 'BTCUSDT';
 const DEFAULT_EXCHANGE = 'binance';
@@ -591,28 +591,13 @@ const BotChart: React.FC<BotChartProps> = ({
       ? s.orders.new[liveOrdersBotId]
       : undefined
   );
-  const liveOrderLines: ChartOrderLine[] = useMemo(() => {
-    if (!liveOpenOrdersRecord) return EMPTY_CHART_ORDER_LINES;
-    const lines: ChartOrderLine[] = [];
-    for (const order of Object.values(liveOpenOrdersRecord)) {
-      const price = parseFloat(String(order.price));
-      const qty = parseFloat(String(order.origQty));
-      const side = String(order.side).toLowerCase();
-      if (!Number.isFinite(price) || price <= 0 || !Number.isFinite(qty)) {
-        continue;
-      }
-      lines.push({
-        price,
-        side,
-        qty,
-        label: side === 'buy' ? 'Buy' : 'Sell',
-        noLabel: false,
-        isDraggable: false,
-        lineStyle: 'solid',
-      });
-    }
-    return lines;
-  }, [liveOpenOrdersRecord]);
+  const liveOrderLines: ChartOrderLine[] = useMemo(
+    () =>
+      liveOpenOrdersRecord
+        ? toLiveOrderLines(liveOpenOrdersRecord)
+        : EMPTY_CHART_ORDER_LINES,
+    [liveOpenOrdersRecord]
+  );
 
   const contextAvgPriceLines =
     gridPageContext?.state.overlays.avgPrice.lines ?? EMPTY_AVG_PRICE_LINES;

@@ -234,11 +234,28 @@ export function useBotOrders(
     ) {
       // Use a debounce timeout to prevent rapid updates
       const timeoutId = setTimeout(() => {
-        // Determine order type based on status
-        const orderType = input.status === 'FILLED' ? 'filled' : 'new';
+        // File each order by its own status, not by the status that was
+        // asked for: the backend answers every status other than NEW with
+        // FILLED orders, and the `new` bucket is drawn as live chart lines.
+        const filledOrders = intermediateOrders.filter(
+          (o) => o.status === 'FILLED'
+        );
+        const openOrders = intermediateOrders.filter(
+          (o) => o.status !== 'FILLED'
+        );
 
         const store = useOrderStore.getState();
-        store.updateOrders(botId, intermediateOrders, orderType);
+        if (filledOrders.length) {
+          store.updateOrders(botId, filledOrders, 'filled');
+          // A fill stored as open by an older session would otherwise stay
+          // drawn as a live order.
+          for (const o of filledOrders) {
+            store.removeOrder(botId, o.clientOrderId, 'new');
+          }
+        }
+        if (openOrders.length || isOpenOrderList) {
+          store.updateOrders(botId, openOrders, 'new');
+        }
         // Open orders are otherwise only removed by socket events, so one
         // this page missed (a trailing grid move, a fill while the socket was
         // down) stayed listed until a full reload. A complete, freshly
