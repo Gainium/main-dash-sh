@@ -9,7 +9,8 @@
  * flips in lock-step with the backend at rollout.
  */
 export function isColdStoreArchiveUx(): boolean {
-  const v = import.meta.env['VITE_COLD_STORE_ENABLED'] as string | undefined;
+  // `env` is undefined outside Vite (the Node unit runner), as in config/mode.ts.
+  const v = import.meta.env?.['VITE_COLD_STORE_ENABLED'] as string | undefined;
   return v === 'true' || v === '1';
 }
 

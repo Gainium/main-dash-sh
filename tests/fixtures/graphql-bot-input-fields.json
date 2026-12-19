@@ -3,13 +3,13 @@
   "source": {
     "repo": "main-app",
     "path": "core/src/graphql/schema.ts",
-    "commit": "54e8d9cbf491967589918e3b1eeab60d81402281",
-    "commitShort": "54e8d9c"
+    "commit": "0c4b6d143be311df0dccebab03affc8ebaeaa910",
+    "commitShort": "0c4b6d14"
   },
   "inputs": {
     "changeDCABotInput": {
       "mutation": "changeDCABot",
-      "fieldCount": 181,
+      "fieldCount": 182,
       "fields": [
         "activeOrdersCount",
         "adaptiveClose",
@@ -110,6 +110,7 @@
         "ordersCount",
         "pair",
         "pairPrioritization",
+        "pairSource",
         "profitCurrency",
         "quoteAsset",
         "reduceToAvailableBalance",
@@ -196,7 +197,7 @@
     },
     "changeComboBotInput": {
       "mutation": "changeComboBot",
-      "fieldCount": 187,
+      "fieldCount": 188,
       "fields": [
         "activeOrdersCount",
         "adaptiveClose",
@@ -303,6 +304,7 @@
         "ordersCount",
         "pair",
         "pairPrioritization",
+        "pairSource",
         "profitCurrency",
         "quoteAsset",
         "reinvestValue",
@@ -389,7 +391,7 @@
     },
     "changeBotInput": {
       "mutation": "changeBot",
-      "fieldCount": 42,
+      "fieldCount": 46,
       "fields": [
         "budget",
         "buyAmount",
@@ -430,6 +432,10 @@
         "tpSlCondition",
         "tpSlLimit",
         "tpTopPrice",
+        "trailingDown",
+        "trailingDownLimit",
+        "trailingUp",
+        "trailingUpLimit",
         "useOrderInAdvance",
         "useStartPrice",
         "vars"
@@ -437,7 +443,7 @@
     },
     "createDCABotInput": {
       "mutation": "createDCABot",
-      "fieldCount": 192,
+      "fieldCount": 193,
       "fields": [
         "activeOrdersCount",
         "adaptiveClose",
@@ -543,6 +549,7 @@
         "ordersCount",
         "pair",
         "pairPrioritization",
+        "pairSource",
         "profitCurrency",
         "quoteAsset",
         "reduceToAvailableBalance",
@@ -635,7 +642,7 @@
     },
     "createComboBotInput": {
       "mutation": "createComboBot",
-      "fieldCount": 186,
+      "fieldCount": 187,
       "fields": [
         "activeOrdersCount",
         "adaptiveClose",
@@ -740,6 +747,7 @@
         "ordersCount",
         "pair",
         "pairPrioritization",
+        "pairSource",
         "profitCurrency",
         "quoteAsset",
         "reinvestValue",
