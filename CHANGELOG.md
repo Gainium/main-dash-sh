@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.162.0] - 2026-12-19
+
+### Added
+
+- DCA bots on spot: Profit Currency has a third option, Both. Choose how much of each deal's profit to keep in the coin; the rest is taken in the quote currency, with one take profit order. The form estimates both amounts and warns when the order is too small to split. Also available when editing an open deal
+
+### Fixed
+
+- Closed deal details: small profit amounts are shown in normal digits instead of scientific notation
+- Take profit: the dollar amount next to "Expected average profit" is now based on the size of the base order, or of the open deal when editing one. It was always the profit on a single coin. When the size isn't known, only the percentage is shown
+- Deal editor: "Expected average profit" no longer counts take profit targets the deal has already reached
+
 ## [2.161.4] - 2026-12-19
 
 ### Fixed
