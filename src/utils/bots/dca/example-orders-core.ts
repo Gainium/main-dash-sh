@@ -677,7 +677,9 @@ export async function createDCAOrders(
         );
       }
     }
-    const mod = baseOrder.qty % (symbol?.baseAsset.step ?? 0);
+    const mod = symbol
+      ? math.gridRemainder(baseOrder.qty, symbol.baseAsset.step)
+      : 0;
     if (mod > Number.EPSILON && symbol) {
       baseOrder.qty = math.round(
         baseOrder.qty - mod + symbol.baseAsset.step,
@@ -775,7 +777,7 @@ export async function createDCAOrders(
             );
           }
 
-          const modQty = math.remainder(qty, symbol.baseAsset.step);
+          const modQty = math.gridRemainder(qty, symbol.baseAsset.step);
           if (modQty !== 0) {
             qty = math.round(
               qty - modQty + symbol.baseAsset.step,
@@ -1110,7 +1112,7 @@ export async function createDCAOrders(
             );
           }
         }
-        const modQty = qty % symbol.baseAsset.step;
+        const modQty = math.gridRemainder(qty, symbol.baseAsset.step);
         if (modQty !== 0) {
           qty = math.round(
             qty - modQty + symbol.baseAsset.step,
@@ -1353,7 +1355,7 @@ export async function createDCAOrders(
             );
           }
 
-          const modQty = math.remainder(qty, symbol.baseAsset.step);
+          const modQty = math.gridRemainder(qty, symbol.baseAsset.step);
           if (modQty !== 0) {
             qty = math.round(
               qty - modQty + symbol.baseAsset.step,
@@ -1625,7 +1627,9 @@ export async function createComboOrders(
         );
       }
     }
-    const mod = baseOrder.qty % (symbol?.baseAsset.step ?? 0);
+    const mod = symbol
+      ? math.gridRemainder(baseOrder.qty, symbol.baseAsset.step)
+      : 0;
     if (mod > Number.EPSILON && symbol) {
       baseOrder.qty = math.round(
         baseOrder.qty - mod + symbol.baseAsset.step,
@@ -1936,7 +1940,7 @@ export async function createComboOrders(
             );
           }
         }
-        const modQty = math.remainder(qty, symbol.baseAsset.step);
+        const modQty = math.gridRemainder(qty, symbol.baseAsset.step);
         if (modQty !== 0) {
           qty = math.round(
             qty - modQty + symbol.baseAsset.step,
