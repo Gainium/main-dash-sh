@@ -23,6 +23,12 @@ import { registerLicenseProvider } from './lib/license';
 import { useShLicense } from './lib/license/impl/sh';
 import { initThemeManager } from './lib/themeManager';
 import { registerCoinLists } from './components/coin-lists/registerCoinLists';
+import { NotificationChannelCards } from './components/settings/selfHostedNotifications/NotificationChannelCards';
+import {
+  NotificationCells,
+  NotificationHeaders,
+} from './components/settings/selfHostedNotifications/NotificationColumns';
+import { registerSlot } from './lib/extensions';
 import { registerSignalBots } from './features/bots/bot-types/signal/registerSignalBots';
 import { migrateThemeFromDashboardStore } from './utils/migrationUtils';
 
@@ -60,6 +66,11 @@ registerEntitlementsProvider(useShEntitlements);
 // Signal Bots (spec 347): sidebar entries, ungated on self-hosted.
 registerSignalBots();
 registerCoinLists();
+
+// Telegram and email alerts. Cloud fills the same slots with its own.
+registerSlot('settings.notificationChannels.panel', NotificationChannelCards);
+registerSlot('settings.notificationChannels.header', NotificationHeaders);
+registerSlot('settings.notificationChannels.cell', NotificationCells);
 
 // Register the auth provider with a pass-through env wrapper (no
 // Google OAuth) and capabilities flagged for first-install
