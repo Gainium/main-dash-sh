@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.163.0] - 2026-12-19
+
+### Added
+
+- Notification Preferences on self-hosted: connect your own Telegram bot or SMTP server, send a test message, and choose which events each one gets
+
 ## [2.162.0] - 2026-12-19
 
 ### Added
