@@ -97,6 +97,7 @@ import { NumberInput } from '@/components/ui/number-input';
 import { TerminalButtonStack } from '@/components/ui/terminal-button-stack';
 import SettingsRow from '@/components/widgets/shared/SettingsRow';
 import { unitAdornment } from '@/features/bots/shared/utils/unit-adornment';
+import { dealPositionCost } from '@/utils/bots/dca/expected-profit';
 import { dealSettingsDiffFromBot } from '@/components/deals/dealSettingsDiffFromBot';
 
 interface DealEditDrawerProps {
@@ -421,6 +422,10 @@ export const DealEditDrawerInner: React.FC<DealEditDrawerProps> = React.memo(
     const handleDrawerClose = useCallback(() => {
       handleDrawerOpenChange(false);
     }, [handleDrawerOpenChange]);
+    const dealCost = useMemo(
+      () => (trade?.length === 1 ? dealPositionCost(trade[0]) : undefined),
+      [trade]
+    );
     const sectionToggleMap: Record<string, string> = useMemo(
       () => ({
         dca: 'useDca',
@@ -455,7 +460,8 @@ export const DealEditDrawerInner: React.FC<DealEditDrawerProps> = React.memo(
           id: 'take-profit',
           label: 'Take Profit',
           icon: TrendingUp,
-          Component: TakeProfitSettings,
+          // Rendered inline below: it needs the deal's size.
+          Component: () => null,
           description: 'Take profit settings and targets',
           tooltipText: 'Configure take profit parameters',
           tooltipUrl: '/help/multiple-take-profit-targets',
@@ -1005,6 +1011,8 @@ export const DealEditDrawerInner: React.FC<DealEditDrawerProps> = React.memo(
                     {!isSectionCollapsed(descriptor.id) &&
                       (descriptor.id === 'strategy' ? (
                         strategyContent
+                      ) : descriptor.id === 'take-profit' ? (
+                        <TakeProfitSettings dealCost={dealCost} />
                       ) : (
                         <SectionComponent {...componentProps} />
                       ))}
@@ -1027,6 +1035,7 @@ export const DealEditDrawerInner: React.FC<DealEditDrawerProps> = React.memo(
         toggleSectionCollapsed,
         useRiskReward,
         strategyContent,
+        dealCost,
       ]
     );
 

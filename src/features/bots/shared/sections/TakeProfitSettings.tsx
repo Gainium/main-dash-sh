@@ -120,6 +120,7 @@ import {
     resolveVariableBindingEffects,
     type FormUpdateInstruction,
 } from '@/utils/bots/dca/take-profit-behaviours';
+import { baseOrderUsd } from '@/utils/bots/dca/expected-profit';
 import { useHedgeBotFormOptional } from '@/contexts/bots/form/HedgeBotFormProvider';
 import {
     buildIndicatorConfig,
@@ -317,7 +318,17 @@ const ComboTpValuePreview: React.FC<{
   );
 };
 
-export const TakeProfitSettings: React.FC = () => {
+export interface TakeProfitSettingsProps {
+  /**
+   * Deal editor only: what the open deal holds at its average price, in the
+   * quote asset. Left out when several deals are edited at once.
+   */
+  dealCost?: number | undefined;
+}
+
+export const TakeProfitSettings: React.FC<TakeProfitSettingsProps> = ({
+  dealCost,
+}) => {
   const mode = useBotFormMode();
   // `errors` is rewritten only by the debounced validation pass, not by the
   // synchronous keystroke, so this narrow subscription doesn't re-render the
@@ -364,6 +375,8 @@ export const TakeProfitSettings: React.FC = () => {
   const tpLeverage = useBotFormSelector('leverage');
   const tpMarginType = useBotFormSelector('marginType');
   const tpCoinm = useBotFormSelector('coinm');
+  const baseOrderSize = useBotFormSelector('baseOrderSize');
+  const orderSizeType = useBotFormSelector('orderSizeType');
   const comboTpBase = useBotFormSelector('comboTpBase');
   const terminalDealType = useBotFormSelector('terminalDealType');
   const fixedTpPrice = useBotFormSelector('fixedTpPrice');
@@ -1397,15 +1410,53 @@ export const TakeProfitSettings: React.FC = () => {
         useTp: useTp,
         useMultipleTpTargets: !!useMultiTp,
         tpPerc: tpPerc,
-        multiTargets,
+        // Targets already taken are no longer part of what the deal holds.
+        multiTargets: multiTargets.filter((t) => !filledTargetIds.has(t.uuid)),
       }),
-    [tpPerc, useMultiTp, useTp, multiTargets]
+    [tpPerc, useMultiTp, useTp, multiTargets, filledTargetIds]
   );
 
   const expectedAverageProfit = useMemo(
     () => (Math.round(expectedAverageProfitValue * 100) / 100).toFixed(2),
     [expectedAverageProfitValue]
   );
+
+  // Undefined when the size isn't known; the line then shows the percent alone.
+  const expectedProfitUsd = useMemo(() => {
+    // The rate falls back to USDT without a pair, which would be a guess.
+    const usdRate = tradingContext.quoteAsset
+      ? tradingContext.usdPrice
+      : undefined;
+    let sizeUsd: number | undefined;
+    if (isDealEdit) {
+      sizeUsd = (dealCost ?? 0) * (usdRate ?? 0);
+    } else if (!useRiskReward) {
+      // Risk/reward sizes the order from the stop, not from this field.
+      sizeUsd = baseOrderUsd({
+        baseOrderSize,
+        orderSizeType,
+        price: tradingContext.latestPrice,
+        usdRate,
+        coinm: tpCoinm,
+        contractSize: tradingContext.quoteMinAmount,
+        multiplePairs: tradingContext.selectedPairs.length > 1,
+      });
+    }
+    return sizeUsd ? (sizeUsd * expectedAverageProfitValue) / 100 : undefined;
+  }, [
+    baseOrderSize,
+    dealCost,
+    expectedAverageProfitValue,
+    isDealEdit,
+    orderSizeType,
+    tpCoinm,
+    tradingContext.latestPrice,
+    tradingContext.quoteAsset,
+    tradingContext.quoteMinAmount,
+    tradingContext.selectedPairs.length,
+    tradingContext.usdPrice,
+    useRiskReward,
+  ]);
 
   useEffect(() => {
     // Always ensure at least one target exists when TP is enabled and condition is TP
@@ -3279,23 +3330,19 @@ export const TakeProfitSettings: React.FC = () => {
                         <div className="flex flex-wrap items-center justify-between gap-xs text-sm">
                           <div className="flex items-center gap-1">
                             Expected average profit
-                            <Tooltip tooltip="Weighted by each target's allocation to estimate the blended profit if all targets trigger.">
+                            <Tooltip
+                              tooltip={`Weighted by each target's allocation to estimate the blended profit if all targets trigger. The dollar amount is for ${isDealEdit ? "the deal's current size" : 'the base order'}, before fees.`}
+                            >
                               <InfoIcon className="h-3.5 w-3.5 text-muted-foreground" />
                             </Tooltip>
                           </div>
                           <div className="text-sm font-medium">
                             {expectedAverageProfit}%
-                            {typeof tradingContext.latestPrice === 'number' &&
-                              tradingContext.latestPrice > 0 && (
-                                <span className="ml-2 text-xs text-muted-foreground">
-                                  ≈ $
-                                  {(
-                                    (tradingContext.latestPrice *
-                                      expectedAverageProfitValue) /
-                                    100
-                                  ).toFixed(2)}
-                                </span>
-                              )}
+                            {expectedProfitUsd !== undefined && (
+                              <span className="ml-2 text-xs text-muted-foreground">
+                                ≈ ${expectedProfitUsd.toFixed(2)}
+                              </span>
+                            )}
                           </div>
                         </div>
                       </div>
