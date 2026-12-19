@@ -71,7 +71,7 @@ describe('useObservedWidth', () => {
     const live = observers.find((o) => o.nodes.includes(current));
     expect(live).toBeDefined();
     act(() => {
-      live!.cb(
+      live?.cb(
         [{ contentRect: { width: 400 } } as ResizeObserverEntry],
         {} as ResizeObserver
       );

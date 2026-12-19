@@ -1,7 +1,6 @@
 // Header controls of the deal details view: ‹ 3 / 14 › and the pair name as a
 // list of the same deals. State lives in useDealNavigation.
-import type React from 'react';
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { ChevronDown, ChevronLeft, ChevronRight, Loader2 } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import { Button } from '@/components/ui/button';
@@ -183,7 +182,7 @@ export function DealNavTitle({
 }: {
   nav: DealNavigation<DealNavTrade> | null;
   privacyMode: boolean;
-  children: React.ReactNode;
+  children: ReactNode;
 }) {
   if (!nav) return <>{children}</>;
   return (

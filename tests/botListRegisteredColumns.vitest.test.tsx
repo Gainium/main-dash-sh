@@ -29,7 +29,7 @@ describe('registered bot list columns', () => {
     );
     const col = result.current.find((c) => c.id === 'testCol');
     expect(col).toBeDefined();
-    const meta = col!.meta as {
+    const meta = col?.meta as {
       filterType: string;
       getFilterValue: (row: unknown) => string;
     };

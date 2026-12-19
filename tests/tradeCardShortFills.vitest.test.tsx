@@ -24,8 +24,9 @@
  * the position.
  *
  * The assertion is on the data recharts is handed, because that is what decides
- * whether a dot is drawn: `fillMarker` non-null on the candle at/after each
- * fill. A long deal is checked alongside so the direction split cannot regress
+ * whether a dot is drawn: since the card moved to candles, one marker row per
+ * fill group, on the fill's own side (`sellMarker` for a short's entries). A
+ * long deal is checked alongside so the direction split cannot regress
  * the case that already worked.
  */
 import { beforeAll, describe, expect, it, vi } from 'vitest';
@@ -35,19 +36,14 @@ import { QueryClientProvider, QueryClient } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { ExchangeDataProvider } from '@/contexts/ExchangeDataContext';
 
-// ---------------------------------------------------------------------------
-// recharts: capture the `data` the chart actually receives, render nothing.
-// ResponsiveContainer has no size in jsdom, so a real render would draw no
-// dots regardless of the fix — the data prop is the honest observation point.
-// ---------------------------------------------------------------------------
-// OBSERVATION POINT — `withAxisIndex`, the last call inside the card's
-// `chartData` useMemo, so its argument IS the row set the chart is handed.
+// OBSERVATION POINT — `buildDealChartRows`, which the card calls inside its
+// `chartData` useMemo, so its return value IS the row set the chart is handed.
 //
-// Why not mock `recharts` and read the ComposedChart `data` prop: mocking a
-// node_modules package does not take effect in this project's vitest setup (the
-// factory registers but the real module still loads), and real recharts renders
-// NOTHING in jsdom because ResponsiveContainer measures 0x0. Both routes give a
-// silent empty capture. Mocking a first-party source module works reliably here.
+// Why not read the ComposedChart `data` prop: mocking a node_modules package
+// does not take effect in this project's vitest setup (the factory registers
+// but the real module still loads), and real recharts renders NOTHING in jsdom
+// because ResponsiveContainer measures 0x0. Both routes give a silent empty
+// capture. Mocking a first-party source module works reliably here.
 //
 // `vi.hoisted` because vi.mock factories are hoisted above the imports — a
 // factory closing over a plain top-level `const` hits it in the TDZ.
@@ -55,14 +51,17 @@ const captured = vi.hoisted(() => ({
   rows: null as Array<Record<string, unknown>> | null,
 }));
 
-vi.mock('../src/lib/charts/axisIndex', async (importOriginal) => {
+vi.mock('../src/utils/trades/dealChartSeries', async (importOriginal) => {
   const actual = (await importOriginal()) as Record<string, unknown>;
-  const real = actual.withAxisIndex as (r: unknown[]) => unknown[];
+  const real = actual.buildDealChartRows as (
+    args: unknown
+  ) => Array<Record<string, unknown>>;
   return {
     ...actual,
-    withAxisIndex: (rows: Array<Record<string, unknown>>) => {
+    buildDealChartRows: (args: unknown) => {
+      const rows = real(args);
       captured.rows = rows;
-      return real(rows);
+      return rows;
     },
   };
 });
@@ -132,7 +131,15 @@ const PRICE_SERIES = (() => {
 })();
 
 vi.mock('../src/hooks/useDealPriceHistory', () => ({
-  useDealPriceHistory: () => ({ priceData: PRICE_SERIES, isLoading: false }),
+  useDealPriceHistory: () => ({
+    priceData: PRICE_SERIES,
+    isLoading: false,
+    windowStart: PRICE_SERIES[0].ts,
+    windowEnd: PRICE_SERIES[PRICE_SERIES.length - 1].ts,
+    intervalMs: STEP,
+    zoomLevels: 1,
+    windowLabel: 'All',
+  }),
 }));
 
 // `useDealActions` is left REAL — its mutations are inert without a click, and
@@ -229,20 +236,25 @@ async function renderCard(long: boolean) {
   return captured.rows;
 }
 
-const markerCount = (data: Array<Record<string, unknown>> | null) =>
-  (data ?? []).filter((p) => p.fillMarker != null).length;
+// Marker rows of one side: a fill group drawn at its own time and price.
+const markerCount = (
+  data: Array<Record<string, unknown>> | null,
+  side: 'buyMarker' | 'sellMarker'
+) => (data ?? []).filter((p) => p[side] != null).length;
 
 describe('bug #553 — deal card sparkline marks averaging fills on shorts', () => {
   it('a SHORT deal whose 3 averaging fills are SELLs gets 3 fill markers', async () => {
     const data = await renderCard(false);
     expect(data, 'the chart received no data at all').not.toBeNull();
-    // One marker per fill. Before the fix this was 0 — the reported symptom.
-    expect(markerCount(data)).toBe(3);
+    // One SELL marker per fill. Before the fix this was 0 — the reported symptom.
+    expect(markerCount(data, 'sellMarker')).toBe(3);
+    expect(markerCount(data, 'buyMarker')).toBe(0);
   });
 
   it('a LONG deal still gets its 3 fill markers (no regression)', async () => {
     const data = await renderCard(true);
     expect(data).not.toBeNull();
-    expect(markerCount(data)).toBe(3);
+    expect(markerCount(data, 'buyMarker')).toBe(3);
+    expect(markerCount(data, 'sellMarker')).toBe(0);
   });
 });

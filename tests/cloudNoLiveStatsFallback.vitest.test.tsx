@@ -214,7 +214,7 @@ describe.each(KINDS)('%s bot', (_name, combo, make) => {
     expect(tradingListBotMetrics(bot, PRICED as never, combo ? 'combo' : 'dca').unPnl).toBeGreaterThan(0);
     const noUsd = make({
       usage: { current: { base: 1, quote: 0 }, max: { base: 2, quote: 0 } },
-      settings: { ...(bot as any).settings, futures: false, strategy: 'SHORT' },
+      settings: { ...(bot as { settings?: object }).settings, futures: false, strategy: 'SHORT' },
     });
     expect(tradingListBotValueUsd(noUsd)).toBeUndefined();
 
@@ -274,7 +274,7 @@ describe('table totals', () => {
 describe('hedge bots', () => {
   const hedge = (isCombo: boolean, shortOver = {}) => {
     const make = isCombo ? comboBot : makeBot;
-    const short = make(shortOver) as any;
+    const short = make(shortOver) as { settings?: object };
     return {
       _id: 'h',
       bots: [

@@ -16,6 +16,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 (globalThis as any).ResizeObserver ??= class {
@@ -100,7 +101,12 @@ beforeEach(() => {
   document.body.appendChild(container);
   act(() => {
     root = createRoot(container);
-    root.render(<GridRangeSettings />);
+    // The range section renders the Trailing card, whose beta gate reads a query.
+    root.render(
+      <QueryClientProvider client={new QueryClient()}>
+        <GridRangeSettings />
+      </QueryClientProvider>
+    );
   });
 });
 

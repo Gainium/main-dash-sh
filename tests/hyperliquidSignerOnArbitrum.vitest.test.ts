@@ -60,7 +60,7 @@ describe('signerOnArbitrum', () => {
     const wallet = fakeWallet('0x1');
     const signer = await signerOnArbitrum(wallet);
     expect(wallet.calls).toContain('wallet_switchEthereumChain');
-    expect(Number((await signer.provider!.getNetwork()).chainId)).toBe(42161);
+    expect(Number((await signer.provider?.getNetwork())?.chainId)).toBe(42161);
     expect((await signer.getAddress()).toLowerCase()).toBe(ACCOUNT);
   });
 
@@ -68,14 +68,14 @@ describe('signerOnArbitrum', () => {
     const wallet = fakeWallet('0xa4b1');
     const signer = await signerOnArbitrum(wallet);
     expect(wallet.calls).not.toContain('wallet_switchEthereumChain');
-    expect(Number((await signer.provider!.getNetwork()).chainId)).toBe(42161);
+    expect(Number((await signer.provider?.getNetwork())?.chainId)).toBe(42161);
   });
 
   test('wallet without Arbitrum (4902): adds the chain, then signs on it', async () => {
     const wallet = fakeWallet('0x1', { unknownChain: true });
     const signer = await signerOnArbitrum(wallet);
     expect(wallet.calls).toContain('wallet_addEthereumChain');
-    expect(Number((await signer.provider!.getNetwork()).chainId)).toBe(42161);
+    expect(Number((await signer.provider?.getNetwork())?.chainId)).toBe(42161);
   });
 
   test('a refused switch is surfaced, not swallowed', async () => {
