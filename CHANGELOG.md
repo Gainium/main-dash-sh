@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.161.1] - 2026-12-19
+
+### Fixed
+
+- Grid bot chart no longer draws filled orders as live Buy/Sell lines stacked on each level; only orders still open on the exchange are shown.
+
 ## [2.161.0] - 2026-12-18
 
 ### Added
