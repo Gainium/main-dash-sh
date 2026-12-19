@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.161.2] - 2026-12-19
+
+### Fixed
+
+- Grid bot preview no longer rounds an order size that is already a whole number of lot steps up by one step, so it shows the same size the bot places
+
 ## [2.161.1] - 2026-12-19
 
 ### Fixed
