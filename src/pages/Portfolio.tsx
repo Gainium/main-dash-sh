@@ -21,6 +21,7 @@ import { Button } from '../components/ui/button';
 import { useTransformedExchangesFromContext } from '../contexts/ExchangeDataContext';
 import { PortfolioProvider } from '../contexts/PortfolioContext';
 import { useExchangeActions } from '../hooks/useExchangeActions';
+import { usePanelOffset } from '../hooks/usePanelOffset';
 import { logger } from '../lib/loggerInstance';
 import { useExchangesStore } from '../stores/exchangesStore';
 import { type ExchangeInUser } from '../types/exchange.types';
@@ -28,6 +29,7 @@ import { type ExchangeInUser } from '../types/exchange.types';
 const Portfolio: React.FC = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const accountsPanelRef = usePanelOffset();
   const { exchanges, isLoading: exchangesLoading } =
     useTransformedExchangesFromContext();
   const initialLoaded = useExchangesStore((s) => s.initialLoaded);
@@ -155,7 +157,10 @@ const Portfolio: React.FC = () => {
         <WidgetContainer layout="grid" columns={{ xs: 1, sm: 1, md: 1, lg: 4 }}>
           {/* Mobile-First Layout: Accounts Panel */}
           <div className="lg:col-span-1 order-1 lg:order-1">
-            <div className="lg:sticky lg:top-2 lg:h-[calc(100vh-6rem)] lg:overflow-y-auto">
+            <div
+              ref={accountsPanelRef}
+              className="lg:sticky lg:top-[var(--navbar-offset,1px)] lg:h-[calc(100vh-max(var(--panel-offset,0px),var(--navbar-offset,1px))-1px)]"
+            >
               <ExchangeErrorBoundary
                 fallbackTitle="Accounts Panel Error"
                 fallbackMessage="There was an error loading your exchange accounts."

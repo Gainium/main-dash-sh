@@ -1,24 +1,66 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
-import { isReadOnly } from '@/lib/demoMode';
-import { Check, Edit, Plus, RotateCcw, Settings, Trash2 } from 'lucide-react';
-import React from 'react';
-import { usePortfolioContext } from '../../hooks/usePortfolioContext';
-import { useReportingCurrency } from '@/hooks/useReportingCurrency';
-import { useUIStore } from '../../stores/uiStore';
-import { Button } from '../ui/button';
-import Widget from '../ui/widget';
-import ExchangeIcon from '../widgets/shared/ExchangeIcon';
-import { RotationChip } from '../ui/chip/RotationChip';
-import { HyperliquidAgentChip } from '../ui/chip/HyperliquidAgentChip';
+import { isReadOnly } from "@/lib/demoMode";
+import { cn } from "@/lib/utils";
+import {
+  Check,
+  ChevronDown,
+  Edit,
+  MoreVertical,
+  Plus,
+  RotateCcw,
+  Trash2,
+} from "lucide-react";
+import React from "react";
+import { usePortfolioContext } from "../../hooks/usePortfolioContext";
+import { useReportingCurrency } from "@/hooks/useReportingCurrency";
+import { useUIStore } from "../../stores/uiStore";
+import { Button } from "../ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "../ui/dropdown-menu";
+import { Tooltip } from "../ui/tooltip";
+import Widget from "../ui/widget";
+import ExchangeIcon from "../widgets/shared/ExchangeIcon";
+import { RotationChip } from "../ui/chip/RotationChip";
+import { HyperliquidAgentChip } from "../ui/chip/HyperliquidAgentChip";
 import {
   unifiedAccountName as groupName,
   unifiedLegName as legName,
-} from '@/utils/exchangeUtils';
+} from "@/utils/exchangeUtils";
+import { builderFeeLow } from "@/utils/hyperliquidBuilderFee";
+import {
+  agentInfoOf,
+  agentRenewal,
+  agentVenueOf,
+} from "@/utils/hyperliquidRenewal";
+import { useExchangesStore } from "@/stores/exchangesStore";
 
-import { useTransformedExchangesFromContext } from '@/contexts/ExchangeDataContext';
-import { useFuturesSummary } from './futures/useFuturesSummary';
-import type { ExchangeInUser } from '../../types/exchange.types';
-import type { UIExchange } from '@/hooks/useTransformedExchanges';
+import { useTransformedExchangesFromContext } from "@/contexts/ExchangeDataContext";
+import { useFuturesSummary } from "./futures/useFuturesSummary";
+import type { ExchangeInUser } from "../../types/exchange.types";
+import type { UIExchange } from "@/hooks/useTransformedExchanges";
+
+/** Same conditions under which `HyperliquidAgentChip` shows a warning. */
+const agentNeedsAttention = (exchange: ExchangeInUser | undefined): boolean =>
+  !!exchange &&
+  !!agentVenueOf(exchange.provider) &&
+  (agentRenewal(agentInfoOf(exchange), Date.now()).status !== "ok" ||
+    builderFeeLow(exchange));
+
+/** Accounts shown before "Show more" where the panel stacks above the page. */
+const STACKED_LIMIT = 5;
+
+const toExchangeInUser = (exchange: UIExchange): ExchangeInUser => ({
+  uuid: exchange.id,
+  name: exchange.name,
+  provider: exchange.provider as ExchangeInUser["provider"],
+  key: exchange.key || "",
+  secret: "",
+  status: exchange.status,
+  balance: exchange.balance,
+});
 
 interface AccountsPanelProps {
   settingsDialog: {
@@ -82,11 +124,12 @@ export const AccountsPanel: React.FC<AccountsPanelProps> = ({
 
   // Get privacy mode state and check if in demo mode
   const privacyMode = useUIStore((s) => s.privacyMode);
-  const { currency, toReporting } = useReportingCurrency();
+  const { formatUsd } = useReportingCurrency();
   const readOnly = isReadOnly();
 
   // Use shared exchange data from context
   const { exchanges, isLoading } = useTransformedExchangesFromContext();
+  const rawExchanges = useExchangesStore((s) => s.exchanges);
 
   // Equity for boxes with open futures positions: the shown balance plus the
   // unrealized PnL it leaves out, as on the Overview card.
@@ -94,7 +137,7 @@ export const AccountsPanel: React.FC<AccountsPanelProps> = ({
     ignoreSelection: true,
   });
   const equityFor = (balance: number, ids: string[]): number | null => {
-    const rows = ids.includes('ALL')
+    const rows = ids.includes("ALL")
       ? futuresSummary.rows
       : futuresSummary.rows.filter((r) => ids.includes(r.id));
     if (!rows.some((r) => r.positions > 0)) return null;
@@ -109,9 +152,17 @@ export const AccountsPanel: React.FC<AccountsPanelProps> = ({
   // Track per-exchange loading state for refresh buttons
   const [loadingUuids, setLoadingUuids] = React.useState<string[]>([]);
 
+  // Unified accounts are collapsed until opened.
+  const [openGroups, setOpenGroups] = React.useState<string[]>([]);
+  const toggleGroup = (id: string) =>
+    setOpenGroups((prev) =>
+      prev.includes(id) ? prev.filter((g) => g !== id) : [...prev, id],
+    );
+  const [showAllStacked, setShowAllStacked] = React.useState(false);
+
   const handleExchangeSelect = (exchangeIds: string[]) => {
-    if (exchangeIds.includes('ALL')) {
-      setSelectedExchanges(['ALL']);
+    if (exchangeIds.includes("ALL")) {
+      setSelectedExchanges(["ALL"]);
       return;
     }
 
@@ -119,77 +170,27 @@ export const AccountsPanel: React.FC<AccountsPanelProps> = ({
     if (exchangeIds.every((id) => selectedExchanges.includes(id))) {
       const next = selectedExchanges.filter((e) => !exchangeIds.includes(e));
       if (next.length === 0) {
-        setSelectedExchanges(['ALL']);
+        setSelectedExchanges(["ALL"]);
       } else {
         setSelectedExchanges(next);
       }
     } else {
       const next = selectedExchanges.filter(
-        (e) => e !== 'ALL' && !exchangeIds.includes(e)
+        (e) => e !== "ALL" && !exchangeIds.includes(e),
       );
       setSelectedExchanges([...next, ...exchangeIds]);
     }
   };
 
   // Every Portfolio widget follows this selection, so say so while one is on.
-  const filterIds = selectedExchanges.filter((id) => id !== 'ALL');
-  const isFiltering = filterIds.length > 0;
+  const isFiltering = selectedExchanges.some((id) => id !== "ALL");
 
-  const handleEditExchange = (exchange: any, e: React.MouseEvent) => {
-    e.stopPropagation(); // Prevent exchange selection
-
-    // Convert UIExchange to ExchangeInUser format for editing
-    const exchangeData: ExchangeInUser = {
-      uuid: exchange.id,
-      name: exchange.name,
-      provider: exchange.provider,
-      key: exchange.key || '',
-      secret: '',
-      status: exchange.status,
-      balance: exchange.balance,
-    };
-
-    if (onEditExchange) {
-      onEditExchange(exchangeData);
-    }
-  };
-
-  const handleDeleteExchangeClick = (exchange: any, e: React.MouseEvent) => {
-    e.stopPropagation(); // Prevent exchange selection
-
-    // Convert UIExchange to ExchangeInUser format for deletion
-    const exchangeData: ExchangeInUser = {
-      uuid: exchange.id,
-      name: exchange.name,
-      provider: exchange.provider,
-      key: exchange.key || '',
-      secret: '',
-      status: exchange.status,
-      balance: exchange.balance,
-    };
-
-    handleDeleteExchange(exchangeData);
-  };
-
-  const handleRefreshBalance = async (exchange: any, e: React.MouseEvent) => {
-    e.stopPropagation(); // Prevent exchange selection
-
-    // Convert UIExchange to ExchangeInUser format
-    const exchangeData: ExchangeInUser = {
-      uuid: exchange.id,
-      name: exchange.name,
-      provider: exchange.provider,
-      key: exchange.key || '',
-      secret: '',
-      status: exchange.status,
-      balance: exchange.balance,
-    };
-
+  const handleRefreshBalance = async (exchange: UIExchange) => {
     // Show per-exchange spinner while the refresh is in progress
     setLoadingUuids((prev) => [...prev, exchange.id]);
     try {
       // Call update for that exchange (backend updates all balances but we only show per-exchange spinner)
-      await updateExchangeBalance(exchangeData);
+      await updateExchangeBalance(toExchangeInUser(exchange));
     } finally {
       setLoadingUuids((prev) => prev.filter((u) => u !== exchange.id));
     }
@@ -197,11 +198,11 @@ export const AccountsPanel: React.FC<AccountsPanelProps> = ({
 
   const handleRefreshAll = async () => {
     // Show global loading state (mark all exchanges)
-    setLoadingUuids((prev) => [...prev, 'ALL']);
+    setLoadingUuids((prev) => [...prev, "ALL"]);
     try {
       await updateAllBalances();
     } finally {
-      setLoadingUuids((prev) => prev.filter((u) => u !== 'ALL'));
+      setLoadingUuids((prev) => prev.filter((u) => u !== "ALL"));
     }
   };
 
@@ -221,231 +222,258 @@ export const AccountsPanel: React.FC<AccountsPanelProps> = ({
       .map((head) => ({ head, legs: legsOf.get(head.id) ?? [] }));
   }, [exchanges]);
 
-  const renderRow = (
-    exchange: UIExchange,
-    {
-      selectIds,
-      refreshTarget,
-      showBalance,
-      showActions,
-      leg = false,
-      unified = false,
-      label,
-      keySuffix = '',
-    }: {
-      selectIds: string[];
-      refreshTarget: UIExchange;
-      showBalance: boolean;
-      showActions: boolean;
-      leg?: boolean;
-      unified?: boolean;
-      label?: string;
-      keySuffix?: string;
-    }
-  ) => {
-    const isSelected = selectIds.every((id) => selectedExchanges.includes(id));
-    const equity =
-      showBalance && exchange.balance != null
-        ? equityFor(exchange.balance, selectIds)
-        : null;
-    const isMuted = isFiltering && !isSelected;
+  const renderMenu = (exchange: UIExchange, refreshTarget: UIExchange) => {
+    const refreshing =
+      loadingUuids.includes("ALL") || loadingUuids.includes(refreshTarget.id);
     return (
+      // The menu is a portal, but its clicks still bubble to the row in React.
+      <div className="shrink-0" onClick={(e) => e.stopPropagation()}>
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            aria-label={`Actions for ${exchange.name}`}
+            data-testid="account-menu"
+            className="h-9 w-9 lg:h-7 lg:w-7 p-0 text-muted-foreground hover:bg-muted hover:text-foreground"
+          >
+            {refreshing ? (
+              <RotateCcw className="w-4 h-4 animate-spin" />
+            ) : (
+              <MoreVertical className="w-4 h-4" />
+            )}
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem
+              className="gap-2"
+              disabled={refreshing}
+              onSelect={() => void handleRefreshBalance(refreshTarget)}
+            >
+              <RotateCcw className="w-4 h-4" />
+              Refresh balance
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              className="gap-2"
+              disabled={readOnly}
+              onSelect={() => onEditExchange?.(toExchangeInUser(exchange))}
+            >
+              <Edit className="w-4 h-4" />
+              Edit
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              className="gap-2 text-loss focus:text-loss"
+              disabled={readOnly}
+              onSelect={() => handleDeleteExchange(toExchangeInUser(exchange))}
+            >
+              <Trash2 className="w-4 h-4" />
+              Delete
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+    );
+  };
+
+  // Key / wallet warnings. A collapsed unified account stands for its legs, so
+  // it shows the first warning any of them has.
+  const renderWarnings = (members: UIExchange[]) => {
+    const rotating = members.find((m) => m.rotationRequired);
+    return (
+      <>
+        <RotationChip
+          rotationRequired={!!rotating}
+          provider={rotating?.provider}
+          compact
+          onClick={(e) => {
+            e.stopPropagation();
+            if (rotating) onEditExchange?.(toExchangeInUser(rotating));
+          }}
+        />
+        <span className="contents [&>*:not(:first-child)]:hidden">
+          {members.map((m) => (
+            <HyperliquidAgentChip key={m.id} uuid={m.id} compact />
+          ))}
+        </span>
+      </>
+    );
+  };
+
+  const renderAccount = (head: UIExchange, legs: UIExchange[]) => {
+    const members = [head, ...legs];
+    const unified = legs.length > 0;
+    const isOpen = unified && openGroups.includes(head.id);
+    const selectIds = members.map((m) => m.id);
+    const isSelected = selectIds.every((id) => selectedExchanges.includes(id));
+    const isMuted = isFiltering && !isSelected;
+    const isTotal = head.type === "aggregate";
+    const equity =
+      head.balance != null ? equityFor(head.balance, selectIds) : null;
+    const legsId = `account-legs-${head.id}`;
+    const unifiedLabel = (
+      <Tooltip tooltip="One unified wallet behind these market connections. Its balance is counted once.">
+        <span className="block text-xs font-medium text-primary">Unified</span>
+      </Tooltip>
+    );
+
+    const row = (
       <div
-        key={exchange.id + keySuffix}
-        data-testid={leg ? 'account-leg-row' : 'account-row'}
-        data-muted={isMuted ? 'true' : 'false'}
-        aria-pressed={isFiltering && !leg ? isSelected : undefined}
-        className={`group ${leg ? 'px-xs py-1' : 'p-xs'} rounded-lg cursor-pointer transition-colors ${
-          isFiltering && isSelected
-            ? 'bg-primary/10'
-            : isSelected
-              ? 'bg-inner-container'
-              : 'hover:bg-card/50'
-        } ${isMuted ? 'opacity-50 hover:opacity-100' : ''}`}
+        data-testid="account-row"
+        data-muted={isMuted ? "true" : "false"}
+        aria-pressed={isFiltering ? isSelected : undefined}
+        className={cn(
+          "flex items-center gap-xs rounded-lg py-1 pl-xs pr-1 min-h-11 lg:min-h-10 cursor-pointer transition-colors",
+          isFiltering && isSelected ? "bg-primary/10" : "hover:bg-foreground/5",
+          isMuted && "opacity-50 hover:opacity-100",
+        )}
         onClick={() => handleExchangeSelect(selectIds)}
       >
-        <div className="flex items-center justify-between relative">
-          <div className="flex items-center gap-xs min-w-0 flex-1">
-            <div
-              className={`${leg ? 'text-xs text-muted-foreground pl-5' : 'text-xs sm:text-sm font-medium'} flex items-center gap-xs min-w-0`}
-            >
-              {!leg && (
-                <span className="shrink-0">
-                  {isFiltering && isSelected ? (
-                    <Check
-                      data-selected-check
-                      aria-label="Selected"
-                      className="w-3 h-3 sm:w-4 sm:h-4 text-primary"
-                    />
-                  ) : (
-                    <ExchangeIcon
-                      icon={exchange.icon}
-                      size="w-3 h-3 sm:w-4 sm:h-4"
-                    />
-                  )}
-                </span>
-              )}
-              <span className="truncate">{label ?? exchange.name}</span>
-              {unified && (
-                <span
-                  className="shrink-0 rounded px-1 py-px text-xs font-medium bg-primary/10 text-primary"
-                  title="One unified wallet behind these market connections — its balance is counted once"
-                >
-                  Unified
-                </span>
-              )}
-              <RotationChip
-                rotationRequired={exchange.rotationRequired}
-                provider={exchange.provider}
-                compact
-                onClick={(e) => handleEditExchange(exchange, e)}
+        <span className="shrink-0">
+          {isFiltering && isSelected ? (
+            <span className="flex h-6 w-6 items-center justify-center">
+              <Check
+                data-selected-check
+                aria-label="Selected"
+                className="w-4 h-4 text-primary"
               />
-              <HyperliquidAgentChip uuid={exchange.id} compact />
+            </span>
+          ) : (
+            <ExchangeIcon icon={head.icon} size="w-6 h-6" />
+          )}
+        </span>
+
+        {/* In a narrow panel the balance goes under the name, not beside it. */}
+        <div className="flex min-w-0 flex-1 items-center gap-xs @max-[18rem]:flex-col @max-[18rem]:items-stretch @max-[18rem]:gap-0">
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-1.5">
+              <span
+                className={cn(
+                  "truncate text-sm",
+                  isTotal ? "font-semibold" : "font-medium",
+                )}
+                title={unified ? groupName(head.name) : head.name}
+              >
+                {unified ? groupName(head.name) : head.name}
+              </span>
+              {!isOpen && renderWarnings(members)}
             </div>
+            {unified && (
+              <div className="@max-[18rem]:hidden">{unifiedLabel}</div>
+            )}
           </div>
 
-          {/* Balance and Actions Container */}
-          <div className="flex items-center gap-xs">
-            {/* Balance */}
-            {showBalance &&
-              exchange.balance != null &&
-              (exchange.balance > 0 || privacyMode) && (
-                <div className="text-right transition-transform duration-200 group-hover:sm:-translate-x-20">
-                  <div className="text-xs sm:text-sm font-medium">
-                    {privacyMode
-                      ? '***'
-                      : `${currency.symbol}${toReporting(exchange.balance).toLocaleString()}`}
-                  </div>
-                  {equity !== null && (
-                    <div
-                      data-testid="account-equity"
-                      className="text-xs text-muted-foreground tabular-nums"
-                    >
-                      Equity{' '}
-                      {privacyMode
-                        ? '***'
-                        : `${currency.symbol}${toReporting(equity).toLocaleString()}`}
-                    </div>
-                  )}
+          {head.balance != null && (
+            <div className="shrink-0 text-right tabular-nums @max-[18rem]:text-left">
+              <div
+                className={cn(
+                  "flex items-center justify-end gap-1.5 text-sm @max-[18rem]:justify-start",
+                  isTotal ? "font-semibold" : "font-medium",
+                  head.balance === 0 && !privacyMode && "text-muted-foreground",
+                )}
+              >
+                {privacyMode ? "***" : formatUsd(head.balance)}
+                {unified && (
+                  <span className="hidden @max-[18rem]:block">
+                    {unifiedLabel}
+                  </span>
+                )}
+              </div>
+              {equity !== null && (
+                <div
+                  data-testid="account-equity"
+                  className="text-xs text-muted-foreground"
+                >
+                  Equity {privacyMode ? "***" : formatUsd(equity)}
                 </div>
               )}
-          </div>
-
-          {/* Desktop Hover Menu - Only visible on desktop with hover */}
-          {exchange.type === 'exchange' && showActions && (
-            <div className="hidden sm:flex absolute right-2 top-1/2 -translate-y-1/2 items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-all duration-200 bg-background/90 backdrop-blur-sm rounded-md p-1 border border-border/50 shadow-sm">
-              <button
-                onClick={(e) => handleRefreshBalance(refreshTarget, e)}
-                className="p-1.5 rounded hover:bg-muted/70 transition-colors"
-                title="Refresh Balance"
-                disabled={
-                  loadingUuids.includes('ALL') ||
-                  loadingUuids.includes(refreshTarget.id)
-                }
-              >
-                <RotateCcw
-                  className={`w-3 h-3 text-muted-foreground hover:text-foreground ${loadingUuids.includes('ALL') || loadingUuids.includes(refreshTarget.id) ? 'animate-spin' : ''}`}
-                />
-              </button>
-              <button
-                onClick={(e) => handleEditExchange(exchange, e)}
-                className="p-1.5 rounded hover:bg-muted/70 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                title={
-                  readOnly
-                    ? 'Editing is not available in demo mode'
-                    : 'Edit Exchange'
-                }
-                disabled={readOnly}
-              >
-                <Edit className="w-3 h-3 text-muted-foreground hover:text-foreground" />
-              </button>
-              <button
-                onClick={(e) => handleEditExchange(exchange, e)}
-                className="p-1.5 rounded hover:bg-muted/70 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                title={
-                  readOnly
-                    ? 'Settings not available in demo mode'
-                    : 'Exchange Settings'
-                }
-                disabled={readOnly}
-              >
-                <Settings className="w-3 h-3 text-muted-foreground hover:text-foreground" />
-              </button>
-              <button
-                onClick={(e) => handleDeleteExchangeClick(exchange, e)}
-                className="p-1.5 rounded hover:bg-destructive/20 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                title={
-                  readOnly
-                    ? 'Deletion not available in demo mode'
-                    : 'Delete Exchange'
-                }
-                disabled={readOnly}
-              >
-                <Trash2 className="w-3 h-3 text-destructive hover:text-destructive/80" />
-              </button>
             </div>
           )}
         </div>
 
-        {/* Mobile Always-Visible Action Buttons - Only visible on mobile */}
-        {exchange.type === 'exchange' && showActions && (
-          <div className="sm:hidden flex items-center justify-end gap-1 mt-2 pt-2 border-t border-border/30">
-            <button
-              onClick={(e) => handleRefreshBalance(refreshTarget, e)}
-              className="flex items-center gap-1.5 px-2 py-1.5 text-xs rounded hover:bg-muted/70 transition-colors"
-              title="Refresh Balance"
-              disabled={
-                loadingUuids.includes('ALL') ||
-                loadingUuids.includes(refreshTarget.id)
-              }
-            >
-              <RotateCcw
-                className={`w-3 h-3 text-muted-foreground ${loadingUuids.includes('ALL') || loadingUuids.includes(refreshTarget.id) ? 'animate-spin' : ''}`}
-              />
-              <span className="text-xs">Refresh</span>
-            </button>
-            <button
-              onClick={(e) => handleEditExchange(exchange, e)}
-              className="flex items-center gap-1.5 px-2 py-1.5 text-xs rounded hover:bg-muted/70 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-              title={
-                readOnly
-                  ? 'Editing not available in demo mode'
-                  : 'Edit Exchange'
-              }
-              disabled={readOnly}
-            >
-              <Edit className="w-3 h-3 text-muted-foreground" />
-              <span className="text-xs">Edit</span>
-            </button>
-            <button
-              onClick={(e) => handleEditExchange(exchange, e)}
-              className="flex items-center gap-1.5 px-2 py-1.5 text-xs rounded hover:bg-muted/70 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-              title={
-                readOnly ? 'Settings not available in demo mode' : 'Settings'
-              }
-              disabled={readOnly}
-            >
-              <Settings className="w-3 h-3 text-muted-foreground" />
-              <span className="text-xs">Settings</span>
-            </button>
-            <button
-              onClick={(e) => handleDeleteExchangeClick(exchange, e)}
-              className="flex items-center gap-1.5 px-2 py-1.5 text-xs rounded hover:bg-destructive/20 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-              title={
-                readOnly
-                  ? 'Deletion not available in demo mode'
-                  : 'Delete Exchange'
-              }
-              disabled={readOnly}
-            >
-              <Trash2 className="w-3 h-3 text-destructive" />
-              <span className="text-xs text-destructive">Delete</span>
-            </button>
+        {unified ? (
+          <button
+            type="button"
+            data-testid="account-group-toggle"
+            aria-expanded={isOpen}
+            aria-controls={legsId}
+            aria-label={`${isOpen ? "Hide" : "Show"} markets of ${groupName(head.name)}`}
+            className="flex h-9 w-9 lg:h-7 lg:w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            onClick={(e) => {
+              e.stopPropagation();
+              toggleGroup(head.id);
+            }}
+          >
+            <ChevronDown
+              className={cn(
+                "w-4 h-4 transition-transform",
+                isOpen && "rotate-180",
+              )}
+            />
+          </button>
+        ) : isTotal ? (
+          // Keeps the total in line with the balances below it.
+          <span className="w-9 lg:w-7 shrink-0" />
+        ) : (
+          renderMenu(head, head)
+        )}
+      </div>
+    );
+
+    if (!unified) return row;
+
+    return (
+      <div
+        data-testid="account-group"
+        className="rounded-lg bg-inner-container shadow-md"
+      >
+        {row}
+        {isOpen && (
+          <div id={legsId} className="border-t border-border/60 py-1">
+            {members.map((leg) => (
+              <div
+                key={leg.id}
+                data-testid="account-leg-row"
+                className="flex min-h-9 lg:min-h-7 items-center gap-xs pl-xs pr-1"
+              >
+                <span className="w-6 shrink-0" />
+                <span className="truncate text-xs text-muted-foreground">
+                  {legName(leg)}
+                </span>
+                {renderWarnings([leg])}
+                <span className="flex-1" />
+                {renderMenu(leg, head)}
+              </div>
+            ))}
           </div>
         )}
       </div>
     );
   };
+
+  const totalGroup = groups.find((g) => g.head.type === "aggregate");
+  const accountGroups = groups.filter((g) => g.head.type !== "aggregate");
+  // Stacked above the page the list is short: the largest balances, plus any
+  // account that is part of the filter or needs its key or wallet renewed.
+  const largest = new Set(
+    [...accountGroups]
+      .sort((a, b) => (b.head.balance ?? 0) - (a.head.balance ?? 0))
+      .slice(0, STACKED_LIMIT)
+      .map((g) => g.head.id),
+  );
+  const overflowIds = new Set(
+    accountGroups
+      .filter(
+        ({ head, legs }) =>
+          !largest.has(head.id) &&
+          ![head, ...legs].some(
+            (m) =>
+              m.rotationRequired ||
+              selectedExchanges.includes(m.id) ||
+              agentNeedsAttention(rawExchanges[m.id]),
+          ),
+      )
+      .map((g) => g.head.id),
+  );
+  // A unified account is one account, however many legs it has.
+  const filteredCount = accountGroups.filter(({ head, legs }) =>
+    [head, ...legs].some((m) => selectedExchanges.includes(m.id)),
+  ).length;
 
   if (isLoading) {
     return (
@@ -464,11 +492,11 @@ export const AccountsPanel: React.FC<AccountsPanelProps> = ({
               variant="ghost"
               size="sm"
               onClick={() => handleRefreshAll()}
-              disabled={isUpdatingBalance || loadingUuids.includes('ALL')}
+              disabled={isUpdatingBalance || loadingUuids.includes("ALL")}
               title="Refresh balances"
             >
               <RotateCcw
-                className={`w-4 h-4 ${isUpdatingBalance || loadingUuids.includes('ALL') ? 'animate-spin' : ''}`}
+                className={`w-4 h-4 ${isUpdatingBalance || loadingUuids.includes("ALL") ? "animate-spin" : ""}`}
               />
             </Button>
           </div>
@@ -481,7 +509,7 @@ export const AccountsPanel: React.FC<AccountsPanelProps> = ({
   }
 
   return (
-    <Widget className="p-sm">
+    <Widget className="p-sm @container">
       <div className="flex items-center justify-between mb-3 sm:mb-4 shrink-0">
         <h3 className="font-semibold text-sm sm:text-base">My Accounts</h3>
         <div className="flex items-center gap-1">
@@ -493,8 +521,8 @@ export const AccountsPanel: React.FC<AccountsPanelProps> = ({
             disabled={readOnly}
             title={
               readOnly
-                ? 'Adding exchanges is not available in demo mode'
-                : 'Add exchange'
+                ? "Adding exchanges is not available in demo mode"
+                : "Add exchange"
             }
           >
             <Plus className="w-3 h-3 sm:w-4 sm:h-4" />
@@ -504,11 +532,11 @@ export const AccountsPanel: React.FC<AccountsPanelProps> = ({
             size="sm"
             className="h-8 w-8 p-0 sm:h-9 sm:w-9"
             onClick={() => handleRefreshAll()}
-            disabled={isUpdatingBalance || loadingUuids.includes('ALL')}
+            disabled={isUpdatingBalance || loadingUuids.includes("ALL")}
             title="Refresh balances"
           >
             <RotateCcw
-              className={`w-3 h-3 sm:w-4 sm:h-4 ${isUpdatingBalance || loadingUuids.includes('ALL') ? 'animate-spin' : ''}`}
+              className={`w-3 h-3 sm:w-4 sm:h-4 ${isUpdatingBalance || loadingUuids.includes("ALL") ? "animate-spin" : ""}`}
             />
           </Button>
         </div>
@@ -521,59 +549,50 @@ export const AccountsPanel: React.FC<AccountsPanelProps> = ({
           role="status"
         >
           <span className="text-foreground">
-            Filtered: {filterIds.length}{' '}
-            {filterIds.length === 1 ? 'account' : 'accounts'}
+            Filtered: {filteredCount}{" "}
+            {filteredCount === 1 ? "account" : "accounts"}
           </span>
           <button
             type="button"
             className="font-medium text-primary hover:underline"
-            onClick={() => setSelectedExchanges(['ALL'])}
+            onClick={() => setSelectedExchanges(["ALL"])}
           >
             Show all
           </button>
         </div>
       )}
 
+      {totalGroup && (
+        <div className="shrink-0 border-b border-border/60 pb-1 mb-1.5">
+          {renderAccount(totalGroup.head, totalGroup.legs)}
+        </div>
+      )}
+
       <div className="space-y-1.5 flex-1 min-h-0 overflow-y-auto">
-        {groups.map(({ head, legs }) => {
-          if (!legs.length) {
-            return renderRow(head, {
-              selectIds: [head.id],
-              refreshTarget: head,
-              showBalance: true,
-              showActions: true,
-            });
-          }
-          const ids = [head.id, ...legs.map((l) => l.id)];
-          return (
-            <div
-              key={head.id}
-              data-testid="account-group"
-              className="rounded-lg border border-border/40"
-            >
-              {renderRow(head, {
-                selectIds: ids,
-                refreshTarget: head,
-                showBalance: true,
-                showActions: false,
-                label: groupName(head.name),
-                unified: true,
-              })}
-              {[head, ...legs].map((l) =>
-                renderRow(l, {
-                  selectIds: ids,
-                  refreshTarget: head,
-                  showBalance: false,
-                  showActions: true,
-                  leg: true,
-                  label: legName(l),
-                  keySuffix: '-leg',
-                })
-              )}
-            </div>
-          );
-        })}
+        {accountGroups.map(({ head, legs }) => (
+          <div
+            key={head.id}
+            className={cn(
+              !showAllStacked && overflowIds.has(head.id) && "max-lg:hidden",
+            )}
+          >
+            {renderAccount(head, legs)}
+          </div>
+        ))}
       </div>
+
+      {overflowIds.size > 0 && (
+        <Button
+          variant="ghost"
+          size="sm"
+          data-testid="accounts-show-more"
+          aria-expanded={showAllStacked}
+          className="lg:hidden mt-2 h-10 w-full shrink-0"
+          onClick={() => setShowAllStacked((v) => !v)}
+        >
+          {showAllStacked ? "Show less" : `Show ${overflowIds.size} more`}
+        </Button>
+      )}
     </Widget>
   );
 };

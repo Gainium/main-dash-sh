@@ -20,6 +20,13 @@ vi.mock('../src/contexts/ExchangeDataContext', () => ({
       { id: 'ALL', key: 'ALL', name: 'All Exchanges', provider: 'all', icon: 'A', type: 'aggregate', balance: 600, status: true, rotationRequired: false },
       { id: 'f1', key: 'f1', name: 'Futures one', provider: 'binanceUsdm', icon: 'B', type: 'exchange', balance: 100, status: true, rotationRequired: false },
       { id: 's1', key: 's1', name: 'Spot one', provider: 'binance', icon: 'B', type: 'exchange', balance: 500, status: true, rotationRequired: false },
+      { id: 'u1', key: 'u1', name: 'Wallet (SPOT)', provider: 'bitget', icon: 'G', type: 'exchange', balance: 50, status: true, rotationRequired: false },
+      { id: 'u2', key: 'u2', name: 'Wallet (Linear)', provider: 'bitgetUsdm', icon: 'G', type: 'exchange', balance: 50, status: true, rotationRequired: true, linkedTo: 'u1' },
+      { id: 'd1', key: 'd1', name: 'Dust one', provider: 'binance', icon: 'B', type: 'exchange', balance: 1, status: true, rotationRequired: false },
+      { id: 'd2', key: 'd2', name: 'Dust two', provider: 'binance', icon: 'B', type: 'exchange', balance: 2, status: true, rotationRequired: false },
+      { id: 'b1', key: 'b1', name: 'Big one', provider: 'binance', icon: 'B', type: 'exchange', balance: 900, status: true, rotationRequired: false },
+      { id: 'b2', key: 'b2', name: 'Big two', provider: 'binance', icon: 'B', type: 'exchange', balance: 800, status: true, rotationRequired: false },
+      { id: 'b3', key: 'b3', name: 'Big three', provider: 'binance', icon: 'B', type: 'exchange', balance: 700, status: true, rotationRequired: false },
     ],
   }),
 }));
@@ -124,5 +131,50 @@ describe('My Accounts equity line', () => {
     expect(equity('Futures one')).toMatch(/Equity\s.*60/);
     expect(equity('All Exchanges')).toMatch(/Equity\s.*560/);
     expect(equity('Spot one')).toBeUndefined();
+  });
+});
+
+describe('My Accounts unified account', () => {
+  const toggle = () =>
+    container.querySelector('[data-testid="account-group-toggle"]') as HTMLButtonElement;
+  const legs = () => container.querySelectorAll('[data-testid="account-leg-row"]');
+
+  it('is collapsed by default and opens without changing the filter', () => {
+    expect(legs()).toHaveLength(0);
+    expect(toggle().getAttribute('aria-expanded')).toBe('false');
+    act(() => toggle().click());
+    expect([...legs()].map((l) => l.textContent)).toEqual(['SPOT', 'Linear']);
+    expect(filterLine()).toBeNull();
+    act(() => toggle().click());
+    expect(legs()).toHaveLength(0);
+  });
+
+  it("shows a leg's key warning on the collapsed box", () => {
+    expect(row('Wallet')?.querySelector('[aria-label^="Replace key"]')).not.toBeNull();
+  });
+
+  it('counts as one account in the filter line', () => {
+    act(() => row('Wallet')?.click());
+    expect(filterLine()?.textContent).toContain('Filtered: 1 account');
+  });
+});
+
+describe('My Accounts stacked list', () => {
+  const hiddenWhenStacked = (name: string) =>
+    !!row(name)?.closest('.max-lg\\:hidden');
+  const showMore = () =>
+    container.querySelector('[data-testid="accounts-show-more"]') as HTMLButtonElement;
+
+  it('keeps the largest balances and accounts with a warning, hides the rest', () => {
+    expect(['Big one', 'Big two', 'Big three', 'Spot one', 'Futures one', 'Wallet'].some(hiddenWhenStacked)).toBe(false);
+    expect(['Dust one', 'Dust two'].every(hiddenWhenStacked)).toBe(true);
+    expect(showMore().textContent).toBe('Show 2 more');
+    act(() => showMore().click());
+    expect(hiddenWhenStacked('Dust one')).toBe(false);
+  });
+
+  it('never hides an account that is part of the filter', () => {
+    act(() => row('Dust one')?.click());
+    expect(hiddenWhenStacked('Dust one')).toBe(false);
   });
 });
