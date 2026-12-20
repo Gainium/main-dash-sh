@@ -108,6 +108,29 @@ const orderAction = (
   return { label: 'Placed', iconKey: 'placed', variant: 'info' };
 };
 
+/**
+ * What a "Take Profit" / "Stop Loss" event reports. The bot writes these
+ * names for several things, none of which is a fill by itself (main-app
+ * `bot/comboHelper.ts`, `bot/helper.ts`, `bot/dcaHelper.ts`):
+ *   Set new TP price … / Set new SL price …   (target recalculated)
+ *   Deal close trigger. TP set: …             (price reached, closing)
+ *   Take Profit action triggered: …           (grid TP/SL reached)
+ *   Trailing take profit armed at …
+ *   Trailing take profit did not close: …
+ * "Filled" is kept only for text that says something filled.
+ */
+const tpSlAction = (
+  desc: string
+): { label?: string; variant: EventVariant } => {
+  if (desc.startsWith('set new ')) return { label: 'Updated', variant: 'info' };
+  if (desc.includes('did not close'))
+    return { label: 'Not closed', variant: 'warning' };
+  if (desc.includes('armed')) return { label: 'Armed', variant: 'info' };
+  if (desc.includes('trigger')) return { label: 'Triggered', variant: 'info' };
+  if (/\bfill(ed)?\b/.test(desc)) return { label: 'Filled', variant: 'success' };
+  return { variant: 'info' };
+};
+
 /** Pick profit/loss colouring from a "profit: 1.23$" / "profit: -4.5$" tail. */
 const profitVariant = (desc: string): EventVariant => {
   const m = desc.match(/profit:\s*(-?\d+(?:\.\d+)?)/);
@@ -167,21 +190,18 @@ export function classifyBotEvent(event: BotEvent): ClassifiedBotEvent {
       };
 
     case 'take profit':
+    case 'stop loss': {
+      const tp = key === 'take profit';
+      const action = tpSlAction(desc);
+      const filled = action.label === 'Filled';
       return {
-        title: 'Take profit',
-        label: 'Filled',
-        variant: 'profit',
-        iconKey: 'takeProfit',
-        side: 'sell',
+        title: tp ? 'Take profit' : 'Stop loss',
+        label: action.label,
+        variant: filled ? (tp ? 'profit' : 'loss') : action.variant,
+        iconKey: tp ? 'takeProfit' : 'stopLoss',
+        side: filled ? 'sell' : null,
       };
-    case 'stop loss':
-      return {
-        title: 'Stop loss',
-        label: 'Filled',
-        variant: 'loss',
-        iconKey: 'stopLoss',
-        side: 'sell',
-      };
+    }
 
     case 'open dca deal':
     case 'open combo deal':
