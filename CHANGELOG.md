@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.163.3] - 2026-12-20
+
+### Changed
+
+- Portfolio "My Accounts" fills the full height of the page, shows each unified account as one raised box that opens to its markets, and moves the account actions into one menu. On phones it lists the largest accounts first with "Show more" for the rest.
+
 ## [2.163.2] - 2026-12-20
 
 ### Fixed
