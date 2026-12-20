@@ -6,13 +6,17 @@ import {
   type DCABotSettings,
   type DCADeals,
   type DCAGrid,
-} from '@/types';
+} from "@/types";
+import {
+  comboStopLossPrice,
+  comboTakeProfitPrice,
+} from "@/utils/bots/dca/combo-take-profit";
 import {
   dealStrategy,
   getDealSl,
   getDealTrailing,
   mergeDealSettings,
-} from '@/utils/deals/trailing';
+} from "@/utils/deals/trailing";
 
 /**
  * Chart lines for the exits an open deal will actually close on.
@@ -38,14 +42,18 @@ import {
  *                    to every threshold as the round-trip displacement.
  * @param existingPrices prices already drawn from real resting orders, so a
  *                    computed line never doubles up on one the exchange holds.
- * @param options.isCombo combo deals always measure the stop from the average.
+ * @param options.isCombo combo exits are solved from the deal's P&L.
+ * @param options.makerFee maker fee rate the engine prices a combo exit with.
  */
 export function buildDealExitLines(
   deal: DCADeals | null | undefined,
   botSettings: Partial<DCABotSettings> | undefined,
   takerFee = 0,
   existingPrices: number[] = [],
-  { isCombo = false }: { isCombo?: boolean } = {}
+  {
+    isCombo = false,
+    makerFee = 0,
+  }: { isCombo?: boolean; makerFee?: number } = {},
 ): DCAGrid[] {
   if (!deal || deal.status !== DCADealStatusEnum.open) return [];
 
@@ -56,7 +64,7 @@ export function buildDealExitLines(
   const strategy = dealStrategy(deal, settings);
   const isLong = strategy === StrategyEnum.long;
   const exitSide = isLong ? BotOrderSideEnum.sell : BotOrderSideEnum.buy;
-  const pair = deal.symbol?.symbol ?? '';
+  const pair = deal.symbol?.symbol ?? "";
 
   // A resting order within 0.05% counts as "already on the chart" — the
   // computed price carries fee displacement the exchange copy does not.
@@ -72,7 +80,7 @@ export function buildDealExitLines(
     side: BotOrderSideEnum = exitSide,
     // Spec 408: a trailing wait has no exchange copy, so a nearby resting
     // order (a combo grid order, say) must not hide it.
-    dedupe = true
+    dedupe = true,
   ) => {
     if (!Number.isFinite(price) || price <= 0 || (dedupe && isDuplicate(price)))
       return;
@@ -99,11 +107,11 @@ export function buildDealExitLines(
   if (dcaTrailLevels.length && (deal.dcaTrail?.trigger ?? 0) > 0) {
     push(
       deal.dcaTrail?.trigger ?? 0,
-      `Trailing DCA order${dcaTrailLevels.length > 1 ? 's' : ''} ${dcaTrailLevels.join(', ')}`,
+      `Trailing DCA order${dcaTrailLevels.length > 1 ? "s" : ""} ${dcaTrailLevels.join(", ")}`,
       DCAOrderTypeEnum.dca,
       true,
       isLong ? BotOrderSideEnum.buy : BotOrderSideEnum.sell,
-      false
+      false,
     );
   }
 
@@ -111,7 +119,7 @@ export function buildDealExitLines(
   // price-based trailing line below would be wrong for it. Once armed the
   // engine stores the price the trail closes at on the deal as it stands.
   const trailing = isCombo
-    ? { active: false, pending: false, level: 0, armPrice: 0, description: '' }
+    ? { active: false, pending: false, level: 0, armPrice: 0, description: "" }
     : getDealTrailing(deal, settings, takerFee);
   // A fire level at or under 0 is not reachable yet (the trail disarms at
   // break-even), so there is no close price to draw.
@@ -126,7 +134,20 @@ export function buildDealExitLines(
       DCAOrderTypeEnum.tp,
       true,
       exitSide,
-      false
+      false,
+    );
+  }
+  // A plain combo take profit: the engine closes the whole deal at this price.
+  // It moves with every fill and funding payment, so it is solved from the deal
+  // on each update rather than stored.
+  if (isCombo) {
+    push(
+      comboTakeProfitPrice(deal, settings, makerFee),
+      `Take profit (${+Number(settings.tpPerc ?? 0).toFixed(2)}%)`,
+      DCAOrderTypeEnum.tp,
+      true,
+      exitSide,
+      false,
     );
   }
   if (trailing.active) {
@@ -138,28 +159,42 @@ export function buildDealExitLines(
     // price still has to run. Legacy parity: "Trailing take profit start".
     push(
       trailing.armPrice,
-      'Trailing take profit start',
+      "Trailing take profit start",
       DCAOrderTypeEnum.tp,
-      false
+      false,
     );
   }
 
-  const sl = getDealSl(deal, settings, takerFee, { isCombo });
+  // A combo stop is a percentage of the deal's P&L too, not a price move from
+  // the average, so the price-based stop below would be drawn far off.
+  if (isCombo) {
+    push(
+      comboStopLossPrice(deal, settings, makerFee),
+      "Stop loss",
+      DCAOrderTypeEnum.sl,
+      true,
+      exitSide,
+      false,
+    );
+    return lines;
+  }
+
+  const sl = getDealSl(deal, settings, takerFee);
   if (sl.price > 0) {
     push(sl.price, sl.label, DCAOrderTypeEnum.sl, sl.moveSlActivated);
   }
   // Multiple stop-loss targets: the ones after the current stop.
   sl.laterPrices.forEach((price, i) =>
-    push(price, `Stop loss ${i + 2}`, DCAOrderTypeEnum.sl, false)
+    push(price, `Stop loss ${i + 2}`, DCAOrderTypeEnum.sl, false),
   );
   if (sl.moveSlTriggerPrice > 0) {
     // Move SL leaves no trace until it fires — it just rewrites `slPerc`. Show
     // the trigger so "my stop jumps to +X% at this price" is visible up front.
     push(
       sl.moveSlTriggerPrice,
-      'Move stop loss trigger',
+      "Move stop loss trigger",
       DCAOrderTypeEnum.sl,
-      false
+      false,
     );
   }
 

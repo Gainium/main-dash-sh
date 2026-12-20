@@ -235,11 +235,12 @@ export const TradeDetailDrawer: React.FC<TradeDetailDrawerProps> = ({
 
   // The engine keeps trailing TP/SL and move SL entirely in the worker — none
   // of them rest as exchange orders — so they have to be recomputed to appear.
-  const takerFee =
-    getCachedFee(
-      trade.exchangeUUID ?? rawDeal?.exchangeUUID ?? '',
-      rawDeal?.symbol?.symbol ?? ''
-    )?.taker ?? 0;
+  const dealFee = getCachedFee(
+    trade.exchangeUUID ?? rawDeal?.exchangeUUID ?? '',
+    rawDeal?.symbol?.symbol ?? ''
+  );
+  const takerFee = dealFee?.taker ?? 0;
+  const makerFee = dealFee?.maker ?? 0;
   const dealExitLines = useMemo(
     () =>
       buildDealExitLines(
@@ -247,9 +248,9 @@ export const TradeDetailDrawer: React.FC<TradeDetailDrawerProps> = ({
         (chartBot as { settings?: DCABotSettings } | null)?.settings,
         takerFee,
         pendingOrders.map((o) => +o.price),
-        { isCombo }
+        { isCombo, makerFee }
       ),
-    [rawDeal, chartBot, takerFee, pendingOrders, isCombo]
+    [rawDeal, chartBot, takerFee, makerFee, pendingOrders, isCombo]
   );
 
   // Position + leverage behind the estimated liquidation line on the chart.

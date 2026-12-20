@@ -1553,11 +1553,12 @@ const BotDetailsDrawerInner: React.FC<BotDetailsDrawerProps> = React.memo(
 
     // Fee for the deal's pair — the engine adds 2x taker to every TP/SL/trailing
     // threshold, so the drawn lines only match the engine's if we do too.
-    const chartDealTakerFee =
-      getCachedFee(
-        bot?.exchangeUUID ?? chartRawDeal?.exchangeUUID ?? '',
-        chartRawDeal?.symbol?.symbol ?? ''
-      )?.taker ?? 0;
+    const chartDealFee = getCachedFee(
+      bot?.exchangeUUID ?? chartRawDeal?.exchangeUUID ?? '',
+      chartRawDeal?.symbol?.symbol ?? ''
+    );
+    const chartDealTakerFee = chartDealFee?.taker ?? 0;
+    const chartDealMakerFee = chartDealFee?.maker ?? 0;
 
     // Exits the engine manages itself (trailing TP/SL, move SL, an unrested
     // stop loss) never appear as exchange orders, so without these the chart
@@ -1571,9 +1572,12 @@ const BotDetailsDrawerInner: React.FC<BotDetailsDrawerProps> = React.memo(
               bot?.settings as DCABotSettings | undefined,
               chartDealTakerFee,
               chartDealOrders.pending.map((o) => +o.price),
-              { isCombo: type === BotTypesEnum.combo }
+              {
+                isCombo: type === BotTypesEnum.combo,
+                makerFee: chartDealMakerFee,
+              }
             ),
-      [isGrid, chartRawDeal, bot?.settings, chartDealTakerFee, chartDealOrders.pending, type]
+      [isGrid, chartRawDeal, bot?.settings, chartDealTakerFee, chartDealMakerFee, chartDealOrders.pending, type]
     );
 
     const chartOrders = useMemo(

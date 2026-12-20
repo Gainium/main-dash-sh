@@ -19,6 +19,7 @@ import {
 import type { ViewOrder } from '@/types/bots';
 import { applyFrozenIndicatorLevels } from '@/utils/bots/dca/frozen-indicator-levels';
 import { projectIndicatorDcaThresholds } from '@/utils/bots/dca/indicator-dca-thresholds';
+import { comboTakeProfitReach } from '@/utils/bots/dca/combo-take-profit';
 import { smartOrderProjectionBound } from '@/utils/bots/dca/smart-order-bound';
 import {
   createComboOrders,
@@ -522,7 +523,7 @@ export function useDealSmartOrders({
 
     // Grid levels come from the deal's real minigrids when they are loaded.
     const gridFromMinigrids = Boolean(minigridLevels?.length);
-    const projected = effectiveLadder.filter((o) => {
+    let projected = effectiveLadder.filter((o) => {
       if (!projectsType(o.type)) return false;
       if (gridFromMinigrids && o.type === DCAOrderTypeEnum.grid) return false;
       if (!isCombo && o.type === DCAOrderTypeEnum.dca) {
@@ -560,6 +561,35 @@ export function useDealSmartOrders({
         if (restingPrices.has(p) || seen.has(p)) continue;
         seen.add(p);
         projected.push(g);
+      }
+    }
+
+    // Take profit closes the whole combo deal, so a grid level past the point
+    // it fires at is never sent.
+    if (isCombo && comboProjectsGrid && ladderSettings) {
+      const exitSide = isLong ? BotOrderSideEnum.sell : BotOrderSideEnum.buy;
+      const restingExits = pendingOrders
+        .filter(
+          (o) =>
+            o.typeOrder === 'dealGrid' &&
+            o.side?.toUpperCase() === exitSide.toUpperCase()
+        )
+        .map((o) => ({ price: +o.price, qty: +(o.origQty ?? 0) }));
+      const fee = getCachedFee(bot?.exchangeUUID ?? '', symbol.pair)?.maker;
+      const reach = comboTakeProfitReach(
+        deal,
+        ladderSettings,
+        typeof fee === 'number' ? fee : 0.001,
+        gridFromMinigrids && minigridLevels
+          ? minigridLevels.filter((g) => g.side === exitSide)
+          : restingExits
+      );
+      if (reach !== null) {
+        projected = projected.filter(
+          (o) =>
+            o.type !== DCAOrderTypeEnum.grid ||
+            (isLong ? o.price <= reach : o.price >= reach)
+        );
       }
     }
 
@@ -633,6 +663,8 @@ export function useDealSmartOrders({
     pendingOrders,
     completedOrders,
     minigridLevels,
+    bot?.exchangeUUID,
+    getCachedFee,
   ]);
 
   return result;

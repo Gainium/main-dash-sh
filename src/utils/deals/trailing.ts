@@ -310,8 +310,7 @@ export function getDealSl(
     | null
     | undefined,
   settings: Partial<DCABotSettings>,
-  takerFee = 0,
-  { isCombo = false }: { isCombo?: boolean } = {}
+  takerFee = 0
 ): DealSlInfo {
   if (!deal || !settings.useSl) return EMPTY_SL;
   // A trailing stop is drawn from `trailingLevel` instead — see getDealTrailing.
@@ -323,10 +322,9 @@ export function getDealSl(
   if (avg <= 0) return EMPTY_SL;
   // The engine's `getDealSlRefPrice` / `baseSlOn`: a percentage stop is
   // measured from the deal's start price when `baseSlOn` is `start`, except
-  // for combo bots and under trailing SL or move SL, which always use the
-  // average.
+  // under trailing SL or move SL, which always use the average. Combo stops
+  // are solved elsewhere (`comboStopLossPrice`).
   const fromStart =
-    !isCombo &&
     !(settings.trailingSl && !settings.useMultiSl) &&
     !settings.moveSL &&
     settings.baseSlOn === BaseSlOnEnum.start;
