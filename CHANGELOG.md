@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.163.2] - 2026-12-20
+
+### Fixed
+
+- Bot events: take profit / stop loss price updates, triggers and trailing notices are no longer labelled "Filled"; only real fills are
+
 ## [2.163.1] - 2026-12-20
 
 ### Changed
