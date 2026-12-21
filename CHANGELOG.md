@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.164.0] - 2026-12-21
+
+### Added
+
+- Bot webhooks: the webhook address is shown on request and can be replaced, and a bot can require a webhook secret that every alert must include
+
 ## [2.163.4] - 2026-12-21
 
 ### Security
