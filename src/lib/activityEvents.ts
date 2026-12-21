@@ -174,12 +174,19 @@ export const parseDealProfit = (
   return m ? toNumber(m[1]) : null;
 };
 
-/** "Deal" + "Closed" → "Deal closed"; "Bot warning" + "Warning" → "Bot warning". */
+/** Lower-cases a label for mid-sentence use, keeping acronyms ("UUID viewed" stays). */
+const midSentence = (label: string): string =>
+  label
+    .split(' ')
+    .map((w) => (w.length > 1 && w === w.toUpperCase() ? w : w.toLowerCase()))
+    .join(' ');
+
+/** "Deal" + "Closed" → "Deal closed"; "Bot warning" + "Warning" → "Bot warning"; "Webhook" + "UUID viewed" → "Webhook UUID viewed". */
 export const joinHeadline = (title: string, label?: string): string => {
   if (!label) return title;
   return title.toLowerCase().includes(label.toLowerCase())
     ? title
-    : `${title} ${label.toLowerCase()}`;
+    : `${title} ${midSentence(label)}`;
 };
 
 /** A bot event as display facts. */

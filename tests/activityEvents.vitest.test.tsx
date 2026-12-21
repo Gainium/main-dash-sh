@@ -83,6 +83,8 @@ describe('order roles and headlines', () => {
     expect(orderHeadline(null, 'placed')).toBe('Order placed');
     expect(joinHeadline('Deal', 'Closed')).toBe('Deal closed');
     expect(joinHeadline('Bot warning', 'Warning')).toBe('Bot warning');
+    expect(joinHeadline('Webhook', 'UUID viewed')).toBe('Webhook UUID viewed');
+    expect(joinHeadline('Order', 'Buy Filled')).toBe('Order buy filled');
   });
 });
 
