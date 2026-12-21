@@ -38,6 +38,7 @@ export function generateWebhookPayload(
   const basePayload: WebhookPayload = {
     action,
     uuid: botUuid,
+    ...(options.secret ? { secret: options.secret } : {}),
   };
 
   switch (action) {
@@ -77,6 +78,21 @@ export function generateWebhookPayload(
     default:
       return basePayload;
   }
+}
+
+/** Placeholders shown in payload templates until the real values are known. */
+export const WEBHOOK_UUID_PLACEHOLDER = 'YOUR_BOT_UUID';
+export const WEBHOOK_SECRET_PLACEHOLDER = 'YOUR_WEBHOOK_SECRET';
+
+/**
+ * The fields that identify the bot in every webhook payload: its `uuid` and,
+ * once the bot requires one, its `secret` right after it.
+ */
+export function webhookIdFields(
+  uuid: string,
+  secret?: string | null
+): { uuid: string; secret?: string } {
+  return secret ? { uuid, secret } : { uuid };
 }
 
 /**

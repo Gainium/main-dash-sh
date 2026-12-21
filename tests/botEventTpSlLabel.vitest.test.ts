@@ -89,3 +89,19 @@ describe('Take profit / stop loss event labels', () => {
     expect(c.variant).toBe('profit');
   });
 });
+
+describe('webhook rows (main-app spec 580)', () => {
+  const row = (description: string) =>
+    classifyBotEvent({ event: 'Webhook', description } as never);
+  it('labels each kind of webhook row', () => {
+    expect(row('Received webhook action from 203.0.113.9').label).toBe('Received');
+    expect(row('Webhook stopBot refused from ::1: Webhook secret missing.')).toMatchObject({
+      label: 'Refused',
+      variant: 'warning',
+    });
+    expect(row('Webhook address viewed through the dashboard from ::1').label).toBe('Address viewed');
+    expect(row('Webhook address replaced through the dashboard').label).toBe('Address replaced');
+    expect(row('Webhook secret turned on through the dashboard from ::1').label).toBe('Secret required');
+    expect(row('Webhook secret replaced through API key (k1)').label).toBe('Secret replaced');
+  });
+});

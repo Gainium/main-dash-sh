@@ -2489,6 +2489,13 @@ const BotDetailsDrawerInner: React.FC<BotDetailsDrawerProps> = React.memo(
                                   {
                                     type: 'drawer-webhook-info',
                                     botId: legBot._id,
+                                    // A leg is asked for by its own id and engine.
+                                    props: {
+                                      webhookBotType:
+                                        type === BotTypesEnum.hedgeCombo
+                                          ? 'combo'
+                                          : 'dca',
+                                    },
                                   },
                                 ]}
                                 onTradeSelect={handleTradeSelect}
@@ -2501,9 +2508,16 @@ const BotDetailsDrawerInner: React.FC<BotDetailsDrawerProps> = React.memo(
                         botId={bot._id}
                         bot={bot}
                         privacyMode={privacyMode}
-                        widgets={drawerWidgets.filter(
-                          (w) => w.type === 'drawer-webhook-info'
-                        )}
+                        widgets={drawerWidgets
+                          .filter((w) => w.type === 'drawer-webhook-info')
+                          .map((w) => ({
+                            ...w,
+                            props: {
+                              ...w.props,
+                              webhookBotType:
+                                type === BotTypesEnum.combo ? 'combo' : 'dca',
+                            },
+                          }))}
                         onTradeSelect={handleTradeSelect}
                       />
                     )}

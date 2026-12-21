@@ -36,11 +36,19 @@ import type {
 import { IS_CLOUD } from '@/config/mode';
 import { useBotFormQuery } from '@/features/bots/widgets/BotForm/providers/BotFormQueryProvider';
 import {
+  useBotWebhook,
   useBotWebhookOptions,
   useUpdateBotWebhookOptions,
 } from '@/hooks/useBotWebhooks';
 import { useWebhookEligibility } from '@/hooks/useWebhookEligibility';
-import { copyToClipboard, generateWebhookUrl } from '@/lib/webhookUtils';
+import { BotWebhookAddressPanel } from '@/components/webhook/BotWebhookAddressPanel';
+import {
+  copyToClipboard,
+  generateWebhookUrl,
+  WEBHOOK_SECRET_PLACEHOLDER,
+  WEBHOOK_UUID_PLACEHOLDER,
+  webhookIdFields,
+} from '@/lib/webhookUtils';
 import { useUIStore } from '@/stores/uiStore';
 import { BotTypesEnum } from '@/types';
 import {
@@ -90,15 +98,15 @@ interface BotWebhookSettingsProps {
    */
   terminal?: boolean;
   /**
-   * The bot uuid when the form's query context has no bot — the deal edit
-   * drawer loads the terminal deal's bot itself.
+   * The bot id when the form's query context has no bot — the deal edit
+   * drawer passes the terminal deal's bot.
    */
-  botUuid?: string;
+  webhookBotId?: string;
 }
 
 export const BotWebhookSettings: React.FC<BotWebhookSettingsProps> = ({
   terminal,
-  botUuid,
+  webhookBotId,
 }) => {
   const { botId, bot } = useBotFormQuery();
   const formTerminal = useBotFormTopLevelSelector('terminal');
@@ -140,12 +148,23 @@ export const BotWebhookSettings: React.FC<BotWebhookSettingsProps> = ({
   const webhookUrl = React.useMemo(() => generateWebhookUrl(), []);
   // The trade_signal endpoint resolves the bot by its `uuid` field, NOT by the
   // Mongo `_id` the route param carries (main-app webhookProcess does
-  // `dcaBotDb.readData({ uuid })`). Legacy main-dash has always emitted
-  // `bot.uuid` here — emitting `_id` produces payloads that silently match no
-  // bot.
-  const knownBotUuid = botUuid ?? bot?.uuid;
-  const resolvedBotUuid = knownBotUuid ?? 'YOUR_BOT_UUID';
-  const missingBotUuid = !knownBotUuid;
+  // `dcaBotDb.readData({ uuid })`). Bot reads carry an empty uuid (main-app
+  // spec 580): the owner asks for it with "Show webhook address", and the
+  // payloads show placeholders (copy off) until then.
+  const webhookTargetId = webhookBotId ?? botId ?? bot?._id;
+  const webhook = useBotWebhook(webhookTargetId, isCombo ? 'combo' : 'dca');
+  const resolvedBotUuid = webhook.data?.uuid ?? WEBHOOK_UUID_PLACEHOLDER;
+  const missingBotUuid = !webhookTargetId;
+  const payloadsReady = webhook.revealed;
+  // A new bot requires a secret from creation, so its templates carry one.
+  const webhookSecret = webhook.data
+    ? webhook.data.secretRequired
+      ? webhook.data.secret
+      : null
+    : missingBotUuid
+      ? WEBHOOK_SECRET_PLACEHOLDER
+      : null;
+  const idFields = webhookIdFields(resolvedBotUuid, webhookSecret);
   // Outgoing webhooks are persisted through the bot API, which keys off `_id`.
   const missingBotId = !botId && !bot?._id;
 
@@ -220,7 +239,7 @@ export const BotWebhookSettings: React.FC<BotWebhookSettingsProps> = ({
       {
         title: 'Start bot',
         payload: JSON.stringify(
-          { action: 'startBot', uuid: resolvedBotUuid },
+          { action: 'startBot', ...idFields },
           null,
           2
         ),
@@ -229,7 +248,7 @@ export const BotWebhookSettings: React.FC<BotWebhookSettingsProps> = ({
       {
         title: 'Stop bot',
         payload: JSON.stringify(
-          { action: 'stopBot', uuid: resolvedBotUuid, closeType: stopCloseType },
+          { action: 'stopBot', ...idFields, closeType: stopCloseType },
           null,
           2
         ),
@@ -259,7 +278,7 @@ export const BotWebhookSettings: React.FC<BotWebhookSettingsProps> = ({
     dealPayloads.push({
       title: 'Open deal for all symbols',
       payload: JSON.stringify(
-        { action: 'startDeal', uuid: resolvedBotUuid },
+        { action: 'startDeal', ...idFields },
         null,
         2
       ),
@@ -277,7 +296,7 @@ export const BotWebhookSettings: React.FC<BotWebhookSettingsProps> = ({
       payload: JSON.stringify(
         {
           action: 'startDeal',
-          uuid: resolvedBotUuid,
+          ...idFields,
           ...(useMulti ? { symbol: sampleSymbol } : {}),
           baseOrderSize: baseOrderSize || '10',
           ...(byPrice
@@ -318,7 +337,7 @@ export const BotWebhookSettings: React.FC<BotWebhookSettingsProps> = ({
     dealPayloads.push({
       title: isTerminal ? 'Close deal' : 'Close deal for all symbols',
       payload: JSON.stringify(
-        { action: 'closeDeal', uuid: resolvedBotUuid },
+        { action: 'closeDeal', ...idFields },
         null,
         2
       ),
@@ -332,7 +351,7 @@ export const BotWebhookSettings: React.FC<BotWebhookSettingsProps> = ({
         ? 'Close deal by SL'
         : 'Close deal by SL for all symbols',
       payload: JSON.stringify(
-        { action: 'closeDealSl', uuid: resolvedBotUuid },
+        { action: 'closeDealSl', ...idFields },
         null,
         2
       ),
@@ -345,7 +364,7 @@ export const BotWebhookSettings: React.FC<BotWebhookSettingsProps> = ({
       dealPayloads.push({
         title: 'Open deal for symbol (example)',
         payload: JSON.stringify(
-          { action: 'startDeal', uuid: resolvedBotUuid, symbol: sampleSymbol },
+          { action: 'startDeal', ...idFields, symbol: sampleSymbol },
           null,
           2
         ),
@@ -357,7 +376,7 @@ export const BotWebhookSettings: React.FC<BotWebhookSettingsProps> = ({
       dealPayloads.push({
         title: 'Close deal for symbol (example)',
         payload: JSON.stringify(
-          { action: 'closeDeal', uuid: resolvedBotUuid, symbol: sampleSymbol },
+          { action: 'closeDeal', ...idFields, symbol: sampleSymbol },
           null,
           2
         ),
@@ -369,7 +388,7 @@ export const BotWebhookSettings: React.FC<BotWebhookSettingsProps> = ({
       dealPayloads.push({
         title: 'Close deal by SL for symbol (example)',
         payload: JSON.stringify(
-          { action: 'closeDealSl', uuid: resolvedBotUuid, symbol: sampleSymbol },
+          { action: 'closeDealSl', ...idFields, symbol: sampleSymbol },
           null,
           2
         ),
@@ -405,7 +424,7 @@ export const BotWebhookSettings: React.FC<BotWebhookSettingsProps> = ({
       payload: JSON.stringify(
         {
           action,
-          uuid: resolvedBotUuid,
+          ...idFields,
           asset,
           qty,
           ...(withSymbol ? { symbol: sampleSymbol } : {}),
@@ -520,7 +539,7 @@ export const BotWebhookSettings: React.FC<BotWebhookSettingsProps> = ({
       payload: JSON.stringify(
         {
           action: 'changePairs',
-          uuid: resolvedBotUuid,
+          ...idFields,
           pairsToSet: [targetSymbol],
           pairsToSetMode: 'replace',
         },
@@ -545,7 +564,7 @@ export const BotWebhookSettings: React.FC<BotWebhookSettingsProps> = ({
       payload: JSON.stringify(
         {
           action: 'changePairs',
-          uuid: resolvedBotUuid,
+          ...idFields,
           pairsToSet: [targetSymbol],
           pairsToSetMode: 'add',
         },
@@ -570,7 +589,7 @@ export const BotWebhookSettings: React.FC<BotWebhookSettingsProps> = ({
       payload: JSON.stringify(
         {
           action: 'changePairs',
-          uuid: resolvedBotUuid,
+          ...idFields,
           pairsToSet: [targetSymbol],
           pairsToSetMode: 'remove',
         },
@@ -807,11 +826,20 @@ export const BotWebhookSettings: React.FC<BotWebhookSettingsProps> = ({
               : entry.payload}
           </pre>
         </div>
-        <Tooltip tooltip={copiedId === trackingId ? 'Copied!' : 'Copy payload'}>
+        <Tooltip
+          tooltip={
+            !payloadsReady
+              ? 'Show the webhook address first'
+              : copiedId === trackingId
+                ? 'Copied!'
+                : 'Copy payload'
+          }
+        >
           <Button
             type="button"
             size="icon"
             variant="outline"
+            disabled={!payloadsReady}
             onClick={() => handleCopy(entry.payload, trackingId)}
             className="h-8 w-8 shrink-0 self-start"
             aria-label="Copy payload"
@@ -847,7 +875,6 @@ export const BotWebhookSettings: React.FC<BotWebhookSettingsProps> = ({
               <Badge variant={isPaper ? 'outline' : 'default'}>
                 {isPaper ? 'Paper trading' : 'Live trading'}
               </Badge>
-              <Badge variant="secondary">Bot UUID: {resolvedBotUuid}</Badge>
             </div>
           </div>
         </CardHeader>
@@ -905,7 +932,9 @@ export const BotWebhookSettings: React.FC<BotWebhookSettingsProps> = ({
                 Upgrade
               </RouterLink>
             </div>
-          ) : missingBotUuid ? (
+          ) : !missingBotUuid ? (
+            <BotWebhookAddressPanel webhook={webhook} />
+          ) : (
             <SettingsAlert
               variant="info"
               title={
@@ -915,11 +944,11 @@ export const BotWebhookSettings: React.FC<BotWebhookSettingsProps> = ({
               }
               description={
                 isTerminal
-                  ? 'The webhook UUID is created with the deal. After placing it, open Open orders → Edit → Webhooks to copy these payloads.'
-                  : 'Payloads need the bot UUID, which is created when the bot is saved.'
+                  ? 'The webhook address and secret are created with the deal. After placing it, open Open orders → Edit → Webhooks to copy these payloads.'
+                  : 'Payloads need the bot\'s webhook address and secret, which are created when the bot is saved. New bots require the secret in every payload.'
               }
             />
-          ) : null}
+          )}
         </CardContent>
       </Card>
 

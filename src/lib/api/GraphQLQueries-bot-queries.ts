@@ -2469,6 +2469,54 @@ export const botQueries = {
     return { query, variables };
   },
 
+  /**
+   * The bot's webhook address (`uuid`) and secret. Bot reads return an empty
+   * uuid; the owner asks for it here, and each ask is recorded as a bot event.
+   * `botType`: dca | combo | hedgeCombo | hedgeDca (a hedge leg passes its
+   * own id and type).
+   */
+  botWebhook: (input: { botId: string; botType: string }) => ({
+    query: `query botWebhook($input: botWebhookInput!) {
+      botWebhook(input: $input) {
+        status
+        reason
+        data {
+          uuid
+          secretRequired
+          secret
+        }
+      }
+    }`,
+    variables: { input },
+  }),
+
+  /** A new webhook address; the old one stops working at once. `data` = new uuid. */
+  regenerateBotWebhook: (input: { botId: string; botType: string }) => ({
+    query: `mutation regenerateBotWebhook($input: botWebhookInput!) {
+      regenerateBotWebhook(input: $input) {
+        status
+        reason
+        data
+      }
+    }`,
+    variables: { input },
+  }),
+
+  /**
+   * Turns the webhook secret on (one-way) and issues a new one; also used to
+   * replace it. `data` = the new secret.
+   */
+  setBotWebhookSecret: (input: { botId: string; botType: string }) => ({
+    query: `mutation setBotWebhookSecret($input: botWebhookInput!) {
+      setBotWebhookSecret(input: $input) {
+        status
+        reason
+        data
+      }
+    }`,
+    variables: { input },
+  }),
+
   // Outgoing webhook options (one option per trigger). Persisted via a
   // dedicated mutation, independent of the main bot save — mirrors
   // main-dash's webhookDialog flow.

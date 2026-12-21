@@ -38,6 +38,16 @@ const webhookHooks = vi.hoisted(() => ({
   })),
 }));
 vi.mock('@/hooks/useBotWebhooks', () => ({
+  useBotWebhook: () => ({
+    data: null,
+    revealed: false,
+    reveal: async () => {},
+    replaceAddress: async () => {},
+    requireSecret: async () => {},
+    pending: null,
+    error: null,
+    available: true,
+  }),
   useBotWebhookOptions: (botId: string | undefined) =>
     webhookHooks.options(botId),
   useUpdateBotWebhookOptions: () => ({ mutate: vi.fn(), isPending: false }),

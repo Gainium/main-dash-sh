@@ -142,6 +142,27 @@ const profitVariant = (desc: string): EventVariant => {
  * Classify a single bot event into display fields. Keyed on the backend `event`
  * name first; `description`/`type` only refine an already-known shape.
  */
+/**
+ * Webhook rows carry more than received signals: a signal refused for its
+ * secret, and the owner's own webhook actions (address viewed or replaced,
+ * secret turned on or replaced). The description says which.
+ */
+const webhookLabel = (
+  desc: string,
+): { label: string; variant: EventVariant } => {
+  if (/^webhook \S+ refused/.test(desc))
+    return { label: 'Refused', variant: 'warning' };
+  if (desc.startsWith('webhook address viewed'))
+    return { label: 'Address viewed', variant: 'info' };
+  if (desc.startsWith('webhook address replaced'))
+    return { label: 'Address replaced', variant: 'info' };
+  if (desc.startsWith('webhook secret turned on'))
+    return { label: 'Secret required', variant: 'info' };
+  if (desc.startsWith('webhook secret replaced'))
+    return { label: 'Secret replaced', variant: 'info' };
+  return { label: 'Received', variant: 'info' };
+};
+
 export function classifyBotEvent(event: BotEvent): ClassifiedBotEvent {
   const name = (event.event ?? '').trim();
   const key = name.toLowerCase();
@@ -332,8 +353,7 @@ export function classifyBotEvent(event: BotEvent): ClassifiedBotEvent {
     case 'webhook':
       return {
         title: 'Webhook',
-        label: 'Received',
-        variant: 'info',
+        ...webhookLabel(desc),
         iconKey: 'webhook',
         side: null,
       };

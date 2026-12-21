@@ -59,7 +59,6 @@ import {
   type UseBotFormMutationsOptions,
 } from '@/hooks/bots/base/useBotFormMutations';
 import { useEditDeal, useResetDeal } from '@/hooks/useDealActions';
-import { useSharedBot } from '@/hooks/useSharedBot';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 import { isActiveDeal } from '@/lib/utils/unrealizedPnL';
@@ -161,22 +160,12 @@ const toDealFormBotType = (botType?: BotTypesEnum): BotTypesEnum =>
 
 /**
  * Webhook payloads for one terminal deal (legacy terminal page's `WebhookData`
- * under the active deal). Payloads key on the deal's bot `uuid`, which the
- * deal list does not carry, so it is fetched here — only once the section is
- * expanded, since it mounts collapsed.
+ * under the active deal). Payloads key on the deal's bot `uuid`, which bot
+ * reads no longer carry: the section asks for it by the bot id on request.
  */
 const TerminalDealWebhookSection: React.FC<{ botId: string }> = ({
   botId,
-}) => {
-  const { bot } = useSharedBot({
-    botId,
-    type: BotTypesEnum.dca,
-    shareId: null,
-    enabled: true,
-  });
-  const uuid = (bot as { uuid?: string } | null)?.uuid;
-  return <BotWebhookSettings terminal {...(uuid ? { botUuid: uuid } : {})} />;
-};
+}) => <BotWebhookSettings terminal webhookBotId={botId} />;
 
 export const DealEditDrawerInner: React.FC<DealEditDrawerProps> = React.memo(
   ({

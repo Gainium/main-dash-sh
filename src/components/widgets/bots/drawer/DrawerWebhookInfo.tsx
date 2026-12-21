@@ -4,9 +4,12 @@ import { Link as RouterLink } from 'react-router-dom';
 
 import { useWebhookEligibility } from '@/hooks/useWebhookEligibility';
 import {
+  useBotWebhook,
   useBotWebhookOptions,
   useUpdateBotWebhookOptions,
+  type BotWebhookType,
 } from '@/hooks/useBotWebhooks';
+import { BotWebhookAddressPanel } from '@/components/webhook/BotWebhookAddressPanel';
 import {
   trackWebhookCopyInteraction,
   trackWebhookSurfaceView,
@@ -39,6 +42,7 @@ import {
   getBotSymbol,
   getWebhookActionAvailability,
   computeWebhookOptions,
+  WEBHOOK_UUID_PLACEHOLDER,
 } from '../../../../lib/webhookUtils';
 import {
   BotWebhookOptionMethodEnum,
@@ -69,6 +73,11 @@ export interface DrawerWebhookInfoProps {
   widgetId: string;
   botId?: string;
   bot?: DrawerBot;
+  /**
+   * The type the webhook address API knows this bot by. A hedge leg passes its
+   * own engine (dca/combo). Defaults to combo for Combo bots, else dca.
+   */
+  webhookBotType?: BotWebhookType;
 }
 
 const BotWebhookOptionTriggerMap: Record<BotWebhookOptionTriggerEnum, string> =
@@ -121,8 +130,16 @@ const OUTGOING_VARIABLES = [
 // --- Incoming Action Item ---
 interface IncomingActionItemProps {
   availability: WebhookActionAvailability;
-  /** The bot's `uuid` field — what trade_signal matches on, NOT the Mongo `_id`. */
+  /**
+   * The bot's `uuid` — what trade_signal matches on, NOT the Mongo `_id`.
+   * Bot reads carry an empty uuid: this is the one the owner asked for, or a
+   * placeholder until then (copy stays off while it is).
+   */
   botUuid: string;
+  /** The bot's webhook secret, when it requires one. */
+  secret: string | null;
+  /** True once the real address is known. */
+  revealed: boolean;
   botSymbol: string;
   allBotSymbols: string[];
   isMulti: boolean;
@@ -134,6 +151,8 @@ interface IncomingActionItemProps {
 const IncomingActionItem: React.FC<IncomingActionItemProps> = ({
   availability,
   botUuid,
+  secret,
+  revealed,
   botSymbol: defaultSymbol,
   allBotSymbols,
   isMulti,
@@ -173,22 +192,26 @@ const IncomingActionItem: React.FC<IncomingActionItemProps> = ({
   const needsPairsMode = action === WebhookActionEnum.changePairs;
 
   const payload = useMemo<WebhookPayload>(() => {
+    const secretOption = secret ? { secret } : {};
     switch (action) {
       case WebhookActionEnum.start:
       case WebhookActionEnum.close:
       case WebhookActionEnum.closeSl:
         return generateWebhookPayload(action, botUuid, {
+          ...secretOption,
           ...(isMulti ? { symbol: selectedSymbol } : {}),
         });
 
       case WebhookActionEnum.stopBot:
         return generateWebhookPayload(action, botUuid, {
+          ...secretOption,
           closeType: selectedCloseType,
         });
 
       case WebhookActionEnum.addFunds:
       case WebhookActionEnum.reduceFunds:
         return generateWebhookPayload(action, botUuid, {
+          ...secretOption,
           asset: selectedAsset,
           qty: selectedQty || 'X',
           type: selectedType,
@@ -197,18 +220,21 @@ const IncomingActionItem: React.FC<IncomingActionItemProps> = ({
 
       case WebhookActionEnum.changePairs:
         return generateWebhookPayload(action, botUuid, {
+          ...secretOption,
           pairsToSet: [selectedSymbol],
           pairsToSetMode: selectedPairsMode,
         });
 
       default:
         return generateWebhookPayload(action, botUuid, {
+          ...secretOption,
           ...(isMulti ? { symbol: selectedSymbol } : {}),
         });
     }
   }, [
     action,
     botUuid,
+    secret,
     isMulti,
     selectedSymbol,
     selectedAsset,
@@ -400,7 +426,8 @@ const IncomingActionItem: React.FC<IncomingActionItemProps> = ({
               size="sm"
               variant="ghost"
               onClick={() => onCopy(payloadText, itemId)}
-              disabled={!canInteract}
+              disabled={!canInteract || !revealed}
+              title={revealed ? undefined : 'Show the webhook address first'}
               className="absolute top-1.5 right-1.5 h-6 w-6 p-0 opacity-60 hover:opacity-100"
             >
               {copiedItem === itemId ? (
@@ -657,6 +684,7 @@ export const DrawerWebhookInfo: React.FC<DrawerWebhookInfoProps> = ({
   widgetId,
   botId,
   bot,
+  webhookBotType,
 }) => {
   const [selectedTab, setSelectedTab] = useState<'incoming' | 'outgoing'>(
     'incoming'
@@ -721,6 +749,10 @@ export const DrawerWebhookInfo: React.FC<DrawerWebhookInfoProps> = ({
   const dcaBot = bot as DCABot | undefined;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const isCombo = !!(bot as any)?.combo;
+  const webhook = useBotWebhook(
+    resolvedBotId,
+    webhookBotType ?? (isCombo ? 'combo' : 'dca')
+  );
 
   const webhookOptions = useMemo(
     () => (dcaBot ? computeWebhookOptions(dcaBot, isCombo) : {}),
@@ -975,6 +1007,11 @@ export const DrawerWebhookInfo: React.FC<DrawerWebhookInfoProps> = ({
               </div>
             </div>
 
+            <BotWebhookAddressPanel
+              webhook={webhook}
+              disabled={!canInteract}
+            />
+
             {/* Available Actions */}
             <div className="space-y-xs">
               <label className="text-xs font-medium">Available Actions</label>
@@ -983,7 +1020,9 @@ export const DrawerWebhookInfo: React.FC<DrawerWebhookInfoProps> = ({
                   <IncomingActionItem
                     key={avail.action}
                     availability={avail}
-                    botUuid={bot.uuid}
+                    botUuid={webhook.data?.uuid ?? WEBHOOK_UUID_PLACEHOLDER}
+                    secret={webhook.data?.secret ?? null}
+                    revealed={webhook.revealed}
                     botSymbol={botSymbol}
                     allBotSymbols={allBotSymbols}
                     isMulti={!!webhookOptions.multi}

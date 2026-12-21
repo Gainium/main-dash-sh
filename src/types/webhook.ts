@@ -45,6 +45,8 @@ export enum PairsToSetMode {
 export interface WebhookPayload {
   action: WebhookActionEnum;
   uuid: string;
+  /** Required by the bot once its webhook secret is on. */
+  secret?: string;
   symbol?: string;
   asset?: string;
   qty?: string;
@@ -55,6 +57,8 @@ export interface WebhookPayload {
 }
 
 export interface WebhookPayloadOptions {
+  /** The bot's webhook secret, sent right after the uuid when required. */
+  secret?: string;
   symbol?: string;
   asset?: string;
   qty?: string;
