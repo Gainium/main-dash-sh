@@ -139,7 +139,7 @@ const botWebhookRequest = async <T>(
   );
   const response = result[field];
   if (!response || response.status !== 'OK' || response.data == null) {
-    throw new Error(response?.reason || 'Could not load the webhook address');
+    throw new Error(response?.reason || 'Could not load the UUID');
   }
   return response.data;
 };
@@ -193,7 +193,7 @@ export function useBotWebhook(
           secretRequired?: boolean | null;
           secret?: string | null;
         }>('botWebhook', { botId: id, botType });
-        if (!res.uuid) throw new Error('This bot has no webhook address');
+        if (!res.uuid) throw new Error('This bot has no UUID');
         setData({
           uuid: res.uuid,
           secretRequired: !!res.secretRequired,
@@ -213,7 +213,7 @@ export function useBotWebhook(
         setData((prev) =>
           prev ? { ...prev, uuid } : { uuid, secretRequired: false, secret: null }
         );
-        toast.success('New webhook address created. Update your alerts.');
+        toast.success('New UUID created. Update your alerts.');
       }),
     [run, botType]
   );

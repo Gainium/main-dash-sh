@@ -427,7 +427,7 @@ const IncomingActionItem: React.FC<IncomingActionItemProps> = ({
               variant="ghost"
               onClick={() => onCopy(payloadText, itemId)}
               disabled={!canInteract || !revealed}
-              title={revealed ? undefined : 'Show the webhook address first'}
+              title={revealed ? undefined : 'Show the UUID first'}
               className="absolute top-1.5 right-1.5 h-6 w-6 p-0 opacity-60 hover:opacity-100"
             >
               {copiedItem === itemId ? (

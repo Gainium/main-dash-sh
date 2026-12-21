@@ -30,14 +30,38 @@ import { copyToClipboard } from '@/lib/webhookUtils';
 
 const TOOLTIPS = {
   address:
-    'The address that identifies this bot in every webhook message (the "uuid" field). It is shown only when you ask for it, and each view is recorded in the bot\'s events.',
+    'Identifies this bot in every webhook message (the "uuid" field). Anyone who has it can send this bot signals, so it is shown only when you ask for it, and each view is recorded in the bot\'s events.',
   secret:
     'Every webhook message for this bot must include this secret in a "secret" field. Signals without it are refused.',
   noSecret:
-    'Without a secret, anyone who knows the webhook address can control this bot. Once a secret is required, signals without it are refused.',
+    'Without a secret, anyone who knows the UUID can control this bot. Once a secret is required, signals without it are refused.',
 } as const;
 
 const MASKED_SECRET = '••••••••••••••••';
+
+/** Icon-only replace control; the confirm dialog carries the words. */
+export const ReplaceButton: React.FC<{
+  label: string;
+  busy?: boolean;
+  disabled?: boolean;
+  onClick: () => void;
+  testId?: string;
+}> = ({ label, busy, disabled, onClick, testId }) => (
+  <Tooltip tooltip={busy ? 'Replacing…' : label}>
+    <Button
+      type="button"
+      size="icon"
+      variant="outline"
+      onClick={onClick}
+      disabled={disabled}
+      className="h-8 w-8 shrink-0"
+      aria-label={label}
+      data-testid={testId}
+    >
+      <RefreshCw className={`h-4 w-4${busy ? ' animate-spin' : ''}`} />
+    </Button>
+  </Tooltip>
+);
 
 const CopyButton: React.FC<{
   copied: boolean;
@@ -123,7 +147,7 @@ export const BotWebhookAddressPanel: React.FC<BotWebhookAddressPanelProps> = ({
     return (
       <div className="space-y-xs" data-testid="bot-webhook-address">
         <div className="flex items-center gap-xs text-sm font-medium">
-          Webhook address
+          UUID
           <Tooltip tooltip={TOOLTIPS.address}>
             <InfoIcon />
           </Tooltip>
@@ -137,7 +161,7 @@ export const BotWebhookAddressPanel: React.FC<BotWebhookAddressPanelProps> = ({
           data-testid="bot-webhook-reveal"
         >
           <Eye className="h-4 w-4" />
-          {pending === 'reveal' ? 'Loading…' : 'Show webhook address'}
+          {pending === 'reveal' ? 'Loading…' : 'Show UUID'}
         </Button>
         {errorBox}
       </div>
@@ -150,7 +174,7 @@ export const BotWebhookAddressPanel: React.FC<BotWebhookAddressPanelProps> = ({
     <div className="space-y-md" data-testid="bot-webhook-address">
       <div className="space-y-xs">
         <div className="flex items-center gap-xs text-sm font-medium">
-          Webhook address
+          UUID
           <Tooltip tooltip={TOOLTIPS.address}>
             <InfoIcon />
           </Tooltip>
@@ -159,22 +183,17 @@ export const BotWebhookAddressPanel: React.FC<BotWebhookAddressPanelProps> = ({
           <ValueBox testId="bot-webhook-uuid">{uuid}</ValueBox>
           <CopyButton
             copied={copiedId === 'uuid'}
-            label="Copy webhook address"
+            label="Copy UUID"
             disabled={disabled}
             onClick={() => void copy(uuid, 'uuid')}
           />
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            className="h-8 shrink-0"
+          <ReplaceButton
+            label="Replace UUID"
+            busy={pending === 'address'}
             disabled={locked || pending !== null}
             onClick={() => setConfirm('address')}
-            data-testid="bot-webhook-replace-address"
-          >
-            <RefreshCw className="h-4 w-4" />
-            {pending === 'address' ? 'Replacing…' : 'Replace address'}
-          </Button>
+            testId="bot-webhook-replace-address"
+          />
         </div>
       </div>
 
@@ -215,18 +234,13 @@ export const BotWebhookAddressPanel: React.FC<BotWebhookAddressPanelProps> = ({
               disabled={disabled}
               onClick={() => void copy(secret, 'secret')}
             />
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              className="h-8 shrink-0"
+            <ReplaceButton
+              label="Replace secret"
+              busy={pending === 'secret'}
               disabled={locked || pending !== null}
               onClick={() => setConfirm('replaceSecret')}
-              data-testid="bot-webhook-replace-secret"
-            >
-              <KeyRound className="h-4 w-4" />
-              {pending === 'secret' ? 'Replacing…' : 'Replace secret'}
-            </Button>
+              testId="bot-webhook-replace-secret"
+            />
           </div>
         ) : (
           <Button
@@ -249,9 +263,9 @@ export const BotWebhookAddressPanel: React.FC<BotWebhookAddressPanelProps> = ({
       <ConfirmationDialog
         open={confirm === 'address'}
         onOpenChange={(open) => !open && setConfirm(null)}
-        title="Replace the webhook address?"
-        description="The old address stops working immediately: update every alert that sends to this bot."
-        confirmText="Replace address"
+        title="Replace the UUID?"
+        description="The old UUID stops working immediately: update every alert that sends to this bot."
+        confirmText="Replace UUID"
         variant="destructive"
         onConfirm={() => void webhook.replaceAddress()}
       />

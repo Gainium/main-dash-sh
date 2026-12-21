@@ -99,8 +99,9 @@ describe('webhook rows (main-app spec 580)', () => {
       label: 'Refused',
       variant: 'warning',
     });
-    expect(row('Webhook address viewed through the dashboard from ::1').label).toBe('Address viewed');
-    expect(row('Webhook address replaced through the dashboard').label).toBe('Address replaced');
+    expect(row('Webhook address viewed through the dashboard from ::1').label).toBe('UUID viewed');
+    expect(row('Webhook address replaced through the dashboard').label).toBe('UUID replaced');
+    expect(row('Webhook UUID viewed through API key (k1) from ::1').label).toBe('UUID viewed');
     expect(row('Webhook secret turned on through the dashboard from ::1').label).toBe('Secret required');
     expect(row('Webhook secret replaced through API key (k1)').label).toBe('Secret replaced');
   });

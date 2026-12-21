@@ -15,7 +15,7 @@
  * old secret stops working at once). Without it (demo, not the owner) the
  * messages show a placeholder, and no test can be sent.
  */
-import { Check, Copy, KeyRound, Send } from 'lucide-react';
+import { Check, Copy, Send } from 'lucide-react';
 import React from 'react';
 
 import { Badge } from '@/components/ui/badge';
@@ -30,6 +30,7 @@ import {
 } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import WebhooksDisabledWarning from '@/components/webhook/WebhooksDisabledWarning';
+import { ReplaceButton } from '@/components/webhook/BotWebhookAddressPanel';
 import { InfoIcon, Tooltip } from '@/components/ui/tooltip';
 import { useLatestPrices } from '@/hooks/useLatestPrices';
 import {
@@ -332,20 +333,13 @@ export const SignalWebhookPanel: React.FC<SignalWebhookPanelProps> = ({
                 onClick={() => copy(secret, 'secret')}
               />
               {canRegenerate ? (
-                <Tooltip tooltip={SIGNAL_TOOLTIPS.regenerateSecret}>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    className="h-8 shrink-0"
-                    disabled={regenerate.isPending}
-                    onClick={() => setConfirmOpen(true)}
-                    data-testid="signal-regenerate-secret"
-                  >
-                    <KeyRound className="h-4 w-4" />
-                    {regenerate.isPending ? 'Regenerating…' : 'Regenerate secret'}
-                  </Button>
-                </Tooltip>
+                <ReplaceButton
+                  label="Replace secret"
+                  busy={regenerate.isPending}
+                  disabled={regenerate.isPending}
+                  onClick={() => setConfirmOpen(true)}
+                  testId="signal-regenerate-secret"
+                />
               ) : null}
             </div>
           ) : (

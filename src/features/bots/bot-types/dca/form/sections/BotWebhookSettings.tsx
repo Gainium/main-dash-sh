@@ -829,7 +829,7 @@ export const BotWebhookSettings: React.FC<BotWebhookSettingsProps> = ({
         <Tooltip
           tooltip={
             !payloadsReady
-              ? 'Show the webhook address first'
+              ? 'Show the UUID first'
               : copiedId === trackingId
                 ? 'Copied!'
                 : 'Copy payload'
@@ -944,8 +944,8 @@ export const BotWebhookSettings: React.FC<BotWebhookSettingsProps> = ({
               }
               description={
                 isTerminal
-                  ? 'The webhook address and secret are created with the deal. After placing it, open Open orders → Edit → Webhooks to copy these payloads.'
-                  : 'Payloads need the bot\'s webhook address and secret, which are created when the bot is saved. New bots require the secret in every payload.'
+                  ? 'The UUID and secret are created with the deal. After placing it, open Open orders → Edit → Webhooks to copy these payloads.'
+                  : 'Payloads need the bot\'s UUID and secret, which are created when the bot is saved. New bots require the secret in every payload.'
               }
             />
           )}

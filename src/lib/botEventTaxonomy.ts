@@ -152,10 +152,10 @@ const webhookLabel = (
 ): { label: string; variant: EventVariant } => {
   if (/^webhook \S+ refused/.test(desc))
     return { label: 'Refused', variant: 'warning' };
-  if (desc.startsWith('webhook address viewed'))
-    return { label: 'Address viewed', variant: 'info' };
-  if (desc.startsWith('webhook address replaced'))
-    return { label: 'Address replaced', variant: 'info' };
+  if (/^webhook (address|uuid) viewed/.test(desc))
+    return { label: 'UUID viewed', variant: 'info' };
+  if (/^webhook (address|uuid) replaced/.test(desc))
+    return { label: 'UUID replaced', variant: 'info' };
   if (desc.startsWith('webhook secret turned on'))
     return { label: 'Secret required', variant: 'info' };
   if (desc.startsWith('webhook secret replaced'))
