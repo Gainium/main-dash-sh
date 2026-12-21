@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.164.1] - 2026-12-21
+
+### Fixed
+
+- Event headlines keep acronyms such as UUID, TP and SL in capitals
+
 ## [2.164.0] - 2026-12-21
 
 ### Added
