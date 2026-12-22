@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.164.2] - 2026-12-22
+
+### Added
+
+- Extension points for host apps: an app-wide banner slot, a slot beside New on the bot lists, and an optional "Panic close" bot action (hidden unless the host app provides it)
+
 ## [2.164.1] - 2026-12-21
 
 ### Fixed
