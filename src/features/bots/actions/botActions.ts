@@ -31,7 +31,6 @@ import {
   ExternalLink,
   LineChart,
   MinusCircle,
-  OctagonX,
   Play,
   RefreshCw,
   RotateCcw,
@@ -153,8 +152,6 @@ export interface BotActionContext {
   form?: BotFormActionContext;
   /** The backend offers in-place reverse (cloud edition). */
   reverseAvailable?: boolean;
-  /** The host app offers panic close (see `lib/extensions/panicClose`). */
-  panicCloseAvailable?: boolean;
 }
 
 export const BOT_ACTION_IDS = [
@@ -162,7 +159,6 @@ export const BOT_ACTION_IDS = [
   'star',
   'start',
   'stop',
-  'panicClose',
   'restart',
   'reverse',
   'edit',
@@ -218,10 +214,6 @@ export interface BotActionDef {
   /** Lifecycle actions the drawer footer renders as buttons. */
   lifecycle?: boolean;
   handler: BotActionHandler;
-  /** Whether this build offers the action at all (also gates bulk). */
-  available?: (
-    ctx: Pick<BotActionContext, 'panicCloseAvailable'>
-  ) => boolean;
   /** Extra visibility rule (kind applicability is checked first). */
   visible?: (bot: BotRef, ctx: BotActionContext) => boolean;
   /** Status-based block; returns the tooltip reason when blocked. */
@@ -230,10 +222,6 @@ export interface BotActionDef {
 }
 
 const saved = (bot: BotRef) => bot.id !== '';
-
-/** A stopped grid bot no longer tracks its coins, so it has nothing to close. */
-const canPanicClose = (bot: BotRef) =>
-  bot.active || (bot.kind !== 'grid' && bot.activeDeals > 0);
 
 const ARCHIVED_START_REASON = 'Unarchive the bot before starting it.';
 const ARCHIVED_EDIT_REASON = 'Unarchive the bot before editing it.';
@@ -295,21 +283,6 @@ export const botActions: readonly BotActionDef[] = [
     handler: 'runner',
     visible: (bot) => saved(bot) && bot.active,
     bulk: { appliesTo: 'any', eligible: (bot) => bot.active },
-  },
-  {
-    // Stop the bot and close its open deals at market, checked until each
-    // one is closed. A stopped bot can still have open deals.
-    id: 'panicClose',
-    label: () => 'Panic close',
-    icon: OctagonX,
-    group: 'primary',
-    kinds: ALL_BOT_KINDS,
-    mutating: true,
-    destructive: true,
-    handler: 'runner',
-    available: (ctx) => !!ctx.panicCloseAvailable,
-    visible: (bot) => saved(bot) && canPanicClose(bot),
-    bulk: { appliesTo: 'any', eligible: (bot) => canPanicClose(bot) },
   },
   {
     id: 'restart',
@@ -520,9 +493,7 @@ export const isBotActionVisible = (
   bot: BotRef,
   ctx: BotActionContext
 ): boolean =>
-  def.kinds.includes(bot.kind) &&
-  (def.available?.(ctx) ?? true) &&
-  (def.visible ? def.visible(bot, ctx) : true);
+  def.kinds.includes(bot.kind) && (def.visible ? def.visible(bot, ctx) : true);
 
 /** A resolved, render-ready action item. */
 export interface BotActionItem {
@@ -621,7 +592,6 @@ export const BOT_ACTION_SURFACES: Record<BotActionSurfaceId, BotActionSurface> =
       exclude: [
         'openNewTab',
         'star',
-        'panicClose',
         'reverse',
         'clone',
         'shareConfig',
@@ -636,7 +606,6 @@ export const BOT_ACTION_SURFACES: Record<BotActionSurfaceId, BotActionSurface> =
       exclude: [
         'start',
         'stop',
-        'panicClose',
         'restart',
         'reverse',
         'edit',
@@ -657,7 +626,6 @@ export const BOT_ACTION_SURFACES: Record<BotActionSurfaceId, BotActionSurface> =
         'star',
         'start',
         'stop',
-        'panicClose',
         'restart',
         'reverse',
         'edit',
@@ -690,7 +658,6 @@ export const BOT_ACTION_SURFACES: Record<BotActionSurfaceId, BotActionSurface> =
         'star',
         'start',
         'stop',
-        'panicClose',
         'restart',
         'reverse',
         'edit',
@@ -831,17 +798,14 @@ export interface BotBulkActionItem<T> {
  */
 export function buildBotBulkActions<T>(params: {
   toRef: (row: T) => BotRef;
-  ctx: Pick<
-    BotActionContext,
-    'readOnly' | 'viewOnly' | 'panicCloseAvailable'
-  >;
+  ctx: Pick<BotActionContext, 'readOnly' | 'viewOnly'>;
   onAction: (id: BotActionId, bots: BotRef[]) => void;
 }): BotBulkActionItem<T>[] {
   const { toRef, ctx, onAction } = params;
   const bulkCtx: BotActionContext = { ...ctx, starred: false, pending: {} };
   const lockReason = readOnlyReason(bulkCtx);
   return botActions
-    .filter((def) => def.bulk && (def.available?.(bulkCtx) ?? true))
+    .filter((def) => def.bulk)
     .map((def) => ({
       id: def.id,
       // Bulk labels are static (no per-bot wording).

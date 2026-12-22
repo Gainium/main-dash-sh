@@ -193,10 +193,6 @@ export interface SlotPropsMap {
    *  Mounted once in MainLayout above the page content. */
   'layout.panicClose': Record<string, unknown>;
 
-  /** Extra buttons in a bot list page's header, before "New". Not on phones
-   *  (below the sm breakpoint). Sh renders nothing. */
-  'bots.list.actions': Record<string, unknown>;
-
   /** Promotional entry in the navigation sidebar, above the trading-mode
    *  footer. `collapsed` is true while the sidebar shows icons only, so the
    *  filler can switch between a compact and an extended layout;

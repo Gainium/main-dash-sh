@@ -12,10 +12,6 @@ import {
   type BotRef,
 } from '@/features/bots/actions/botActions';
 import { isReadOnly } from '@/lib/demoMode';
-import {
-  isPanicCloseAvailable,
-  openPanicClose,
-} from '@/lib/extensions/panicClose';
 import { useBaseFundingAccess } from '@/hooks/useBaseFundingAccess';
 import { logger } from '@/lib/loggerInstance';
 import { toast } from '@/lib/toast';
@@ -51,7 +47,6 @@ const NONE_ELIGIBLE: Partial<Record<BotActionId, string>> = {
   start: 'No stopped bots selected',
   stop: 'No active bots selected',
   restart: 'No active bots selected',
-  panicClose: 'The selected bots have nothing to close',
   archive: 'Only stopped bots can be archived. Stop the bots first.',
   unarchive: 'No archived bots selected',
   delete:
@@ -193,14 +188,6 @@ export function useBulkBotRunner<T>(toRef: (row: T) => BotRef): {
       if (emptyMessage) toast.info(emptyMessage);
       return;
     }
-    if (id === 'panicClose') {
-      // One run for the whole selection, with its own confirmation.
-      openPanicClose({
-        kind: 'bots',
-        bots: targets.map((bot) => ({ botId: bot.id, botType: bot.kind })),
-      });
-      return;
-    }
     if (id === 'start' || id === 'stop') {
       setPending({ type: 'status', action: id, targets, selected: bots.length });
     } else if (id === 'delete') {
@@ -323,7 +310,7 @@ export function useBulkBotRunner<T>(toRef: (row: T) => BotRef): {
   }, [pending, runEach]);
 
   const bulkActions = useMemo(
-    () => buildBotBulkActions<T>({ toRef, ctx: { readOnly, viewOnly: false, panicCloseAvailable: isPanicCloseAvailable() }, onAction }),
+    () => buildBotBulkActions<T>({ toRef, ctx: { readOnly, viewOnly: false }, onAction }),
     [toRef, readOnly, onAction]
   );
 

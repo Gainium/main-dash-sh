@@ -1327,7 +1327,6 @@ const GridBots: React.FC = () => {
                   </div>
 
                   <div className="flex items-center gap-xs justify-end">
-                    <Slot name="bots.list.actions" />
                     {readOnly ? (
                       <span title="Creating bots is not available in demo mode">
                         <MotionButton variant="default" disabled={true}>

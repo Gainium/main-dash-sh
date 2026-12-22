@@ -1654,7 +1654,6 @@ const ComboBots: React.FC = () => {
                         <TabsTrigger value="bots">Bots</TabsTrigger>
                         <TabsTrigger value="deals">Deals</TabsTrigger>
                       </TabsList>
-                      <Slot name="bots.list.actions" />
                       {readOnly ? (
                         <span title="Creating bots is not available in demo mode">
                           <MotionButton variant="default" disabled={true}>

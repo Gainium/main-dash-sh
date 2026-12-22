@@ -5,10 +5,6 @@ import { toast } from '@/lib/toast';
 import { logger } from '@/lib/loggerInstance';
 import { isReadOnly } from '@/lib/demoMode';
 import { IS_CLOUD } from '@/config/mode';
-import {
-  isPanicCloseAvailable,
-  openPanicClose,
-} from '@/lib/extensions/panicClose';
 import { stageDuplicateToOtherMode } from '@/hooks/useBotConfigPreload';
 import { usePaperContext } from '@/hooks/usePaperContext';
 import { useBaseFundingAccess } from '@/hooks/useBaseFundingAccess';
@@ -306,7 +302,6 @@ export function useBotActions(
       ...(statusPendingLabel ? { statusPendingLabel } : {}),
       ...(form ? { form } : {}),
       reverseAvailable: IS_CLOUD,
-      panicCloseAvailable: isPanicCloseAvailable(),
     }),
     [
       readOnly,
@@ -490,12 +485,6 @@ export function useBotActions(
         }
         setStatusModalStatus(target.status);
         setStatusModalOpen(true);
-        return;
-      case 'panicClose':
-        openPanicClose({
-          kind: 'bots',
-          bots: [{ botId: target.id, botType: target.kind }],
-        });
         return;
       case 'restart':
         restartMutate(

@@ -91,7 +91,6 @@ import { useDrawerBot } from '@/hooks/useDrawerBot';
 import { useBotModeGuard } from '@/hooks/bots/base/useBotModeGuard';
 import { useAuthStore } from '@/stores/authStore';
 import { useIsReadOnly } from '@/lib/demoMode';
-import { Slot } from '@/lib/extensions';
 import { BOT_METRIC_DESCRIPTIONS } from '@/lib/botMetricDescriptions';
 import { useAccountTimeZone } from '@/hooks/useAccountTimeZone';
 import CoinPair from '@/components/widgets/shared/CoinPair';
@@ -1392,7 +1391,6 @@ export const HedgeDcaBotsList = ({
                         <TabsTrigger value="bots">Bots</TabsTrigger>
                         <TabsTrigger value="deals">Deals</TabsTrigger>
                       </TabsList>
-                      <Slot name="bots.list.actions" />
                       {readOnly ? (
                         <span title="Creating bots is not available in demo mode">
                           <MotionButton variant="default" disabled={true}>
