@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.164.4] - 2026-12-22
+
+### Fixed
+
+- **Connecting Hyperliquid or Aster in Regular mode no longer mentions a builder fee**: the window now says that Gainium adds no builder fee and that your bots use your plan's credits. The builder-fee note shows only for Free connections.
+
 ## [2.164.3] - 2026-12-22
 
 ### Changed
