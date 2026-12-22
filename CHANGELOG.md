@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.164.3] - 2026-12-22
+
+### Changed
+
+- The host-app slot on the bot lists is not shown on phones
+
 ## [2.164.2] - 2026-12-22
 
 ### Added
