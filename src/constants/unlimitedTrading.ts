@@ -36,7 +36,7 @@ export type BuilderFeeVenue = {
   legs: Partial<
     Record<ExchangeEnum, { market: BuilderFeeMarket; feeTenthBp: number }>
   >;
-  /** The note under "Integration type" when connecting. */
+  /** The note under "Integration type" for a Free-mode connection. */
   connectNote: string;
   /** Help article on unlimited trading through this venue. */
   helpUrl: string;
@@ -64,6 +64,10 @@ export const builderFeeVenues: readonly BuilderFeeVenue[] = [
     helpUrl: '/help/unlimited-trading-aster',
   },
 ];
+
+/** The same note for a Regular connection, on any builder-fee venue. */
+export const regularConnectNote =
+  "Regular connection: Gainium adds no builder fee to your trades. Your bots use your plan's credits. The exchange's own trading fees still apply.";
 
 /**
  * The builder-fee venue a provider belongs to. `…All` selections count as

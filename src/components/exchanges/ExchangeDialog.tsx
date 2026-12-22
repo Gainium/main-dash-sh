@@ -97,6 +97,7 @@ const ExchangeDialog: React.FC<ExchangeDialogProps> = ({
       coinToTopUp: 'USDT', // Default - will be updated by ExchangeForm based on available assets
       hedgeMode: exchangeData.hedge || false,
       ignoreFees: exchangeData.zeroFee || false,
+      affiliate: exchangeData.affiliate,
     };
   };
 

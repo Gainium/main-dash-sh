@@ -47,6 +47,9 @@ export interface ExchangeFormData {
 
   // Hyperliquid-specific settings
   useApproveBuilderFees?: boolean;
+  // Edit mode: whether the saved connection pays the builder fee. Undefined
+  // when the exchange was opened without its full record.
+  affiliate?: boolean | null;
   subaccount?: boolean;
 
   // Advanced settings

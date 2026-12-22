@@ -4,6 +4,7 @@ import { getExchangeSignup } from '@/constants/affiliateLinks';
 import {
   builderFeeVenueOf,
   offersUnlimitedTrading,
+  regularConnectNote,
   tenthBpToPercent,
 } from '@/constants/unlimitedTrading';
 import { UnlimitedBadge } from './UnlimitedBadge';
@@ -284,6 +285,12 @@ const ExchangeForm: React.FC<ExchangeFormProps> = ({
   const isWeb3Agent = isHyperliquid || isAster;
   const venueName = isAster ? 'Aster' : 'Hyperliquid';
   const builderFeeVenue = builderFeeVenueOf(formData.provider);
+  // An existing connection keeps the fee it was saved with; the toggle resets
+  // to the plan's default. Not known (undefined) must not read as "no fee".
+  const paysBuilderFee =
+    mode === 'edit'
+      ? initialData?.affiliate === undefined || !!initialData.affiliate
+      : formData.useApproveBuilderFees;
   // "0.07% spot, 0.045% perps": the fees the wallet approves, spot first.
   const builderFeeSummary = useMemo(
     () =>
@@ -1717,7 +1724,9 @@ const ExchangeForm: React.FC<ExchangeFormProps> = ({
               </div>
               {builderFeeVenue && (
                 <p className="text-sm text-muted-foreground">
-                  {builderFeeVenue.connectNote}{' '}
+                  {paysBuilderFee
+                    ? builderFeeVenue.connectNote
+                    : regularConnectNote}{' '}
                   <HelpArticlePill url={builderFeeVenue.helpUrl} />
                 </p>
               )}
