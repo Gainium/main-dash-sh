@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.164.5] - 2026-12-22
+
+### Changed
+
+- Bot lists and bot menus no longer have extension points for a host-provided close action
+
 ## [2.164.4] - 2026-12-22
 
 ### Fixed
