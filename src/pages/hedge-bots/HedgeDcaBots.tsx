@@ -91,6 +91,7 @@ import { useDrawerBot } from '@/hooks/useDrawerBot';
 import { useBotModeGuard } from '@/hooks/bots/base/useBotModeGuard';
 import { useAuthStore } from '@/stores/authStore';
 import { useIsReadOnly } from '@/lib/demoMode';
+import { Slot } from '@/lib/extensions';
 import { BOT_METRIC_DESCRIPTIONS } from '@/lib/botMetricDescriptions';
 import { useAccountTimeZone } from '@/hooks/useAccountTimeZone';
 import CoinPair from '@/components/widgets/shared/CoinPair';
@@ -1356,13 +1357,14 @@ export const HedgeDcaBotsList = ({
                       )}
                     </div>
                   </div>
-                  <div className="w-full sm:hidden mt-2">
+                  <div className="flex w-full items-center gap-xs sm:hidden mt-2">
                     <BotListStatsBoxes
                       stats={botListStats}
                       privacyMode={privacyMode}
                       isLoading={isLoading}
-                      className="w-full"
+                      className="min-w-0 flex-1"
                     />
+                    <Slot name="bots.list.actions" />
                   </div>
 
                   {/* Large screens: title, stats and button on a single row */}
@@ -1391,6 +1393,7 @@ export const HedgeDcaBotsList = ({
                         <TabsTrigger value="bots">Bots</TabsTrigger>
                         <TabsTrigger value="deals">Deals</TabsTrigger>
                       </TabsList>
+                      <Slot name="bots.list.actions" />
                       {readOnly ? (
                         <span title="Creating bots is not available in demo mode">
                           <MotionButton variant="default" disabled={true}>

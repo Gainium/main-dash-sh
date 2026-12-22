@@ -39,6 +39,13 @@ const ref = (kind: BotKind, status: string, over: Partial<BotRef> = {}): BotRef 
 
 const ctxVariants = {
   normal: { readOnly: false, viewOnly: false, starred: false, pending: {} },
+  panicClose: {
+    readOnly: false,
+    viewOnly: false,
+    starred: false,
+    pending: {},
+    panicCloseAvailable: true,
+  },
   demo: { readOnly: true, viewOnly: false, starred: true, pending: {} },
   viewOnly: { readOnly: false, viewOnly: true, starred: false, pending: {} },
   formEdit: {
@@ -123,6 +130,30 @@ test.describe('bot actions gating', () => {
     ctx: BotActionContext = normal
   ) =>
     buildSurfaceItems(surface, bot, ctx);
+
+  test('panic close: only where the host app offers it, and with something to close', () => {
+    const on = ctxVariants.panicClose;
+    const has = (bot: BotRef, ctx: BotActionContext = on) =>
+      ids('card', bot, ctx).some((i) => i.id === 'panicClose');
+    expect(has(ref('dca', 'open'), normal)).toBe(false);
+    for (const kind of KINDS) expect(has(ref(kind, 'open')), kind).toBe(true);
+    // A stopped bot can still hold open deals; a stopped grid tracks nothing.
+    expect(has(ref('dca', 'closed'))).toBe(false);
+    expect(has(ref('dca', 'closed', { activeDeals: 2 }))).toBe(true);
+    expect(has(ref('grid', 'closed', { activeDeals: 2 }))).toBe(false);
+    const item = ids('card', ref('dca', 'open'), on).find(
+      (i) => i.id === 'panicClose'
+    );
+    expect(item?.destructive).toBe(true);
+    const bulk = (panicCloseAvailable: boolean) =>
+      buildBotBulkActions<BotRef>({
+        toRef: (b) => b,
+        ctx: { readOnly: false, viewOnly: false, panicCloseAvailable },
+        onAction: () => undefined,
+      }).map((i) => i.id);
+    expect(bulk(true)).toContain('panicClose');
+    expect(bulk(false)).not.toContain('panicClose');
+  });
 
   test('delete on a running bot is shown disabled with its reason', () => {
     const del = ids('card', ref('dca', 'open')).find((i) => i.id === 'delete');
@@ -263,7 +294,8 @@ test.describe('bot bulk actions', () => {
 
   test('bulk entries come from the registry bulk metadata', () => {
     expect(build().map((a) => a.id)).toEqual(
-      botActions.filter((d) => d.bulk).map((d) => d.id)
+      // `available` actions need a host app that offers them.
+      botActions.filter((d) => d.bulk && !d.available).map((d) => d.id)
     );
   });
 

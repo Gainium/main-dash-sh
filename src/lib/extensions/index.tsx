@@ -188,6 +188,16 @@ export interface SlotPropsMap {
    *  MainLayout above the page content. */
   'layout.maintenanceBanner': Record<string, unknown>;
 
+  /** Panic close: the confirmation / live-result dialog and the banner that
+   *  shows a run in progress on every page. Cloud only; sh renders nothing.
+   *  Mounted once in MainLayout above the page content. */
+  'layout.panicClose': Record<string, unknown>;
+
+  /** Extra buttons in a bot list page's header, before "New". Rendered twice
+   *  (small and large screens), so fillers hold no state of their own. Sh
+   *  renders nothing. */
+  'bots.list.actions': Record<string, unknown>;
+
   /** Promotional entry in the navigation sidebar, above the trading-mode
    *  footer. `collapsed` is true while the sidebar shows icons only, so the
    *  filler can switch between a compact and an extended layout;

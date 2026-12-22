@@ -1943,13 +1943,14 @@ const TradingBots: React.FC = () => {
                     </div>
 
                     {/* Small screens: full-width stats row */}
-                    <div className="w-full sm:hidden mt-2">
+                    <div className="flex w-full items-center gap-xs sm:hidden mt-2">
                       <BotListStatsBoxes
                         stats={statsData.botListStats}
                         privacyMode={privacyMode}
                         isLoading={botsLoading || statsLoading}
-                        className="w-full"
+                        className="min-w-0 flex-1"
                       />
+                      <Slot name="bots.list.actions" />
                     </div>
 
                     {/* Large screens: title, stats and button on a single row */}
@@ -1983,6 +1984,7 @@ const TradingBots: React.FC = () => {
                           <TabsTrigger value="bots">Bots</TabsTrigger>
                           <TabsTrigger value="deals">Deals</TabsTrigger>
                         </TabsList>
+                        <Slot name="bots.list.actions" />
                         {readOnly ? (
                           <span title="Creating bots is not available in demo mode">
                             <MotionButton variant="default" disabled={true}>

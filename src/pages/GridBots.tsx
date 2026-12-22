@@ -1285,14 +1285,15 @@ const GridBots: React.FC = () => {
                 </div>
 
                 {/* Small screens: full-width stats row */}
-                <div className="w-full sm:hidden mt-2">
+                <div className="flex w-full items-center gap-xs sm:hidden mt-2">
                   <BotListStatsBoxes
                     stats={botListStats}
                     privacyMode={privacyMode}
                     isLoading={botsLoading || statsLoading}
                     activityLabel="bots"
-                    className="w-full"
+                    className="min-w-0 flex-1"
                   />
+                  <Slot name="bots.list.actions" />
                 </div>
 
                 {/* Large screens: title, stats and button on a single row */}
@@ -1327,6 +1328,7 @@ const GridBots: React.FC = () => {
                   </div>
 
                   <div className="flex items-center gap-xs justify-end">
+                    <Slot name="bots.list.actions" />
                     {readOnly ? (
                       <span title="Creating bots is not available in demo mode">
                         <MotionButton variant="default" disabled={true}>

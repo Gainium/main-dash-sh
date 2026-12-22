@@ -1604,7 +1604,7 @@ const ComboBots: React.FC = () => {
                   </div>
 
                   {/* Small screens: full-width stats row */}
-                  <div className="w-full sm:hidden mt-2">
+                  <div className="flex w-full items-center gap-xs sm:hidden mt-2">
                     <BotListStatsBoxes
                       stats={botListStats}
                       privacyMode={privacyMode}
@@ -1612,8 +1612,9 @@ const ComboBots: React.FC = () => {
                       realizedTooltip={
                         BOT_METRIC_DESCRIPTIONS.combo.comboRealizedPnl
                       }
-                      className="w-full"
+                      className="min-w-0 flex-1"
                     />
+                    <Slot name="bots.list.actions" />
                   </div>
 
                   {/* Large screens: title, stats and button on a single row */}
@@ -1654,6 +1655,7 @@ const ComboBots: React.FC = () => {
                         <TabsTrigger value="bots">Bots</TabsTrigger>
                         <TabsTrigger value="deals">Deals</TabsTrigger>
                       </TabsList>
+                      <Slot name="bots.list.actions" />
                       {readOnly ? (
                         <span title="Creating bots is not available in demo mode">
                           <MotionButton variant="default" disabled={true}>

@@ -76,6 +76,7 @@ import { useDrawerBot } from '@/hooks/useDrawerBot';
 import { useBotModeGuard } from '@/hooks/bots/base/useBotModeGuard';
 import { useAuthStore } from '@/stores/authStore';
 import { useIsReadOnly } from '@/lib/demoMode';
+import { Slot } from '@/lib/extensions';
 import { BOT_METRIC_DESCRIPTIONS } from '@/lib/botMetricDescriptions';
 import { useAccountTimeZone } from '@/hooks/useAccountTimeZone';
 
@@ -1074,7 +1075,7 @@ const HedgeComboBots = () => {
                       </MotionButton>
                     )}
                   </div>
-                  <div className="w-full sm:hidden mt-2">
+                  <div className="flex w-full items-center gap-xs sm:hidden mt-2">
                     <BotListStatsBoxes
                       stats={botListStats}
                       privacyMode={privacyMode}
@@ -1082,8 +1083,9 @@ const HedgeComboBots = () => {
                       realizedTooltip={
                         BOT_METRIC_DESCRIPTIONS.hedge.comboRealizedPnl
                       }
-                      className="w-full"
+                      className="min-w-0 flex-1"
                     />
+                    <Slot name="bots.list.actions" />
                   </div>
 
                   <div className="hidden sm:grid sm:grid-cols-[auto_1fr_auto] sm:items-center w-full">
@@ -1109,6 +1111,7 @@ const HedgeComboBots = () => {
                         }
                       />
                     </div>
+                    <Slot name="bots.list.actions" />
                     {readOnly ? (
                       <span title="Creating bots is not available in demo mode">
                         <MotionButton variant="default" disabled={true}>

@@ -530,6 +530,9 @@ const MainLayoutContent: React.FC<MainLayoutContentProps> = ({
                 nothing (a self-hosted operator maintains their own box). */}
             <Slot name="layout.maintenanceBanner" />
 
+            {/* Cloud-only: a panic close in progress, and its dialog. */}
+            <Slot name="layout.panicClose" />
+
             {/* Self-hosted-only encryption-key recommendation. Renders
                 nothing on cloud (the query is not even sent) and nothing
                 once the operator has set a key or dismissed the notice. */}
