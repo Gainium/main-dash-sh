@@ -1357,14 +1357,13 @@ export const HedgeDcaBotsList = ({
                       )}
                     </div>
                   </div>
-                  <div className="flex w-full items-center gap-xs sm:hidden mt-2">
+                  <div className="w-full sm:hidden mt-2">
                     <BotListStatsBoxes
                       stats={botListStats}
                       privacyMode={privacyMode}
                       isLoading={isLoading}
-                      className="min-w-0 flex-1"
+                      className="w-full"
                     />
-                    <Slot name="bots.list.actions" />
                   </div>
 
                   {/* Large screens: title, stats and button on a single row */}

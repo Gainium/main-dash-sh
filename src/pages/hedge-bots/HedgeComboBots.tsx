@@ -1075,7 +1075,7 @@ const HedgeComboBots = () => {
                       </MotionButton>
                     )}
                   </div>
-                  <div className="flex w-full items-center gap-xs sm:hidden mt-2">
+                  <div className="w-full sm:hidden mt-2">
                     <BotListStatsBoxes
                       stats={botListStats}
                       privacyMode={privacyMode}
@@ -1083,9 +1083,8 @@ const HedgeComboBots = () => {
                       realizedTooltip={
                         BOT_METRIC_DESCRIPTIONS.hedge.comboRealizedPnl
                       }
-                      className="min-w-0 flex-1"
+                      className="w-full"
                     />
-                    <Slot name="bots.list.actions" />
                   </div>
 
                   <div className="hidden sm:grid sm:grid-cols-[auto_1fr_auto] sm:items-center w-full">
