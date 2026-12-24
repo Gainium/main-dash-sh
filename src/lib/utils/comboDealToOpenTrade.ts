@@ -16,9 +16,9 @@ import {
   calculateComboRangeBasis,
   calculateDealCost,
   calculateDealSize,
+  calculateDealUsagePercentage,
   calculateDealValue,
   dealWorkingMs,
-  isLongStrategy,
 } from '@/lib/utils/tradingMetrics';
 import { isCoinmExchange, isFuturesExchange } from '@/utils/exchangeUtils';
 import { formatDuration } from '@/utils/formatters';
@@ -72,6 +72,7 @@ export function comboDealToOpenTrade(
     marginType: deal.settings?.marginType,
   };
   const cost = calculateDealCost(metricsInput);
+  const usagePercentage = calculateDealUsagePercentage(deal);
   const rangeBasis = calculateComboRangeBasis(
     metricsInput,
     deal.usage?.max,
@@ -159,13 +160,7 @@ export function comboDealToOpenTrade(
     // Notional = the position's value, not cost + profit.
     value: calculateDealValue(metricsInput),
     size: calculateDealSize(metricsInput),
-    usagePercentage: (futures ? coinm : !isLongStrategy(deal.strategy))
-      ? deal.usage?.max?.base
-        ? ((deal.usage.current?.base || 0) / deal.usage.max.base) * 100
-        : 0
-      : deal.usage?.max?.quote
-        ? ((deal.usage.current?.quote || 0) / deal.usage.max.quote) * 100
-        : 0,
+    usagePercentage,
     createdTime,
     workingTime,
     drawdown: deal.stats?.drawdownPercent ? deal.stats.drawdownPercent * 100 : 0,
@@ -178,10 +173,7 @@ export function comboDealToOpenTrade(
       deal.stats?.timeInProfit && deal.stats?.trackTime
         ? `${((deal.stats.timeInProfit / deal.stats.trackTime) * 100).toFixed(1)}%`
         : '-',
-    outerGaugePercent:
-      deal.levels?.all > 0
-        ? (deal.levels.complete / deal.levels.all) * 100
-        : 0,
+    outerGaugePercent: usagePercentage,
     // Where a bot-managed TP / SL sits (see `projectExitLevels`).
     exitSettings: deal.settings as ExitSettings,
     takeProfitConfig: deal.settings ? tpSLConfig(deal.settings, 'tp', true) : '-',

@@ -55,6 +55,7 @@ import {
     calculateDealNetPnl,
     calculateDealOpenPnl,
     calculateDealSize,
+    calculateDealUsagePercentage,
     calculateDealValue,
     calculatePnlPercentage,
     calculatePnlPercentageNullable,
@@ -1133,11 +1134,7 @@ const OpenOrdersWidget: React.FC<OpenTradesWidgetProps> = ({
         stopLossConfig: deal.settings
           ? tpSLConfig(deal.settings, 'sl', isCombo)
           : '-',
-        // Calculate progress percentage for gauge
-        outerGaugePercent:
-          deal.levels.all > 0
-            ? (deal.levels.complete / deal.levels.all) * 100
-            : 0,
+        outerGaugePercent: calculateDealUsagePercentage(deal),
         dealId: deal._id,
         // Additional fields for old dashboard parity
         initialBalances: deal.initialBalances,

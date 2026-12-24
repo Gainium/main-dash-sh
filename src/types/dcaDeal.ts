@@ -8,6 +8,7 @@ import {
   calculateComboRangeBasis,
   calculateDealCost,
   calculateDealSize,
+  calculateDealUsagePercentage,
   calculateDealValue,
   dealWorkingMs,
   isLongStrategy,
@@ -331,21 +332,7 @@ export const transformDealToTrade = (
   // are supplied. Applies to every futures bot type (DCA, Combo, Hedge Combo).
   const leverage = deal.settings.leverage;
   const marginType = deal.settings.marginType;
-  // Usage is tracked on the quote side for LONG spot / USD-M futures and on the
-  // BASE side for SHORT spot / COIN-M futures. Reading only the quote side made
-  // short combos (and coin-m deals) report 0% usage.
-  const usesBaseSide = futures ? coinm : !isLongStrategy(deal.strategy);
-  const usageCurrentBase =
-    'base' in usage.current ? usage.current.base || 0 : 0;
-  const usageMaxBase =
-    usage.max && 'base' in usage.max ? usage.max.base || 0 : 0;
-  const usagePercentage = usesBaseSide
-    ? usageMaxBase
-      ? (usageCurrentBase / usageMaxBase) * 100
-      : 0
-    : usage.max?.quote
-      ? (usage.current.quote / usage.max.quote) * 100
-      : 0;
+  const usagePercentage = calculateDealUsagePercentage(deal);
   // Determine type based on bot configuration
   let dealType:
     | 'DCA'

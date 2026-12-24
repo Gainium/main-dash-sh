@@ -12,9 +12,9 @@ import { computeCompoundBreakdown } from '@/lib/utils/compoundBreakdown';
 import {
   calculateDealCost,
   calculateDealSize,
+  calculateDealUsagePercentage,
   calculateDealValue,
   dealWorkingMs,
-  isLongStrategy,
 } from '@/lib/utils/tradingMetrics';
 import { isCoinmExchange, isFuturesExchange } from '@/utils/exchangeUtils';
 import { extractPairAssets } from '@/utils/pairs';
@@ -65,6 +65,7 @@ export function dcaDealToOpenTrade(deal: DCADeals) {
     marginType: deal.settings?.marginType,
   };
   const cost = calculateDealCost(metricsInput);
+  const usagePercentage = calculateDealUsagePercentage(deal);
   const createdTime = deal.createTime ? new Date(deal.createTime) : new Date();
   // Closed/canceled deals stop at their close instead of counting on to now —
   // see `dealWorkingMs` (V1 parity, bug #567).
@@ -163,16 +164,7 @@ export function dcaDealToOpenTrade(deal: DCADeals) {
     // deal. Same helper as Terminal deals and V1's bot deals table.
     value: calculateDealValue(metricsInput),
     size: calculateDealSize(metricsInput),
-    // SHORT spot / COIN-M usage lives on the base side; reading only the quote
-    // side reported 0% usage for short deals (legacy parity with
-    // transformDealToTrade's `usesBaseSide`).
-    usagePercentage: (futures ? coinm : !isLongStrategy(deal.strategy))
-      ? deal.usage?.max?.base
-        ? ((deal.usage.current?.base || 0) / deal.usage.max.base) * 100
-        : 0
-      : deal.usage?.max?.quote
-        ? ((deal.usage.current?.quote || 0) / deal.usage.max.quote) * 100
-        : 0,
+    usagePercentage,
     createdTime,
     workingTime,
     drawdown: deal.stats?.drawdownPercent ? deal.stats.drawdownPercent * 100 : 0,
@@ -185,10 +177,7 @@ export function dcaDealToOpenTrade(deal: DCADeals) {
       deal.stats?.timeInProfit && deal.stats?.trackTime
         ? `${((deal.stats.timeInProfit / deal.stats.trackTime) * 100).toFixed(1)}%`
         : '-',
-    outerGaugePercent:
-      deal.levels?.all > 0
-        ? (deal.levels.complete / deal.levels.all) * 100
-        : 0,
+    outerGaugePercent: usagePercentage,
     // Where a bot-managed TP / SL sits (see `projectExitLevels`).
     exitSettings: deal.settings as ExitSettings,
     takeProfitConfig: deal.settings ? tpSLConfig(deal.settings, 'tp') : '-',

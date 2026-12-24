@@ -8,7 +8,7 @@ import { editedSettingsOf, percentBasisFromDeal } from '@/types/dcaDeal';
 import { isDealPnlPending, type LiveDealPnl } from '@/hooks/useLiveDealPnl';
 import { logger } from '@/lib/loggerInstance';
 import {
-  calculateDealOuterGaugePercentage,
+  calculateDealUsagePercentage,
   calculatePnlPercentage,
 } from '@/lib/utils/tradingMetrics';
 import type { TradeItem } from '@/lib/utils/tradeItemToOpenTrade';
@@ -42,22 +42,15 @@ type GaugeDeal = {
     maxUsd?: number;
   };
   strategy?: string;
-  initialBalances?: { base?: number; quote?: number };
-  currentBalances?: { base?: number; quote?: number };
+  exchange?: string;
+  settings?: { futures?: boolean | null; coinm?: boolean | null } | null;
   unrealizedProfit?: number;
 };
 const calculateDealGaugeValues = (
   deal: GaugeDeal,
   unrealizedProfit?: number
 ) => {
-  const outerGaugePercent = calculateDealOuterGaugePercentage({
-    strategy: deal.strategy,
-    initialBalances: deal.initialBalances,
-    currentBalances: deal.currentBalances,
-    usage: deal.usage,
-    min: 0,
-    max: 200,
-  });
+  const outerGaugePercent = calculateDealUsagePercentage(deal);
 
   // Calculate unrealized PnL percentage for center text display
   const finalUnrealizedProfit =

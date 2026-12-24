@@ -1,17 +1,15 @@
 import {
   BotMarginTypeEnum,
   DCADealStatusEnum,
+  ExchangeEnum,
   StrategyEnum,
 } from '../../types';
+import { isCoinmExchange, isFuturesExchange } from '@/utils/exchangeUtils';
 
 const STRATEGY_LONG_MARKERS = ['LONG', 'BUY'];
 
 export const toFiniteNumber = (value: number | undefined | null): number => {
   return Number.isFinite(value) ? Number(value) : 0;
-};
-
-const clamp = (value: number, min: number, max: number): number => {
-  return Math.max(min, Math.min(max, value));
 };
 
 // --------------------------------------------------------------------------
@@ -450,54 +448,37 @@ export const calculateUsagePercentage = (
   return (current / max) * 100;
 };
 
-export const calculateDealOuterGaugePercentage = (input: {
+/**
+ * How much of a deal's maximum cost is in use now, in percent. The one value
+ * behind every deal "Usage" gauge and column, so a deal reads the same on every
+ * page. The filled / total level count is the gauge's label, not its percent.
+ *
+ * Usage is tracked on the QUOTE side for LONG spot / USD-M futures and on the
+ * BASE side for SHORT spot / COIN-M.
+ */
+export const calculateDealUsagePercentage = (deal: {
   strategy?: string;
-  initialBalances?: { base?: number; quote?: number };
-  currentBalances?: { base?: number; quote?: number };
+  exchange?: ExchangeEnum | string;
+  settings?: { futures?: boolean | null; coinm?: boolean | null } | null;
   usage?: {
-    currentUsd?: number;
-    maxUsd?: number;
-    current?: { quote?: number };
-    max?: { quote?: number };
-  };
-  min?: number;
-  max?: number;
+    current?: { base?: number; quote?: number };
+    max?: { base?: number; quote?: number };
+  } | null;
 }): number => {
-  const {
-    strategy,
-    initialBalances,
-    currentBalances,
-    usage,
-    min = 0,
-    max = 200,
-  } = input;
-
-  const hasInitialBalances = Boolean(initialBalances);
-  let percentage = 0;
-
-  if (!hasInitialBalances) {
-    const currentUsageUsd =
-      toFiniteNumber(usage?.currentUsd) ||
-      toFiniteNumber(usage?.current?.quote);
-    const maxUsageUsd =
-      toFiniteNumber(usage?.maxUsd) || toFiniteNumber(usage?.max?.quote);
-    percentage = calculateUsagePercentage(currentUsageUsd, maxUsageUsd);
-    return clamp(percentage, min, max);
-  }
-
-  if (isLongStrategy(strategy)) {
-    const initialQuote = toFiniteNumber(initialBalances?.quote);
-    const currentQuote = toFiniteNumber(currentBalances?.quote);
-    if (initialQuote > 0) {
-      percentage = (1 - currentQuote / initialQuote) * 100;
-    }
-  } else {
-    const initialBase = toFiniteNumber(initialBalances?.base);
-    const currentBase = toFiniteNumber(currentBalances?.base);
-    if (initialBase > 0) {
-      percentage = (1 - currentBase / initialBase) * 100;
-    }
-  }
-
-  return clamp(percentage, min, max);
+  const exchange = deal.exchange ?? ExchangeEnum.binance;
+  const futures =
+    deal.settings?.futures === null
+      ? isFuturesExchange(exchange)
+      : deal.settings?.futures;
+  const coinm =
+    deal.settings?.coinm === null
+      ? isCoinmExchange(exchange)
+      : deal.settings?.coinm;
+  const side = (futures ? coinm : !isLongStrategy(deal.strategy))
+    ? 'base'
+    : 'quote';
+  return calculateUsagePercentage(
+    deal.usage?.current?.[side] ?? 0,
+    deal.usage?.max?.[side] ?? 0
+  );
 };
