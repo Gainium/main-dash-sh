@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.164.6] - 2026-12-24
+
+### Fixed
+
+- The Usage gauge on DCA, Combo and Terminal deals shows the same percentage on every page: how much of the deal's maximum cost is in use now. Some pages showed the share of filled levels instead
+
 ## [2.164.5] - 2026-12-22
 
 ### Changed
