@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.164.11] - 2026-12-25
+
+### Fixed
+
+- The order timeline names a closing order for what it was: "Stop loss", "Take profit", "Reduce" for a partial reduction, or "Closing order" when the order does not say. All of them read "Take profit" before.
+
 ## [2.164.10] - 2026-12-25
 
 ### Fixed
