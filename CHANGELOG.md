@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.164.10] - 2026-12-25
+
+### Fixed
+
+- Deal events call a stop loss a stop loss, not a take profit
+- Orders tables show the executed value and the real average price of an order that filled for less than its requested size
+
 ## [2.164.9] - 2026-12-25
 
 ### Fixed
