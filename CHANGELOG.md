@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.164.7] - 2026-12-25
+
+### Fixed
+
+- A deal that closed while the dashboard was not open no longer comes back as open after a reload, when the server's deal list loads before the browser's saved copy
+
 ## [2.164.6] - 2026-12-24
 
 ### Fixed
