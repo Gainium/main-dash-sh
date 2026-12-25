@@ -352,6 +352,7 @@ export const TerminalBasicSettings: React.FC<TerminalBasicSettingsProps> = (
     handleMarginTypeChange,
     handleBaseOrderTypeChange,
     baseOrderWarning,
+    isBaseOrderEmpty,
     setBaseOrderVariable,
     setEnterMarketTimeoutVariable,
     enterMarketTimeoutLocked,
@@ -700,7 +701,9 @@ export const TerminalBasicSettings: React.FC<TerminalBasicSettingsProps> = (
           <>
             {/* Legacy parity: no "Base Order Size" header — the Amount and Total
                 fields carry their own labels. */}
-            <SettingsRow alerts={alerts?.baseOrderSize ?? []}>
+            <SettingsRow
+              alerts={isBaseOrderEmpty ? [] : (alerts?.baseOrderSize ?? [])}
+            >
               <div className="space-y-xs">
                 <FieldVariableBinding
                   path="baseOrderSize"
@@ -740,6 +743,7 @@ export const TerminalBasicSettings: React.FC<TerminalBasicSettingsProps> = (
                   <TerminalAmountTotalFields
                     amountValue={amountFieldValue}
                     totalValue={totalFieldValue}
+                    empty={isBaseOrderEmpty}
                     orderSizeType={orderSizeType}
                     onAmountFocus={handleAmountFocus}
                     onAmountChange={handleAmountChange}

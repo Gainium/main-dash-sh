@@ -15,6 +15,7 @@ import { useBotFormSelector } from '@/contexts/bots/form/BotFormProvider';
 import { useGridForm } from '@/hooks/bots/grid/useGridForm';
 import { useBalanceStore } from '@/stores/live/balanceStore';
 import { normalizeBalanceAsset } from '@/utils/exchangeUtils';
+import { isCashAsset } from '@/utils/formatters';
 import type { BotFormAlert } from '@/types/bots/form';
 
 interface GridBudgetSettingsProps {
@@ -119,8 +120,19 @@ export const GridBudgetSettings: React.FC<GridBudgetSettingsProps> = ({
   // newer `alerts` map. Adapt locally to the SettingsRow alert chip
   // shape — same pattern as DCA rows that don't yet have validator
   // support for alerts (see BotControllerSettings).
-  const budgetAlerts: BotFormAlert[] = errors['budget']
-    ? [{ variant: 'error', message: errors['budget'], navId: 'budget' }]
+  // Blank, not 0: cleared on a switch to a pair with another quote (spec 205).
+  const isBudgetEmpty = (budget as unknown) === '';
+  const isCoinQuote = !!quoteAsset && !isCashAsset(quoteAsset);
+  const budgetAlerts: BotFormAlert[] = isBudgetEmpty
+    ? [
+        {
+          variant: 'error',
+          message: `Enter a new total${quoteAsset ? ` in ${quoteAsset}` : ''}`,
+          navId: 'budget',
+        },
+      ]
+    : errors['budget']
+      ? [{ variant: 'error', message: errors['budget'], navId: 'budget' }]
     : [];
   const ordersInAdvanceAlerts: BotFormAlert[] = errors['ordersInAdvance']
     ? [
@@ -151,6 +163,7 @@ export const GridBudgetSettings: React.FC<GridBudgetSettingsProps> = ({
         <div className="space-y-xs">
           <BalanceInput
             value={Number(budget ?? 0)}
+            empty={isBudgetEmpty}
             onChange={handleBudgetChange}
             placeholder="Enter total investment"
             availableBalance={availableBalance}
@@ -159,8 +172,8 @@ export const GridBudgetSettings: React.FC<GridBudgetSettingsProps> = ({
             balanceCurrency={quoteAdornmentLabel}
             coinIcon={<CoinIcon symbol={quoteAdornmentLabel} size="w-6 h-6" />}
             unitLabel={quoteAdornmentLabel}
-            precision={2}
-            step={0.01}
+            precision={isCoinQuote ? 8 : 2}
+            step={isCoinQuote ? 0.0001 : 0.01}
             {...(onUpdateBalances ? { onRefreshBalance: onUpdateBalances } : {})}
             showRefreshButton={typeof onUpdateBalances === 'function'}
             // A futures grid funds its levels from margin x leverage, not the

@@ -320,6 +320,8 @@ export const useStrategySettingsTab = ({
   const limitTimeout = useBotFormSelector('limitTimeout');
   const marginType = useBotFormSelector('marginType');
   const baseOrderSize = useBotFormSelector('baseOrderSize');
+  // Blank, not 0: cleared on a switch to a pair with another quote.
+  const isBaseOrderEmpty = baseOrderSize === '' && !isBaseOrderVarBound;
   const riskReductionValue = useBotFormSelector('riskReductionValue');
   const useLimitTimeout = useBotFormSelector('useLimitTimeout');
   const reinvestValue = useBotFormSelector('reinvestValue');
@@ -1329,18 +1331,22 @@ export const useStrategySettingsTab = ({
   const handleAmountFocus = useCallback(() => {
     setActivePerc('');
     if (orderSizeType !== OrderSizeTypeEnum.base) {
-      updateFormData('baseOrderSize', String(amountInBase));
+      if (!isBaseOrderEmpty) {
+        updateFormData('baseOrderSize', String(amountInBase));
+      }
       updateFormData('orderSizeType', OrderSizeTypeEnum.base);
     }
-  }, [orderSizeType, amountInBase, updateFormData]);
+  }, [orderSizeType, isBaseOrderEmpty, amountInBase, updateFormData]);
 
   const handleTotalFocus = useCallback(() => {
     setActivePerc('');
     if (orderSizeType !== OrderSizeTypeEnum.quote) {
-      updateFormData('baseOrderSize', String(totalInQuote));
+      if (!isBaseOrderEmpty) {
+        updateFormData('baseOrderSize', String(totalInQuote));
+      }
       updateFormData('orderSizeType', OrderSizeTypeEnum.quote);
     }
-  }, [orderSizeType, totalInQuote, updateFormData]);
+  }, [orderSizeType, isBaseOrderEmpty, totalInQuote, updateFormData]);
 
   // Base-order currency dropdown (bot form). Unlike the terminal's dual
   // amount/total fields (handleAmountFocus/handleTotalFocus above), the bot
@@ -1367,7 +1373,12 @@ export const useStrategySettingsTab = ({
 
       // Only convert between absolute denominations (base ↔ quote/usd), and
       // only when a price is available to convert with.
-      if (!fromPercent && !toPercent && effectivePrice > 0) {
+      if (
+        !isBaseOrderEmpty &&
+        !fromPercent &&
+        !toPercent &&
+        effectivePrice > 0
+      ) {
         const toBase = value === OrderSizeTypeEnum.base;
         const fromBase = orderSizeType === OrderSizeTypeEnum.base;
 
@@ -1384,7 +1395,14 @@ export const useStrategySettingsTab = ({
 
       updateFormData('orderSizeType', value);
     },
-    [orderSizeType, effectivePrice, amountInBase, totalInQuote, updateFormData]
+    [
+      orderSizeType,
+      isBaseOrderEmpty,
+      effectivePrice,
+      amountInBase,
+      totalInQuote,
+      updateFormData,
+    ]
   );
 
   // legacy blur handlers (1062, 1202): write baseOrderSize in the focused
@@ -1583,6 +1601,15 @@ export const useStrategySettingsTab = ({
       isError: false,
     };
 
+    if (isBaseOrderEmpty) {
+      const field =
+        orderSizeType === OrderSizeTypeEnum.base ? 'amount' : 'total';
+      const unit = baseOrderContext.currencyLabel;
+      result.message = `Enter a new ${field}${unit ? ` in ${unit}` : ''}`;
+      result.isError = true;
+      return result;
+    }
+
     const guardMin =
       typeof baseOrderGuard?.min === 'number' ? baseOrderGuard.min : null;
     const guardUnit =
@@ -1620,6 +1647,8 @@ export const useStrategySettingsTab = ({
 
     return result;
   }, [
+    isBaseOrderEmpty,
+    orderSizeType,
     baseOrderGuard?.decimals,
     baseOrderGuard?.min,
     baseOrderGuard?.unit,
@@ -1723,6 +1752,7 @@ export const useStrategySettingsTab = ({
     handleCurrencyReferenceChange,
     handleBaseOrderTypeChange,
     baseOrderWarning,
+    isBaseOrderEmpty,
     canTriggerBalanceRefresh,
     handleRefreshBalances,
     setBaseOrderVariable,

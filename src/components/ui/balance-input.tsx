@@ -107,6 +107,11 @@ export interface BalanceInputProps {
    * quote currency comes from its first signal).
    */
   showBalance?: boolean;
+  /**
+   * The form value is deliberately blank (not 0): show an empty box with the
+   * placeholder until an amount is typed.
+   */
+  empty?: boolean;
 }
 
 export const BalanceInput: React.FC<BalanceInputProps> = ({
@@ -129,6 +134,7 @@ export const BalanceInput: React.FC<BalanceInputProps> = ({
   onRefreshBalance,
   showRefreshButton = true,
   showBalance = true,
+  empty = false,
   coinIcon,
   unitLabel,
   endAdornment,
@@ -146,7 +152,7 @@ export const BalanceInput: React.FC<BalanceInputProps> = ({
   isBalanceLoading: isBalanceLoadingProp = false,
 }) => {
   const [inputValue, setInputValue] = useState<string>(
-    value?.toString() || '0'
+    empty ? '' : value?.toString() || '0'
   );
   const [manualRefreshActive, setManualRefreshActive] = useState(false);
   const manualRefreshFallback = React.useRef<number | undefined>(undefined);
@@ -303,9 +309,9 @@ export const BalanceInput: React.FC<BalanceInputProps> = ({
   // Sync inputValue with value prop when not editing.
   useEffect(() => {
     if (!isEditing) {
-      setInputValue(formatNumber(value ?? 0));
+      setInputValue(empty ? '' : formatNumber(value ?? 0));
     }
-  }, [value, isEditing, formatNumber]);
+  }, [value, empty, isEditing, formatNumber]);
 
   // Format balance display
   // Use shared formatting util for balance display.

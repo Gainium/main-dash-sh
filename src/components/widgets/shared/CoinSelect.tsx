@@ -3,6 +3,7 @@ import { coinKey, useBlacklistedCoins } from '@/hooks/useCoinLists';
 import {
   useOptionalBotFormContext,
   useOptionalBotFormPick,
+  useOptionalBotFormStoreApi,
 } from '@/contexts/bots/form/BotFormProvider';
 import { BotFormQueryContext } from '@/features/bots/widgets/BotForm/providers/BotFormQueryProvider';
 import { type AssetClass, type TradingPair } from '@/hooks/useTradingPairs';
@@ -12,6 +13,7 @@ import {
   type PairRoiContext,
 } from '@/lib/pairMarketData';
 import { useStarredPairsStore } from '@/stores/starredPairsStore';
+import { isQuoteSwitch, quoteAmountResets } from '@/utils/pairPicker';
 import { normalizePairKey, resolveStoredPairSymbol } from '@/utils/pairs';
 import { BotTypesEnum, StrategyEnum, type CoinListItem } from '@/types';
 import { ArrowRightLeft, X as CloseIcon, RefreshCw } from 'lucide-react';
@@ -293,10 +295,45 @@ export const CoinFilter: React.FC<CoinFilterProps> = ({
   const tablePicker = isPairsMode;
   const singlePick = isPairsMode && !shouldShowAddButton;
   const tableDialogOpen = isPairsMode && showCoinDialog;
+  const pairMetadata = botFormQuery?.pairMetadata;
+  const formStore = useOptionalBotFormStoreApi();
+  // The quote of the pair a single-pick form is about to replace. A picker
+  // given its own `pairItems` (an indicator's source) isn't picking the form's
+  // pair, so it leaves the form's amounts alone.
+  const replacedSymbol =
+    singlePick && !pairItemsProp && selectedCoins.length === 1
+      ? selectedCoins[0]
+      : undefined;
+  const replacedPair = replacedSymbol
+    ? (pairMetadata?.bySelectionSymbol?.[replacedSymbol] ??
+      pairMetadata?.byPair?.[replacedSymbol])
+    : undefined;
+  const replacedQuote = replacedPair?.quoteAsset?.name ?? null;
   const pairLimits = usePairPickerLimits(
     tablePicker,
     tableDialogOpen,
-    botFormQuery?.pairMetadata?.bySelectionSymbol
+    pairMetadata?.bySelectionSymbol,
+    replacedQuote
+  );
+  // Amounts typed in the old quote mean something else in the new one, so a
+  // switch empties them (spec 205). Written before the pair, in the same tick:
+  // nothing keyed on the new pair ever sees the old number.
+  const clearAmountsOnQuoteSwitch = useCallback(
+    (nextSymbol: string) => {
+      const nextQuote =
+        pairMetadata?.bySelectionSymbol?.[nextSymbol]?.quoteAsset?.name;
+      if (!formStore || !isQuoteSwitch(replacedQuote, nextQuote)) return;
+      const form = formStore.getState().formData;
+      const isGrid = form.type === BotTypesEnum.grid;
+      const slice = form.type === BotTypesEnum.combo ? form.combo : form.dca;
+      for (const [field, value] of quoteAmountResets(slice, isGrid)) {
+        updateFormData?.(
+          field as Parameters<typeof updateFormData>[0],
+          value as Parameters<typeof updateFormData>[1]
+        );
+      }
+    },
+    [formStore, pairMetadata, replacedQuote, updateFormData]
   );
 
   const coinItems = useMemo(() => {
@@ -608,6 +645,7 @@ export const CoinFilter: React.FC<CoinFilterProps> = ({
           return;
         }
         if (onReplaceCoin) {
+          clearAmountsOnQuoteSwitch(symbol);
           onReplaceCoin(replaceFrom, symbol);
           handleDialogClose();
           return;
@@ -638,6 +676,7 @@ export const CoinFilter: React.FC<CoinFilterProps> = ({
               }
             : null
         );
+        clearAmountsOnQuoteSwitch(symbol);
         // Atomic single-write replacement.
         updateFormData?.('pair', [stored]);
         handleDialogClose();
@@ -652,6 +691,7 @@ export const CoinFilter: React.FC<CoinFilterProps> = ({
       singlePick,
       selectedCoins,
       handleDialogClose,
+      clearAmountsOnQuoteSwitch,
       updateFormData,
       onCoinToggle,
       onReplaceCoin,

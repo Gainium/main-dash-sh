@@ -89,6 +89,46 @@ export const resolveBotFirstOrderQuote = (
 ): number | null =>
   dca.orderSizeType === 'quote' ? positive(dca.baseOrderSize) : null;
 
+/**
+ * Picking the other pair changes the currency the amounts are written in.
+ * False while either quote is unknown.
+ */
+export const isQuoteSwitch = (
+  from: string | null | undefined,
+  to: string | null | undefined
+): boolean => Boolean(from && to && from.toUpperCase() !== to.toUpperCase());
+
+/** The order amounts of a DCA / Combo / Grid form slice. */
+export interface QuoteAmountSettings extends FitOrderSettings {
+  dcaCustom?: { size: string }[] | null;
+}
+
+/**
+ * The form writes that empty every quote-denominated order amount, for a
+ * switch to a pair with another quote: 10 USDT is not 10 BTC.
+ *
+ * DCA sizes are emptied only when DCA is on — the field is hidden otherwise,
+ * and an empty hidden field would block the order with nothing to fill in.
+ */
+export const quoteAmountResets = (
+  slice: QuoteAmountSettings | null | undefined,
+  isGrid: boolean
+): [field: string, value: unknown][] => {
+  if (isGrid) return [['budget', '']];
+  if (slice?.orderSizeType !== 'quote') return [];
+  const resets: [string, unknown][] = [['baseOrderSize', '']];
+  if (slice.useDca !== false) {
+    resets.push(['orderSize', '']);
+    if (slice.dcaCustom?.length) {
+      resets.push([
+        'dcaCustom',
+        slice.dcaCustom.map((row) => ({ ...row, size: '' })),
+      ]);
+    }
+  }
+  return resets;
+};
+
 export interface PairFitBot {
   /** From `resolveBotSmallestOrderQuote`; null skips the order check. */
   smallestOrderQuote: number | null;

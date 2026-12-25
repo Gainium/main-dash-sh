@@ -13,6 +13,7 @@ import { isCoinmExchange, isFuturesExchange } from '@/utils/exchangeUtils';
 import { BotTypesEnum } from '@/types';
 import {
   isDatedContract,
+  isQuoteSwitch,
   pairFitReason,
   pairMinOrderQuote,
   resolveBotFirstOrderQuote,
@@ -63,7 +64,9 @@ export interface PairLimits {
 export const usePairPickerLimits = (
   enabled: boolean,
   open: boolean,
-  pairsBySelection: Record<string, TradingPair> | undefined
+  pairsBySelection: Record<string, TradingPair> | undefined,
+  /** Single-pick forms: the quote of the pair being replaced (spec 205). */
+  replacedQuote?: string | null
 ): ((selectionSymbol: string) => PairLimits | null) => {
   const form = useOptionalBotFormPick(NO_TOP_KEYS, SLICE_KEYS);
   const exchangeUUID = useOptionalBotFormTopLevelSelector('exchangeUUID');
@@ -206,7 +209,11 @@ export const usePairPickerLimits = (
             ? { freeQuote: freeByAsset.get(quote.toUpperCase()) ?? 0 }
             : {}),
         },
-        bot
+        // The amounts are cleared on a switch to another quote, so the ones
+        // on the form say nothing about this pair. Leverage still does.
+        isQuoteSwitch(replacedQuote, quote)
+          ? { ...bot, smallestOrderQuote: null, firstOrderQuote: null }
+          : bot
       );
       return {
         ...(minOrderPending || maxLeveragePending
@@ -233,6 +240,7 @@ export const usePairPickerLimits = (
       leverageLoading,
       freeByAsset,
       bot,
+      replacedQuote,
     ]
   );
 };

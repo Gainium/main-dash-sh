@@ -91,6 +91,7 @@ import {
 } from '@/types'
 import type { BotFormData, BotFormErrors } from '@/types/bots'
 import { billableIndicators, calculateCost } from '@/utils/bots/credits'
+import { formatCapitalAmount } from '@/utils/formatters'
 import CoinIcon from '@/components/widgets/shared/CoinIcon'
 import type { AssetClass } from '@/hooks/useTradingPairs'
 import { useBotDealCapital } from '@/hooks/bots/dca/useBotDealCapital'
@@ -367,22 +368,13 @@ const trimZeros = (s: string) => (s.includes('.') ? s.replace(/\.?0+$/, '') : s)
 const fmtNumber = (n: number, maxDecimals: number) =>
   trimZeros(n.toLocaleString('en-US', { maximumFractionDigits: maxDecimals }))
 
-/** Base assets (BTC, ETH …) get more decimals than quote/stable amounts. */
-const amountDecimals = (n: number, isBase: boolean) => {
-  const abs = Math.abs(n)
-  return isBase ? (abs >= 1000 ? 2 : abs >= 1 ? 4 : 8) : 2
-}
-
-/** Amount without a currency symbol (chip face shows the asset icon). */
-const fmtAmount = (n: number, isBase: boolean) =>
-  fmtNumber(n, amountDecimals(n, isBase))
-
-/** Amount with its asset symbol — used inside the breakdown popover. */
+const fmtAmount = (n: number, currency: string | undefined, isBase: boolean) =>
+  trimZeros(formatCapitalAmount(n, currency, isBase))
 const fmtCurrency = (
   n: number,
   currency: string | undefined,
   isBase: boolean,
-) => `${fmtAmount(n, isBase)}${currency ? ` ${currency}` : ''}`
+) => `${fmtAmount(n, currency, isBase)}${currency ? ` ${currency}` : ''}`
 
 /**
  * Shared chip trigger styling for the credits / capital chips — matches the
@@ -983,7 +975,7 @@ export const BotFormFooter: React.FC<BotFormFooterProps> = React.memo(
         return {
           title: 'Capital required',
           symbol: quote,
-          amountLabel: fmtAmount(b, false),
+          amountLabel: fmtAmount(b, quote, false),
           totalLabel: fmtCurrency(b, quote, false),
           rows: [
             { label: 'Grid investment', value: fmtCurrency(b, quote, false) },
@@ -1032,7 +1024,7 @@ export const BotFormFooter: React.FC<BotFormFooterProps> = React.memo(
         return {
           title: 'Capital required',
           symbol: quote,
-          amountLabel: fmtAmount(needed, false),
+          amountLabel: fmtAmount(needed, quote, false),
           totalLabel: fmtCurrency(needed, quote, false),
           rows,
           dca: null,
@@ -1100,7 +1092,7 @@ export const BotFormFooter: React.FC<BotFormFooterProps> = React.memo(
               iconExchange: activePair.exchange,
             }
           : {}),
-        amountLabel: fmtAmount(total, useBase),
+        amountLabel: fmtAmount(total, displayCurrency, useBase),
         totalLabel: fmtCurrency(total, displayCurrency, useBase),
         rows,
         dca,

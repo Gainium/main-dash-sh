@@ -174,6 +174,36 @@ export function quoteUnits(quoteAsset?: string | null): {
   return glyph ? { prefix: glyph, suffix: '' } : { prefix: '', suffix: ` ${code}` };
 }
 
+/** Fiat or a stablecoin (or no code): amounts read naturally at 2 decimals. */
+export const isCashAsset = (asset?: string | null): boolean => {
+  const code = (asset ?? '').trim().toUpperCase();
+  return quoteUnits(code).suffix === '' || code.includes('USD') || code === 'PAX';
+};
+
+/**
+ * An amount for the form's capital figures. Fiat and stablecoins keep 2
+ * decimals; a coin (and any base amount, `isBase`) gets more the smaller it
+ * is. A non-zero amount is never rounded away to "0".
+ */
+export const formatCapitalAmount = (
+  n: number,
+  currency: string | undefined,
+  isBase: boolean
+): string => {
+  const abs = Math.abs(n);
+  const decimals =
+    !isBase && isCashAsset(currency)
+      ? 2
+      : abs >= 1000
+        ? 2
+        : abs >= 1
+          ? 4
+          : 8;
+  return abs > 0 && abs < 0.5 * 10 ** -decimals
+    ? n.toLocaleString('en-US', { maximumSignificantDigits: 2 })
+    : n.toLocaleString('en-US', { maximumFractionDigits: decimals });
+};
+
 /**
  * Render an order's timestamp, or `null` when the order has never been placed.
  *

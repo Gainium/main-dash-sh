@@ -114,6 +114,7 @@ export const StrategySettings: React.FC<StrategySettingsRootProps> = ({
     handleMarginTypeChange,
     handleCurrencyReferenceChange,
     baseOrderWarning,
+    isBaseOrderEmpty,
     canTriggerBalanceRefresh,
     handleRefreshBalances,
     setBaseOrderVariable,
@@ -406,7 +407,9 @@ export const StrategySettings: React.FC<StrategySettingsRootProps> = ({
               name="Base Order Size"
               tooltip="This is the first order the bot will make. If DCA mode is disabled, this will be the only order the bot will make. Choose the reference currency for your order size - note that a long bot will always use quote to buy base and a short bot will always sell base to obtain quote."
               navId="baseOrderSize"
-              alerts={mergedAlerts?.baseOrderSize ?? []}
+              alerts={
+                isBaseOrderEmpty ? [] : (mergedAlerts?.baseOrderSize ?? [])
+              }
             >
               <div className="space-y-xs">
                 <FieldVariableBinding
@@ -442,6 +445,7 @@ export const StrategySettings: React.FC<StrategySettingsRootProps> = ({
                   <BalanceInput
                     readOnly={isSettingsReadonly}
                     value={baseOrderDisplayValue}
+                    empty={isBaseOrderEmpty}
                     onChange={handleBaseOrderSizeChange}
                     currency={baseOrderContext.currencyLabel}
                     availableBalance={baseOrderContext.availableBalance}

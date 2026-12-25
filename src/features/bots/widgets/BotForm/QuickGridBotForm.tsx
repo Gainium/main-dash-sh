@@ -29,7 +29,11 @@ import {
 } from '@/types';
 import type { BotFormAlert, BotFormErrors } from '@/types/bots/form';
 
-import { formatPriceWithPrecision } from '@/utils/formatters';
+import {
+  formatCapitalAmount,
+  formatPriceWithPrecision,
+  isCashAsset,
+} from '@/utils/formatters';
 import { computeGridBudgetRangeFromForm } from '@/utils/bots/grid/budget-ranges';
 
 import { Slot } from '@/lib/extensions';
@@ -118,6 +122,7 @@ export const QuickGridBotForm: React.FC<QuickGridBotFormProps> = ({
 
   const gridState = formData.grid;
   const budget = Number(gridState.budget ?? 0);
+  const isBudgetEmpty = (gridState.budget as unknown) === '';
   const levels = Number(gridState.levels ?? 0);
   const topPrice = Number(gridState.topPrice ?? 0);
   const lowPrice = Number(gridState.lowPrice ?? 0);
@@ -155,6 +160,7 @@ export const QuickGridBotForm: React.FC<QuickGridBotFormProps> = ({
     const meta = formData.pairMetadata?.[firstPair];
     return meta?.quoteAsset?.name || splitPair(firstPair)[1];
   }, [firstPair, formData.pairMetadata, queryPairMetadata.byPair]);
+  const budgetDecimals = !quoteAsset || isCashAsset(quoteAsset) ? 2 : 8;
 
   const baseAsset = useMemo(() => {
     if (!firstPair) return '';
@@ -257,11 +263,11 @@ export const QuickGridBotForm: React.FC<QuickGridBotFormProps> = ({
 
   const setBudget = (raw: number) => {
     const safe = Number.isFinite(raw) && raw >= 0 ? raw : 0;
-    // Round to 2 decimals — BalanceInput's percentage buttons emit the
-    // raw `availableBalance × pct / 100`, which carries floating-point
-    // noise (e.g. 20578.02 × 0.5 = 10289.012477405666). The display
-    // hides it but the form state shouldn't.
-    const rounded = Math.round(safe * 100) / 100;
+    // Round to the quote's decimals (2 for cash, 8 for a coin): the
+    // percentage buttons emit the raw `availableBalance × pct / 100`, which
+    // carries floating-point noise (20578.02 × 0.5 = 10289.012477405666).
+    // The display hides it but the form state shouldn't.
+    const rounded = Number(safe.toFixed(budgetDecimals));
     updateFormData('budget' as Fields, rounded);
   };
 
@@ -347,7 +353,8 @@ export const QuickGridBotForm: React.FC<QuickGridBotFormProps> = ({
     if (mode !== 'create') return;
     if (!quoteAsset || !firstPair) return;
     if (availableBalance <= 0) return;
-    if (budget > 0) return;
+    // A budget cleared on a quote switch waits for the user (spec 205).
+    if (budget > 0 || isBudgetEmpty) return;
     const seedKey = `${firstPair}:${quoteAsset}`;
     if (didSeedBudgetRef.current === seedKey) return;
     const perLevelMin = exchangeMinOrderSize ?? 10;
@@ -363,12 +370,17 @@ export const QuickGridBotForm: React.FC<QuickGridBotFormProps> = ({
     firstPair,
     availableBalance,
     budget,
+    isBudgetEmpty,
     levels,
     exchangeMinOrderSize,
     updateFormData,
   ]);
 
   const budgetAlerts = useMemo<BotFormAlert[]>(() => {
+    if (isBudgetEmpty) {
+      const message = `Enter a new total${quoteAsset ? ` in ${quoteAsset}` : ''}`;
+      return [{ variant: 'error', title: message, message, navId: 'budget' }];
+    }
     if (
       !selectedPreset ||
       exchangeMinOrderSize === null ||
@@ -389,6 +401,7 @@ export const QuickGridBotForm: React.FC<QuickGridBotFormProps> = ({
       },
     ];
   }, [
+    isBudgetEmpty,
     selectedPreset,
     exchangeMinOrderSize,
     budget,
@@ -417,11 +430,11 @@ export const QuickGridBotForm: React.FC<QuickGridBotFormProps> = ({
       gridStep: gridStep > 0 ? `${gridStep.toFixed(2)}%` : '—',
       budget:
         budget > 0
-          ? `${budget.toFixed(2)}${quoteAsset ? ` ${quoteAsset}` : ''}`
+          ? `${formatCapitalAmount(budget, quoteAsset, false)}${quoteAsset ? ` ${quoteAsset}` : ''}`
           : '—',
       perLevel:
         perLevel > 0
-          ? `${perLevel.toFixed(2)}${quoteAsset ? ` ${quoteAsset}` : ''}`
+          ? `${formatCapitalAmount(perLevel, quoteAsset, false)}${quoteAsset ? ` ${quoteAsset}` : ''}`
           : '—',
     };
   }, [
@@ -496,8 +509,9 @@ export const QuickGridBotForm: React.FC<QuickGridBotFormProps> = ({
             unitLabel={quoteAsset || 'USDT'}
             showPercentageButtons
             showRefreshButton={false}
-            precision={2}
-            step={0.01}
+            empty={isBudgetEmpty}
+            precision={budgetDecimals}
+            step={budgetDecimals === 2 ? 0.01 : 0.0001}
             currencyReferenceDisabled
             errorField="budget"
             navId="budget"

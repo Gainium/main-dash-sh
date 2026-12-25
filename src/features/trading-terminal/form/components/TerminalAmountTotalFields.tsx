@@ -74,6 +74,8 @@ export interface TerminalAmountTotalFieldsProps {
   /** Futures size is funded by margin x leverage, not the free spot balance,
    *  so the wallet cap must not be enforced (forum #4921 / bug #94). */
   disableBalanceValidation?: boolean;
+  /** No amount entered yet: both boxes are blank instead of 0. */
+  empty?: boolean;
 }
 
 /**
@@ -118,6 +120,7 @@ const TerminalAmountTotalFields: React.FC<TerminalAmountTotalFieldsProps> = ({
   onRefreshBalance,
   showRefreshButton = false,
   disableBalanceValidation = false,
+  empty = false,
 }) => {
   const [freePerc, setFreePerc] = useState<string>('');
 
@@ -180,6 +183,7 @@ const TerminalAmountTotalFields: React.FC<TerminalAmountTotalFieldsProps> = ({
     // The field keeps its own text while focused, so the linked field
     // re-deriving from it never rewrites what is being typed.
     commitOn: 'change' as const,
+    empty,
     ...(onRefreshBalance ? { onRefreshBalance } : {}),
   };
 
