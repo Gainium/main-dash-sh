@@ -57,6 +57,8 @@ export interface DealCostWaterfallProps {
   quoteAsset: string;
   /** The deal's own profit as stored: quote `total` and `totalUsd`. */
   profit?: { total?: number | null; totalUsd?: number | null } | null | undefined;
+  /** The deal's last price, to check a profit kept in base against. */
+  lastPrice?: number | null | undefined;
   /** The USD value the deal's Realized Profit figure shows; Net P&L shows it. */
   realizedUsd?: number | undefined;
   privacyMode?: boolean;
@@ -69,16 +71,17 @@ export interface DealCostWaterfallProps {
  *
  * Amounts are shown exactly as the deal's Realized Profit is (USD from the
  * deal's own profit, in the reporting currency, through the same formatter),
- * so Net P&L always reads the same digits as Realized Profit. A deal whose
- * breakdown is not in its profit's unit stays in the quote asset. Fees paid in
- * another asset are a step only when the USD profit has them subtracted
- * (fee-ledger deals); otherwise they sit on the summary line.
+ * so Net P&L always reads the same digits as Realized Profit. A deal
+ * without a usable rate (`dealUsdPerQuote`) stays in the quote asset. Fees
+ * paid in another asset are a step only when the USD profit has them
+ * subtracted (fee-ledger deals); otherwise they sit on the summary line.
  */
 export const DealCostWaterfall: React.FC<DealCostWaterfallProps> = ({
   breakdown,
   slippage,
   quoteAsset,
   profit,
+  lastPrice,
   realizedUsd,
   privacyMode = false,
 }) => {
@@ -95,7 +98,13 @@ export const DealCostWaterfall: React.FC<DealCostWaterfallProps> = ({
     breakdown?.unbookedFeesInUsdProfit && isFiniteNumber(breakdown.unbookedFeesUsd)
       ? breakdown.unbookedFeesUsd
       : undefined;
-  const usdPerQuote = dealUsdPerQuote(breakdown?.netQuote, profit, usdDeducted);
+  const usdPerQuote = dealUsdPerQuote(
+    breakdown?.netQuote,
+    profit,
+    usdDeducted,
+    quoteAsset,
+    lastPrice
+  );
   const k = usdPerQuote !== undefined ? usdPerQuote * currency.rate : undefined;
   // Those fees ARE in the Realized Profit then: a real step, in shown units.
   const tokenFeesStep =
@@ -372,6 +381,7 @@ export const DealCostsSection: React.FC<DealCostsSectionProps> = ({
           slippage={costs?.slippage}
           quoteAsset={quoteAsset}
           profit={costs?.profit}
+          lastPrice={costs?.lastPrice}
           realizedUsd={realizedUsd}
           privacyMode={privacyMode}
         />

@@ -233,9 +233,32 @@ describe('dealUsdPerQuote', () => {
     );
   });
 
-  it('refuses a breakdown in another unit, or no profit to scale by', () => {
-    // Profit kept in base: profit.total is not the quote net.
-    expect(dealUsdPerQuote(6.6959, { total: 0.0001, totalUsd: 6.69 })).toBeUndefined();
+  it('profit kept in base: the rate comes from the quote net', () => {
+    const profit = { total: 0.0001, totalUsd: 6.69 };
+    expect(dealUsdPerQuote(6.6959, profit, 0, 'USDT')).toBeCloseTo(6.69 / 6.6959, 12);
+    // A loss, with token fees taken from the USD figure.
+    expect(
+      dealUsdPerQuote(-5, { total: -0.0001, totalUsd: -5.5 }, 0.5, 'USDT')
+    ).toBeCloseTo(1, 12);
+    // A quote that is not a dollar has its own rate; the price vouches for it.
+    expect(
+      dealUsdPerQuote(0.001, { total: 0.02, totalUsd: 60 }, 0, 'BTC', 0.05)
+    ).toBeCloseTo(60000, 6);
+  });
+
+  it('profit kept in base: refuses a rate it cannot trust', () => {
+    // Quote net of 0, opposite signs, a stablecoin far from 1 USD.
+    expect(dealUsdPerQuote(0, { total: 0.0001, totalUsd: 5 }, 0, 'USDT')).toBeUndefined();
+    expect(dealUsdPerQuote(-5, { total: 0.0001, totalUsd: 5 }, 0, 'USDT')).toBeUndefined();
+    expect(dealUsdPerQuote(5, { total: 0.0001, totalUsd: -5 }, 0, 'USDT')).toBeUndefined();
+    expect(dealUsdPerQuote(5, { total: 0.0001, totalUsd: 8 }, 0, 'USDT')).toBeUndefined();
+    // Another quote whose two profits are not the deal's price apart, or no price.
+    const inBase = { total: 0.02, totalUsd: 60 };
+    expect(dealUsdPerQuote(0.001, inBase, 0, 'BTC', 0.07)).toBeUndefined();
+    expect(dealUsdPerQuote(0.001, inBase, 0, 'BTC')).toBeUndefined();
+  });
+
+  it('refuses when there is no profit to scale by', () => {
     expect(dealUsdPerQuote(5, { total: 0, totalUsd: 0 })).toBeUndefined();
     expect(dealUsdPerQuote(5, undefined)).toBeUndefined();
   });
@@ -717,6 +740,28 @@ describe('fee-ledger deals: fees paid in BNB are inside the USD profit', () => {
     expect(values()).toEqual(['+$2.10', '-$0.10', '-$0.01', '$0.00', '+$1.99']);
     expect(text.match(/Fees paid in BNB/g)).toHaveLength(1);
     expect(text).toContain('Costs -$0.11');
+  });
+
+  it('profit kept in base: the token fee is a step and net is Realized Profit', () => {
+    act(() =>
+      root.render(
+        createElement(DealCostWaterfall, {
+          breakdown: {
+            ...breakdown,
+            grossQuote: 2.9,
+            feesQuote: 0,
+            slippageQuote: 0.9,
+            unbookedFeesInUsdProfit: true,
+            unbookedFeesUsd: 0.5,
+          },
+          slippage: null,
+          quoteAsset: 'USDT',
+          profit: { total: 0.00004, totalUsd: 1.5 },
+          realizedUsd: 1.5,
+        })
+      )
+    );
+    expect(values()).toEqual(['+$2.90', '$0.00', '-$0.50', '-$0.90', '+$1.50']);
   });
 
   it('plain deal (no ledger): USD profit has no BNB fee — info line, no step', () => {

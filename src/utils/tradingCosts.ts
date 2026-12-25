@@ -1,3 +1,4 @@
+import { USD_LIKE_QUOTES } from '@/components/portfolio/futures/futuresSummary';
 import { formatQuoteAmount, quoteUnits } from '@/utils/formatters';
 import type { TradingCosts } from '@/types';
 import type { Currency } from '@/utils/currencyUtils';
@@ -288,18 +289,26 @@ export const orderHasFee = (order: OrderCostFigures): boolean =>
 
 // ── deal figures in the Realized Profit's currency ──────────────────────────
 
+/** How far a rate implied by a profit kept in base may be off. */
+const BASE_PROFIT_RATE_BAND = 0.1;
+
 /**
- * USD per quote unit implied by the deal's own profit (`totalUsd / total`) —
- * what turns the breakdown into the very figure the deal's Realized Profit
- * shows. Only when the breakdown's net IS that profit in the same unit (a
- * deal whose profit is kept in base is not); undefined otherwise.
+ * USD per quote unit implied by the deal's own profit — what turns the
+ * breakdown into the very figure the deal's Realized Profit shows. The
+ * breakdown's net is normally that profit in the same unit (`total`); for a
+ * profit kept in base it is the same profit in quote, so it is the divisor.
+ * Undefined when that does not check out: a USD stablecoin's rate must be
+ * near 1, and for any other quote the two profits must be the deal's price
+ * apart. The breakdown then stays in quote.
  */
 export const dealUsdPerQuote = (
   netQuote: number | null | undefined,
   profit: { total?: number | null; totalUsd?: number | null } | null | undefined,
   /** USD already subtracted from `totalUsd` (fees paid in another asset on a
    *  fee-ledger deal): added back so the rate is a plain quote → USD rate. */
-  usdDeducted?: number | null
+  usdDeducted?: number | null,
+  quoteAsset?: string,
+  lastPrice?: number | null
 ): number | undefined => {
   const total = profit?.total;
   const totalUsd = profit?.totalUsd;
@@ -311,11 +320,18 @@ export const dealUsdPerQuote = (
   ) {
     return undefined;
   }
-  if (Math.abs(netQuote - total) > 1e-6 * Math.max(1, Math.abs(total))) {
-    return undefined;
-  }
-  const rate = (totalUsd + (isFiniteNumber(usdDeducted) ? usdDeducted : 0)) / total;
-  return Number.isFinite(rate) && rate > 0 ? rate : undefined;
+  const grossUsd = totalUsd + (isFiniteNumber(usdDeducted) ? usdDeducted : 0);
+  const sameUnit =
+    Math.abs(netQuote - total) <= 1e-6 * Math.max(1, Math.abs(total));
+  const rate = grossUsd / (sameUnit ? total : netQuote);
+  if (!Number.isFinite(rate) || rate <= 0) return undefined;
+  if (sameUnit) return rate;
+  if (netQuote > 0 !== total > 0) return undefined;
+  // 1 when the rate is right.
+  const check = USD_LIKE_QUOTES.has((quoteAsset ?? '').toUpperCase())
+    ? rate
+    : netQuote / total / (lastPrice || NaN);
+  return Math.abs(check - 1) <= BASE_PROFIT_RATE_BAND ? rate : undefined;
 };
 
 /**

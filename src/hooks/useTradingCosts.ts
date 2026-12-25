@@ -28,11 +28,14 @@ export interface DealCosts {
   slippage: DealSlippage | null;
   /** The deal's own profit, as stored (quote `total`, `totalUsd`). */
   profit: { total?: number | null; totalUsd?: number | null } | null;
+  /** The deal's last (closed: close) price. */
+  lastPrice?: number | null;
 }
 
 interface DealCostsPayload {
   deals?: Array<{
     _id?: string;
+    lastPrice?: number | null;
     slippage?: DealSlippage | null;
     costBreakdown?: DealCostBreakdown | null;
     profit?: { total?: number | null; totalUsd?: number | null } | null;
@@ -79,6 +82,7 @@ export function useDealCosts({
       breakdown: deal.costBreakdown ?? null,
       slippage: deal.slippage ?? null,
       profit: deal.profit ?? null,
+      lastPrice: deal.lastPrice ?? null,
     };
   }, [active, result.data, dealId]);
 }

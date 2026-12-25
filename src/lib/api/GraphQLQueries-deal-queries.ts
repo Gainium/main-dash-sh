@@ -89,6 +89,7 @@ const toDealSettingsInput = (settings: DealSettingsInput): DealSettingsInput =>
 // trade object a view holds does not always carry `profit.total` as is.
 const dealCostsSelection = `
   _id
+  lastPrice
   profit {
     total
     totalUsd

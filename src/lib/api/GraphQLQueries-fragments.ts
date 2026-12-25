@@ -1181,6 +1181,8 @@ note
                         base
                         quote
                     }
+                    currentUsd
+                    maxUsd
                 }
                 settings {
                     dcaCondition
@@ -1456,6 +1458,8 @@ moveSlActivated
                         base
                         quote
                     }
+                    currentUsd
+                    maxUsd
                 }
                 settings {
                     dcaCondition

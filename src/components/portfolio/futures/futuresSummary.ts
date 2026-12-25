@@ -136,7 +136,7 @@ export function selectFuturesAccounts(
 }
 
 /** Quote assets counted 1:1 as USD. Anything else is treated as unpriced. */
-const USD_LIKE_QUOTES = new Set(['USD', 'USDT', 'USDC', 'USDH', 'FDUSD', 'BUSD']);
+export const USD_LIKE_QUOTES = new Set(['USD', 'USDT', 'USDC', 'USDH', 'FDUSD', 'BUSD']);
 
 const quoteOf = (p: FuturesPositionInput) =>
   (p.quoteAssetName ?? p.symbolFull?.quoteAsset?.name ?? '').toUpperCase();

@@ -410,12 +410,13 @@ export const transformDealToTrade = (
         base: ('base' in usage.current ? usage.current.base : 0) || 0,
         quote: usage.current.quote || 0,
       },
-      currentUsd: usage.current.quote,
+      // Spot shorts and COIN-M use the base side: only the server's USD covers it.
+      currentUsd: deal.usage?.currentUsd || usage.current.quote,
       max: {
         base: (usage.max && 'base' in usage.max ? usage.max.base : 0) || 0,
         quote: usage.max?.quote || 0,
       },
-      maxUsd: usage.max?.quote,
+      maxUsd: deal.usage?.maxUsd || usage.max?.quote,
     },
     profit: {
       total: ('pureBase' in profit ? profit.pureBase : 0) || 0,

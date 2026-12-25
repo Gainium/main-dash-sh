@@ -1443,9 +1443,9 @@ export const DrawerDealsTable: React.FC<DrawerDealsTableProps> = ({
       },
       {
         id: 'usage',
-        // `usage.currentUsd`/`maxUsd` are quote-side only (see
-        // transformDealToTrade), so this ring read 0% for SHORT spot and COIN-M
-        // deals, whose usage is tracked on the BASE side. Reuse the row's
+        // `usage.currentUsd`/`maxUsd` fall back to the quote side (see
+        // transformDealToTrade), which is 0 for SHORT spot and COIN-M deals:
+        // their usage is tracked on the BASE side. Reuse the row's
         // strategy-aware `outerGaugePercent` — the same value the card view and
         // the OpenOrdersWidget usage column already render.
         accessorFn: (row) => row.outerGaugePercent ?? row.usagePercentage ?? 0,
