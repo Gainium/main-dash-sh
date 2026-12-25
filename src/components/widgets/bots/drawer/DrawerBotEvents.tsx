@@ -3,7 +3,11 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { useBotEvents, type BotEvent } from '../../../../hooks/useBotEvents';
 import { type EventIconKey } from '../../../../lib/botEventTaxonomy';
-import { botEventToActivity } from '../../../../lib/activityEvents';
+import { useDealOrders } from '../../../../hooks/useDealOrders';
+import {
+  botEventToActivity,
+  closingOrderSlById,
+} from '../../../../lib/activityEvents';
 import {
   BOT_EVENT_TYPE_OPTIONS,
   botEventsToCsv,
@@ -317,12 +321,24 @@ export const DrawerBotEvents: React.FC<DrawerBotEventsProps> = ({
     ]
   );
 
+  // Events written before their text carried the order's `sl` flag take it from
+  // the deal's own orders.
+  const { orders: dealOrders } = useDealOrders(
+    deal ? (actualBotId ?? '') : '',
+    deal?.id ?? '',
+    botTypeEnum
+  );
+  const closingOrderSl = useMemo(
+    () => closingOrderSlById(dealOrders),
+    [dealOrders]
+  );
+
   // Events as feed rows. All title/label/variant/icon derivation is
   // delegated to the canonical taxonomy (keyed on the backend event name).
   const feedRows = useMemo<EventFeedRow[]>(
     () =>
       events.map((event) => {
-        const activity = botEventToActivity(event);
+        const activity = botEventToActivity(event, closingOrderSl);
         const orderId = activity.orderId ?? extractOrderId(event);
         return {
           id: event._id,
@@ -354,7 +370,7 @@ export const DrawerBotEvents: React.FC<DrawerBotEventsProps> = ({
             : {}),
         };
       }),
-    [events, deal]
+    [events, deal, closingOrderSl]
   );
 
   if (eventsLoading && events.length === 0) {

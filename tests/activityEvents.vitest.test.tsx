@@ -54,7 +54,7 @@ describe('parseOrderDescription', () => {
       price: null,
       value: null,
       orderType: 'MARKET',
-      role: 'Take profit',
+      role: 'Closing order',
       reduceOnly: true,
     });
   });

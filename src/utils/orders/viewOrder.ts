@@ -7,6 +7,22 @@ import {
 } from '@/utils/mapOrderName';
 
 /**
+ * An order's value and average executed price. Once an order executes, its
+ * `price` is the average fill price, so the value is the executed quantity at
+ * that price. An order with nothing executed keeps its requested size.
+ */
+export const orderExecutionValues = (order: {
+  price: number;
+  quantity: number;
+  executedQuantity: number;
+}): { total: number; executedPrice: number } => ({
+  total:
+    order.price *
+    (order.executedQuantity > 0 ? order.executedQuantity : order.quantity),
+  executedPrice: order.price,
+});
+
+/**
  * Maps a raw `OrderData` (GraphQL / socket shape) to the `ViewOrder` shape the
  * order tables and the deal-projection hooks consume.
  *
@@ -21,12 +37,6 @@ export const orderDataToViewOrder = (
   baseRemainderIds?: ReadonlySet<string>
 ): ViewOrder => {
   const formatted = formatOrderForDisplay(order);
-  const executedQty = parseFloat(order.executedQty || '0');
-  const origQty = parseFloat(order.origQty || '0');
-  const executedPrice =
-    executedQty > 0
-      ? formatted.price * (executedQty / origQty)
-      : formatted.price;
   const orderTypeLabel = getOrderTypeLabel(
     order.typeOrder || 'regular',
     order.sl || false,
@@ -48,7 +58,6 @@ export const orderDataToViewOrder = (
     price: formatted.price,
     filled: formatted.executedQuantity,
     remaining: formatted.quantity - formatted.executedQuantity,
-    total: formatted.price * formatted.quantity,
     createTime: new Date(formatted.time).toISOString(),
     ...(formatted.updateTime && {
       updateTime: new Date(formatted.updateTime).toISOString(),
@@ -56,7 +65,7 @@ export const orderDataToViewOrder = (
     side: formatted.side,
     exchange: formatted.exchange || fallbackExchange || 'Unknown',
     executedQuantity: formatted.executedQuantity,
-    executedPrice,
+    ...orderExecutionValues(formatted),
     orderType: orderTypeLabel,
     origQty: order.origQty,
     typeOrder: order.typeOrder,

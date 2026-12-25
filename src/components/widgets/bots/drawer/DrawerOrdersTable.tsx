@@ -38,6 +38,7 @@ import {
   getOrderTypeLabel,
   mapOrderName,
 } from '@/utils/mapOrderName';
+import { orderExecutionValues } from '@/utils/orders/viewOrder';
 import { useCancelOrder } from '../../../../hooks/useOrderActions';
 import logger from '../../../../lib/loggerInstance';
 import { cn } from '../../../../lib/utils';
@@ -300,14 +301,6 @@ export const DrawerOrdersTable: React.FC<DrawerOrdersTableProps> = ({
       return backendOrders.map((order) => {
         const formatted = formatOrderForDisplay(order);
 
-        // Calculate executed price (weighted average if partial fills, no artificial slippage)
-        const executedQty = parseFloat(order.executedQty);
-        const origQty = parseFloat(order.origQty);
-        const executedPrice =
-          executedQty > 0
-            ? formatted.price * (executedQty / origQty) // Remove artificial 0.1% slippage
-            : formatted.price;
-
         // Determine the proper order type label (with DCA/add funds/reduce funds annotations)
         const isRealOrder = source === 'COMPLETED' || source === 'FILLED';
         const orderTypeLabel = getOrderTypeLabel(
@@ -331,7 +324,6 @@ export const DrawerOrdersTable: React.FC<DrawerOrdersTableProps> = ({
           price: formatted.price,
           filled: formatted.executedQuantity,
           remaining: formatted.quantity - formatted.executedQuantity,
-          total: formatted.price * formatted.quantity,
           createTime: new Date(formatted.time).toISOString(),
           ...(formatted.updateTime && {
             updateTime: new Date(formatted.updateTime).toISOString(),
@@ -342,7 +334,7 @@ export const DrawerOrdersTable: React.FC<DrawerOrdersTableProps> = ({
           botName: bot?.settings?.name || 'DCA Bot',
           strategy: bot?.settings?.strategy || 'DCA',
           executedQuantity: formatted.executedQuantity,
-          executedPrice: executedPrice,
+          ...orderExecutionValues(formatted),
           orderType: orderTypeLabel, // Use the full label with DCA/add funds/reduce funds annotations
         };
       });

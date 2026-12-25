@@ -15,7 +15,7 @@ import {
 /* import type { DrawerBot } from '@/types/bots/drawer'; */
 import { formatOrderForDisplay, useBotOrders } from '@/hooks/useBotOrders';
 import { useDealOrders } from '@/hooks/useDealOrders';
-import { splitDealOrders } from '@/utils/orders/viewOrder';
+import { orderExecutionValues, splitDealOrders } from '@/utils/orders/viewOrder';
 import { IS_CLOUD } from '@/config/mode';
 import { useDealsWithLivePnl } from '@/hooks/useLiveDealPnl';
 import { sumKnown } from '@/utils/bots/hedge/hedgeUnrealized';
@@ -1201,13 +1201,6 @@ const BotDetailsDrawerInner: React.FC<BotDetailsDrawerProps> = React.memo(
         return backendOrders.map((order) => {
           const formatted = formatOrderForDisplay(order);
 
-          const executedQty = parseFloat(order.executedQty);
-          const origQty = parseFloat(order.origQty);
-          const executedPrice =
-            executedQty > 0
-              ? formatted.price * (executedQty / origQty)
-              : formatted.price;
-
           // Determine the proper order type label (with DCA/add funds/reduce funds annotations)
           const orderTypeLabel = getOrderTypeLabel(
             order.typeOrder || 'regular',
@@ -1230,7 +1223,6 @@ const BotDetailsDrawerInner: React.FC<BotDetailsDrawerProps> = React.memo(
             price: formatted.price,
             filled: formatted.executedQuantity,
             remaining: formatted.quantity - formatted.executedQuantity,
-            total: formatted.price * formatted.quantity,
             createTime: new Date(formatted.time).toISOString(),
             ...(formatted.updateTime && {
               updateTime: new Date(formatted.updateTime).toISOString(),
@@ -1238,7 +1230,7 @@ const BotDetailsDrawerInner: React.FC<BotDetailsDrawerProps> = React.memo(
             side: formatted.side, // 'buy' | 'sell'
             exchange: formatted.exchange || bot.exchange || 'Unknown',
             executedQuantity: formatted.executedQuantity,
-            executedPrice: executedPrice,
+            ...orderExecutionValues(formatted),
             orderType: orderTypeLabel, // Use the full label with DCA/add funds/reduce funds annotations
             origQty: order.origQty,
             typeOrder: order.typeOrder,

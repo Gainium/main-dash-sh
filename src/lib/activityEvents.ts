@@ -10,6 +10,7 @@
  * them.
  */
 import type { BotEvent } from '@/hooks/useBotEvents';
+import type { OrderData } from '@/types';
 import {
   classifyBotEvent,
   type EventIconKey,
@@ -86,8 +87,9 @@ export const ORDER_ROLE_LABEL: Record<string, string> = {
 const ROLE_BY_PREFIX: Record<string, string> = {
   'D-BO': 'Base order',
   'D-RO': 'DCA order',
-  'D-TP': 'Take profit',
-  'D-MTP': 'Take profit',
+  // A take profit and a stop loss share these; `sl` tells them apart.
+  'D-TP': 'Closing order',
+  'D-MTP': 'Closing order',
   'GRID-BO': 'Base order',
   'GRID-RO': 'Grid order',
   'GRID-STAB': 'Rebalance',
@@ -98,6 +100,40 @@ export const orderRoleFromId = (
 ): string | null => {
   const m = /^([A-Z]+-[A-Z]+)-/.exec(orderId ?? '');
   return (m && ROLE_BY_PREFIX[m[1] ?? '']) ?? null;
+};
+
+/** The order's role: by its `sl` flag when known, else by its id. */
+const orderRole = (
+  orderId: string | null | undefined,
+  sl: boolean | undefined
+): string | null =>
+  sl === undefined
+    ? orderRoleFromId(orderId)
+    : sl
+      ? 'Stop loss'
+      : 'Take profit';
+
+/** A closing order's `sl` flag by client order id; undefined when unknown. */
+export type ClosingOrderSlLookup = (orderId: string) => boolean | undefined;
+
+/**
+ * Looks the flag up in a deal's orders, for events written without it. Only
+ * orders that close the deal and state `sl` count.
+ */
+export const closingOrderSlById = (
+  orders: readonly OrderData[]
+): ClosingOrderSlLookup => {
+  const byId = new Map<string, boolean>();
+  for (const o of orders) {
+    if (
+      o.typeOrder === 'dealTP' &&
+      !o.reduceFundsId &&
+      typeof o.sl === 'boolean'
+    ) {
+      byId.set(o.clientOrderId, o.sl);
+    }
+  }
+  return (orderId) => byId.get(orderId);
 };
 
 const toNumber = (raw: string | undefined): number | null => {
@@ -119,17 +155,30 @@ export interface ParsedOrderEvent extends ActivityOrderFacts {
 
 // The bot writes these two shapes (main-app `bot/main.ts`):
 //   Order created, orderId: X, symbol: S, side: SELL, quantity: Q, price: P,
-//     type: LIMIT[, reduce: true, position side: LONG]
-//   Order filled: X
+//     type: LIMIT[, reduce: true, position side: LONG][, sl: true]
+//   Order filled: X[ (sl: true)]
+// `sl` is there for an order that closes a deal; older events lack it.
 const CREATED_RE =
   /^Order created, orderId:\s*([^,]*),\s*symbol:\s*[^,]*,\s*side:\s*([^,]*),\s*quantity:\s*([^,]*),\s*price:\s*([^,]*),\s*type:\s*([^,]*)(?:,\s*reduce:\s*(true|false))?/i;
 const FILLED_RE = /^Order filled:\s*(\S+)/i;
+const SL_RE = /[\s(]sl:\s*(true|false)\)?$/i;
+
+const slFromText = (desc: string): boolean | undefined => {
+  const m = SL_RE.exec(desc);
+  return m ? m[1]?.toLowerCase() === 'true' : undefined;
+};
 
 /** The order facts in an "Order" event's text, or null when it has none. */
 export const parseOrderDescription = (
-  description: string | null | undefined
+  description: string | null | undefined,
+  closingOrderSl?: ClosingOrderSlLookup
 ): ParsedOrderEvent | null => {
   const desc = (description ?? '').trim();
+  const roleOf = (orderId: string | null) =>
+    orderRole(
+      orderId,
+      slFromText(desc) ?? (orderId ? closingOrderSl?.(orderId) : undefined)
+    );
   const created = CREATED_RE.exec(desc);
   if (created) {
     const orderId = (created[1] ?? '').trim() || null;
@@ -140,7 +189,7 @@ export const parseOrderDescription = (
       orderId,
       side: toSide(created[2]),
       action: 'placed',
-      role: orderRoleFromId(orderId),
+      role: roleOf(orderId),
       orderType: (created[5] ?? '').trim() || null,
       qty,
       price: price && price > 0 ? price : null,
@@ -155,7 +204,7 @@ export const parseOrderDescription = (
       orderId,
       side: null,
       action: 'filled',
-      role: orderRoleFromId(orderId),
+      role: roleOf(orderId),
     };
   }
   return null;
@@ -208,7 +257,10 @@ const isDealClose = (key: string, title: string, label?: string) =>
   (title === 'Deal' && label === 'Closed');
 
 /** Turn one stored bot event into the shared display facts. */
-export function botEventToActivity(event: BotEvent): BotEventActivity {
+export function botEventToActivity(
+  event: BotEvent,
+  closingOrderSl?: ClosingOrderSlLookup
+): BotEventActivity {
   const classified = classifyBotEvent(event);
   const key = (event.event ?? '').trim().toLowerCase();
   const description = (event.description ?? '').trim();
@@ -238,7 +290,7 @@ export function botEventToActivity(event: BotEvent): BotEventActivity {
     };
   }
 
-  const parsed = parseOrderDescription(description);
+  const parsed = parseOrderDescription(description, closingOrderSl);
   if (!parsed) {
     return {
       ...base,
