@@ -119,12 +119,76 @@ const migrateDealData = (
   return migrated;
 };
 
+// Tolerance for client/server clock skew when comparing a deal's server-side
+// updateTime against the client-side snapshotAt fetch stamp in reconcileDeals.
+// A deal within this window of the snapshot is never absence-deleted; it heals
+// on the next refetch instead.
+const SNAPSHOT_SKEW_MARGIN_MS = 60 * 1000;
+
+type ReconcileScope = Parameters<DealStoreState['reconcileDeals']>[0];
+
+interface CompleteDealSnapshot {
+  scope: ReconcileScope;
+  snapshotAt: number;
+  // Deal ids the server listed, per bucket.
+  ids: Record<string, Set<string>>;
+}
+
+// The absence evidence a reconcile carries, or null when it carries none: the
+// snapshot is known-partial (a missing deal may simply sit beyond the fetched
+// page) or has no fetch stamp (it could be a stale cache replay).
+const toCompleteSnapshot = (
+  scope: ReconcileScope,
+  dealsByBot: Record<string, DCADeals[]>
+): CompleteDealSnapshot | null => {
+  if (scope.complete === false || typeof scope.snapshotAt !== 'number') {
+    return null;
+  }
+  const ids: Record<string, Set<string>> = {};
+  Object.entries(dealsByBot).forEach(([bucketId, deals]) => {
+    ids[bucketId] = new Set(deals.map((deal) => deal._id));
+  });
+  return { scope, snapshotAt: scope.snapshotAt, ids };
+};
+
+// Whether a complete snapshot proves a stored deal is gone: the deal is in the
+// snapshot's scope, not listed by it, and not updated after it was taken (e.g.
+// created via websocket while the response was cached).
+const isAbsentFromSnapshot = (
+  { scope, snapshotAt, ids }: CompleteDealSnapshot,
+  bucketId: string,
+  deal: DealWithType
+): boolean => {
+  if (scope.botId != null && bucketId !== scope.botId) return false;
+  if (deal.dealType !== scope.dealType) return false;
+  // Missing existing paperContext is treated as matching.
+  if (
+    typeof scope.paperContext === 'boolean' &&
+    typeof deal.paperContext === 'boolean' &&
+    deal.paperContext !== scope.paperContext
+  ) {
+    return false;
+  }
+  if (scope.statuses && !scope.statuses.includes(deal.status)) return false;
+  if (ids[bucketId]?.has(deal._id)) return false;
+  return !(
+    typeof deal.updateTime === 'number' &&
+    deal.updateTime > snapshotAt - SNAPSHOT_SKEW_MARGIN_MS
+  );
+};
+
+// Complete snapshots reconciled before the saved cache was restored. They had
+// no saved deals to prune yet, so the restore applies them. Emptied once
+// hydration ends.
+let snapshotsBeforeRestore: CompleteDealSnapshot[] = [];
+
 // Fold the saved (IndexedDB) deal cache into the live store at hydration.
 // Hydration is queued behind the other heavy stores and the read itself can
 // take seconds, so deals fetched or socket-updated in the meantime are already
 // in `current`: they win unless the saved copy is strictly newer (another tab
 // wrote it). Saved-only deals are restored under the same tombstone check a
-// fetch gets, so a just-closed deal is not revived from the cache.
+// fetch gets, so a just-closed deal is not revived from the cache, and only if
+// no complete server list that already landed shows them gone.
 const mergeRestoredDeals = (
   saved: Record<string, Record<string, DealWithType>>,
   current: Record<string, Record<string, DealWithType>>
@@ -136,6 +200,12 @@ const mergeRestoredDeals = (
     let dropped = false;
     Object.values(savedBotDeals).forEach((deal) => {
       if (!deal?._id || current[botId]?.[deal._id]) {
+        dropped = true;
+        return;
+      }
+      if (
+        snapshotsBeforeRestore.some((s) => isAbsentFromSnapshot(s, botId, deal))
+      ) {
         dropped = true;
         return;
       }
@@ -162,12 +232,6 @@ const mergeRestoredDeals = (
 
   return merged;
 };
-
-// Tolerance for client/server clock skew when comparing a deal's server-side
-// updateTime against the client-side snapshotAt fetch stamp in reconcileDeals.
-// A deal within this window of the snapshot is never absence-deleted; it heals
-// on the next refetch instead.
-const SNAPSHOT_SKEW_MARGIN_MS = 60 * 1000;
 
 // Create debouncer instance
 type DealUpdateWithType = DealUpdate & { dealType?: DealType };
@@ -268,44 +332,25 @@ export const useDealStore = create<DealStoreState>()(
         },
 
         reconcileDeals: (scope, dealsByBot) => {
+          const snapshot = toCompleteSnapshot(scope, dealsByBot);
+          if (snapshot && !get()._hasHydrated) {
+            snapshotsBeforeRestore.push(snapshot);
+          }
+
           set((state) => {
             const next: Record<string, Record<string, DealWithType>> = {
               ...state.deals,
             };
 
-            // Whether an existing stored deal falls inside the reconcile scope.
-            const inScope = (d: DealWithType, bucketId: string): boolean => {
-              if (d.dealType !== scope.dealType) return false;
-              if (typeof scope.paperContext === 'boolean') {
-                // Missing existing paperContext is treated as matching.
-                if (
-                  typeof d.paperContext === 'boolean' &&
-                  d.paperContext !== scope.paperContext
-                ) {
-                  return false;
-                }
-              }
-              if (scope.statuses && !scope.statuses.includes(d.status)) {
-                return false;
-              }
-              if (scope.botId != null && bucketId !== scope.botId) return false;
-              return true;
-            };
-
             // Apply the snapshot with the same per-deal arbitration as
-            // updateDeals, tracking which deal ids the snapshot supplied per
-            // bucket (so absent in-scope deals can be pruned below).
-            const snapshotIds: Record<string, Set<string>> = {};
-
+            // updateDeals.
             Object.entries(dealsByBot).forEach(([bucketId, deals]) => {
               if (scope.botId != null && bucketId !== scope.botId) return;
 
               const existingBucket = next[bucketId] || {};
               const merged: Record<string, DealWithType> = { ...existingBucket };
-              const ids = (snapshotIds[bucketId] ??= new Set<string>());
 
               deals.forEach((deal) => {
-                ids.add(deal._id);
                 const existing = existingBucket[deal._id];
 
                 if (isIncomingDealStale(existing, deal)) {
@@ -328,39 +373,18 @@ export const useDealStore = create<DealStoreState>()(
               next[bucketId] = merged;
             });
 
-            // Absence-delete: any in-scope existing deal not present in the
-            // snapshot is removed. Restrict to scope.botId when provided.
-            // Skipped entirely when the snapshot is known-partial — pruning
-            // against a page-capped response would drop genuine deals that
-            // simply fell beyond the fetched page — or when it carries no
-            // fetch stamp (we can't prove it isn't a stale cache replay).
-            if (scope.complete === false || typeof scope.snapshotAt !== 'number') {
-              return { deals: next };
-            }
-            // A deal updated after the snapshot was taken cannot be pruned by
-            // it (the snapshot predates the deal — e.g. created via websocket
-            // while the response was cached). The margin absorbs client/server
-            // clock skew: updateTime is server time, snapshotAt client time.
-            const pruneBefore = scope.snapshotAt - SNAPSHOT_SKEW_MARGIN_MS;
+            // Absence-delete: any in-scope existing deal not present in a
+            // complete snapshot is removed.
+            if (!snapshot) return { deals: next };
             Object.keys(next).forEach((bucketId) => {
               if (scope.botId != null && bucketId !== scope.botId) return;
 
               const bucket = next[bucketId];
-              const ids = snapshotIds[bucketId];
               let changed = false;
               const pruned: Record<string, DealWithType> = {};
 
               Object.entries(bucket).forEach(([dealId, deal]) => {
-                if (
-                  inScope(deal, bucketId) &&
-                  !(ids && ids.has(dealId)) &&
-                  !(
-                    typeof deal.updateTime === 'number' &&
-                    deal.updateTime > pruneBefore
-                  )
-                ) {
-                  // In scope, absent from the snapshot, and older than the
-                  // snapshot -> drop it.
+                if (isAbsentFromSnapshot(snapshot, bucketId, deal)) {
                   changed = true;
                   return;
                 }
@@ -658,6 +682,7 @@ export const useDealStore = create<DealStoreState>()(
           if (error) {
             logger.error('[DealStore] Rehydration error:', error);
           }
+          snapshotsBeforeRestore = [];
           useDealStore.getState().setHasHydrated(true);
         },
       }
