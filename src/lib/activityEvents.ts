@@ -61,7 +61,7 @@ export const orderTypeLabel = (type: string | null | undefined): string => {
 };
 
 /** An order's role, by the order's `typeOrder`. */
-export const ORDER_ROLE_LABEL: Record<string, string> = {
+const ORDER_ROLE_LABEL: Record<string, string> = {
   dealStart: 'Base order',
   dealRegular: 'DCA order',
   dealTP: 'Take profit',
@@ -77,6 +77,23 @@ export const ORDER_ROLE_LABEL: Record<string, string> = {
   br: 'Reduce',
   hedge: 'Hedge',
   funding: 'Funding',
+};
+
+/**
+ * A fill's role. A stop loss, a take profit and a partial reduction share
+ * `dealTP`; one that does not say which it was is never given a guess.
+ */
+export const fillRoleLabel = (o: {
+  typeOrder: string;
+  sl?: boolean | null;
+  reduceFunds?: boolean | null;
+}): string => {
+  if (o.typeOrder === 'dealTP') {
+    if (o.reduceFunds) return 'Reduce';
+    if (typeof o.sl !== 'boolean') return 'Closing order';
+    if (o.sl) return 'Stop loss';
+  }
+  return ORDER_ROLE_LABEL[o.typeOrder] ?? o.typeOrder;
 };
 
 /**

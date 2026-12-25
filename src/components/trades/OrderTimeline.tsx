@@ -34,7 +34,7 @@ import CoinPair from '@/components/widgets/shared/CoinPair';
 import { useAccountTimeZone } from '@/hooks/useAccountTimeZone';
 import { useGraphQL } from '@/hooks/useGraphQL';
 import { useLatestPrices } from '@/hooks/useLatestPrices';
-import { ORDER_ROLE_LABEL, orderHeadline } from '@/lib/activityEvents';
+import { fillRoleLabel, orderHeadline } from '@/lib/activityEvents';
 import { dateRangeOfColumn } from '@/lib/eventFeedQuery';
 import { GraphQlQuery } from '@/lib/api';
 import { findUSDRate, type PriceData } from '@/lib/utils/unrealizedPnL';
@@ -64,6 +64,9 @@ export interface OrderTimelineRow {
   side: 'BUY' | 'SELL';
   type: string;
   typeOrder: string;
+  /** A closing order's stop-loss flag; null when not a close, or unknown. */
+  sl: boolean | null;
+  reduceFunds: boolean | null;
   status: string;
   partial: boolean;
   price: number;
@@ -103,8 +106,6 @@ const CHIP_TYPE: Record<TimelineBotKind, BotTypesEnum> = {
   hedgeCombo: BotTypesEnum.hedgeCombo,
   signal: BotTypesEnum.dca,
 };
-
-const ROLE_LABEL = ORDER_ROLE_LABEL;
 
 /** The page a row's bot opens: the hedge / Signal container for a leg. */
 const timelineBotRoute = (row: OrderTimelineRow): string => {
@@ -149,7 +150,7 @@ const fillActivityRow = (r: OrderTimelineRow): ActivityRow => {
     order: {
       side: r.side,
       action: r.partial ? 'partial' : 'filled',
-      role: ROLE_LABEL[r.typeOrder] ?? r.typeOrder,
+      role: fillRoleLabel(r),
       orderType: r.type,
       qty: r.qty,
       price: r.price,
@@ -431,7 +432,7 @@ export const OrderTimeline: React.FC<OrderTimelineProps> = ({
           const r = row.original;
           return (
             <div className="text-sm whitespace-nowrap">
-              <div>{ROLE_LABEL[r.typeOrder] ?? r.typeOrder}</div>
+              <div>{fillRoleLabel(r)}</div>
               <div className="text-xs text-muted-foreground">
                 {r.type}
                 {r.partial ? ' · partial' : ''}

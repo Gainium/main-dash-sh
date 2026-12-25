@@ -555,6 +555,8 @@ export const otherQueries = {
                     side
                     type
                     typeOrder
+                    sl
+                    reduceFunds
                     status
                     partial
                     price
