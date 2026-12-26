@@ -24,7 +24,11 @@ import { dcaDealToOpenTrade } from '@/lib/utils/dcaDealToOpenTrade';
 import { comboDealToOpenTrade } from '@/lib/utils/comboDealToOpenTrade';
 import { TradeDetailContent } from '@/components/trades/TradeDetailContent';
 import { TradeCard } from '@/components/trades/TradeCard';
-import type { DCADeals } from '@/types';
+import {
+  DCACloseTriggerEnum,
+  DCACloseTriggerEnumMap,
+  type DCADeals,
+} from '@/types';
 
 // The card's pair chip reads the venue pair list; an empty one is enough here.
 vi.mock('@/contexts/ExchangeDataContext', async (importOriginal) => ({
@@ -59,6 +63,29 @@ describe('dealClosedOutside (spec 167 §1)', () => {
     expect(
       dealClosedOutside({ flags: ['closedExternally'], closeTrigger: 'manual' })
     ).toMatchObject({ profitUnknown: false, label: 'Closed on exchange' });
+  });
+  it('labels a contract the exchange settled (spec 207 §1)', () => {
+    const priced = dealClosedOutside({
+      flags: ['closedExternally'],
+      closeTrigger: 'settlement',
+    });
+    expect(priced).toMatchObject({
+      profitUnknown: false,
+      label: 'Settled by exchange',
+    });
+    expect(priced?.tooltip).toContain('settlement price');
+    const unknown = dealClosedOutside({
+      flags: UNKNOWN,
+      closeTrigger: 'settlement',
+    });
+    expect(unknown).toMatchObject({
+      profitUnknown: true,
+      label: 'Profit unknown',
+    });
+    expect(unknown?.tooltip).toContain('settled');
+    expect(DCACloseTriggerEnumMap[DCACloseTriggerEnum.settlement]).toBe(
+      'Settled by exchange'
+    );
   });
   it('never hides the profit of an open deal', () => {
     expect(isDealProfitUnknown({ flags: UNKNOWN, active: true })).toBe(false);

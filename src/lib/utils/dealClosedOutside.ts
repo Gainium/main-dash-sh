@@ -29,6 +29,12 @@ const LIQUIDATED_TOOLTIP =
 const CLOSED_ON_EXCHANGE_TOOLTIP =
   "This deal's position was closed on the exchange, outside Gainium. The profit shown was taken from the exchange's fills.";
 
+const SETTLED_TOOLTIP =
+  "The exchange delisted this contract and settled the position. The profit shown was taken from the exchange's settlement price.";
+
+const SETTLED_PROFIT_UNKNOWN_TOOLTIP =
+  "The exchange delisted this contract and settled the position, but the settlement price could not be read, so this deal's profit is unknown. Check the position history on the exchange for the real result.";
+
 /**
  * `null` for every deal the bot closed itself — those render exactly as
  * before.
@@ -38,11 +44,21 @@ export function dealClosedOutside(
 ): DealClosedOutside | null {
   const flags = deal.flags ?? [];
   if (!flags.includes(DCADealFlags.closedExternally)) return null;
+  const settled = deal.closeTrigger === DCACloseTriggerEnum.settlement;
   if (flags.includes(DCADealFlags.profitUnknown)) {
     return {
       profitUnknown: true,
       label: 'Profit unknown',
-      tooltip: PROFIT_UNKNOWN_TOOLTIP,
+      tooltip: settled
+        ? SETTLED_PROFIT_UNKNOWN_TOOLTIP
+        : PROFIT_UNKNOWN_TOOLTIP,
+    };
+  }
+  if (settled) {
+    return {
+      profitUnknown: false,
+      label: 'Settled by exchange',
+      tooltip: SETTLED_TOOLTIP,
     };
   }
   if (deal.closeTrigger === DCACloseTriggerEnum.liquidation) {

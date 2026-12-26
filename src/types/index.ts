@@ -4000,6 +4000,8 @@ export enum DCACloseTriggerEnum {
   timer = 'timer',
   indicator = 'indicator',
   base = 'base',
+  /** The exchange settled the delisted contract the deal was on. */
+  settlement = 'settlement',
 }
 
 export const DCACloseTriggerEnumMap: { [x in DCACloseTriggerEnum]: string } = {
@@ -4016,6 +4018,7 @@ export const DCACloseTriggerEnumMap: { [x in DCACloseTriggerEnum]: string } = {
   [DCACloseTriggerEnum.timer]: 'Timer',
   [DCACloseTriggerEnum.indicator]: 'Indicator',
   [DCACloseTriggerEnum.base]: 'Base Minigrid',
+  [DCACloseTriggerEnum.settlement]: 'Settled by exchange',
 };
 
 export enum DCADealFlags {
