@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.164.12] - 2026-12-26
+
+### Fixed
+
+- Deals closed because the exchange settled a delisted contract are labelled "Settled by exchange"
+
 ## [2.164.11] - 2026-12-25
 
 ### Fixed
