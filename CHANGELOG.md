@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.164.13] - 2026-12-27
+
+### Fixed
+
+- Deal and grid bot card charts: candles no longer leave holes while a market is closed, short histories line up on the right, and candle sizes step more finely so there are more of them
+
 ## [2.164.12] - 2026-12-26
 
 ### Fixed
