@@ -87,7 +87,8 @@ export interface ExchangeProviderConfig {
   // of already-saved accounts, but hidden from the add-exchange dropdown
   // because an explicit SPOT / `SPOT & Futures` variant of the same
   // exchange already covers it (e.g. bare `paperKraken` duplicates
-  // `paperKrakenSpot`). Lookups via getExchangeConfig still resolve it.
+  // `paperKrakenSpot`), or because one live key cannot cover the markets it
+  // combines (`krakenAll`). Lookups via getExchangeConfig still resolve it.
   hideFromProviderList?: boolean;
 }
 

@@ -732,7 +732,9 @@ export const exchangeProviders: ExchangeProviderConfig[] = [
     supportsPaperTrading: true,
     isPaperExchange: false,
     category: 'all',
-    popular: true,
+    // Kraken issues separate keys for spot and futures, so one live key can
+    // never connect both. Paper needs no key and keeps its combined option.
+    hideFromProviderList: true,
   },
   {
     id: ExchangeEnum.krakenSpot,
@@ -744,6 +746,7 @@ export const exchangeProviders: ExchangeProviderConfig[] = [
     supportsPaperTrading: true,
     isPaperExchange: false,
     category: 'spot',
+    popular: true,
   },
   {
     id: ExchangeEnum.krakenUsdm,
