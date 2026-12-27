@@ -216,11 +216,3 @@ export function typicalFillNotional(orders: readonly OrderData[]): number {
     ? values[mid]
     : (values[mid - 1] + values[mid]) / 2;
 }
-
-/** Evenly spaced time ticks for the sparkline's x-axis. */
-export function timeTicks(start: number, end: number, count = 5): number[] {
-  if (!(end > start)) return [start];
-  return Array.from({ length: count }, (_, i) =>
-    Math.round(start + ((end - start) * i) / (count - 1))
-  );
-}

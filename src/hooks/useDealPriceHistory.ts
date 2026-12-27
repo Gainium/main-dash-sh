@@ -27,14 +27,23 @@ const TARGET_CANDLES = 60;
  *  line to look at. */
 const MIN_WINDOW_MS = 30 * MIN_MS;
 
-const INTERVALS: { interval: ExchangeIntervals; ms: number }[] = [
+// Neighbours are at most 3x apart, so a window always gets 20+ candles. Weekly
+// is the exception (7x), so daily runs to twice the usual count before it.
+const INTERVALS: {
+  interval: ExchangeIntervals;
+  ms: number;
+  max?: number;
+}[] = [
   { interval: ExchangeIntervals.oneM, ms: MIN_MS },
+  { interval: ExchangeIntervals.threeM, ms: 3 * MIN_MS },
   { interval: ExchangeIntervals.fiveM, ms: 5 * MIN_MS },
   { interval: ExchangeIntervals.fifteenM, ms: 15 * MIN_MS },
   { interval: ExchangeIntervals.thirtyM, ms: 30 * MIN_MS },
   { interval: ExchangeIntervals.oneH, ms: HOUR_MS },
+  { interval: ExchangeIntervals.twoH, ms: 2 * HOUR_MS },
   { interval: ExchangeIntervals.fourH, ms: 4 * HOUR_MS },
-  { interval: ExchangeIntervals.oneD, ms: DAY_MS },
+  { interval: ExchangeIntervals.eightH, ms: 8 * HOUR_MS },
+  { interval: ExchangeIntervals.oneD, ms: DAY_MS, max: 2 * TARGET_CANDLES },
   { interval: ExchangeIntervals.oneW, ms: 7 * DAY_MS },
 ];
 
@@ -54,13 +63,14 @@ function windowName(ms: number): string {
     : `${Math.round(ms / HOUR_MS)}H`;
 }
 
-/** Finest interval that keeps the window under {@link TARGET_CANDLES}. */
-function pickInterval(windowMs: number): {
+/** Finest interval that keeps the window under its candle limit. */
+export function pickInterval(windowMs: number): {
   interval: ExchangeIntervals;
   ms: number;
+  max?: number;
 } {
   return (
-    INTERVALS.find((i) => windowMs / i.ms <= TARGET_CANDLES) ??
+    INTERVALS.find((i) => windowMs / i.ms <= (i.max ?? TARGET_CANDLES)) ??
     INTERVALS[INTERVALS.length - 1]
   );
 }
@@ -111,7 +121,11 @@ export function useDealPriceHistory(
   const windows = dealZoomWindows(now - created);
   const level = Math.min(Math.max(zoom, 0), windows.length - 1);
   const windowMs = windows[level];
-  const { interval, ms: intervalMs } = pickInterval(windowMs);
+  const {
+    interval,
+    ms: intervalMs,
+    max: maxCandles = TARGET_CANDLES,
+  } = pickInterval(windowMs);
 
   // What the card shows: from the candle the deal opened in (whole deal) or
   // the last `windowMs` (zoomed).
@@ -119,12 +133,12 @@ export function useDealPriceHistory(
     level === 0 ? Math.min(created, now - windowMs) : now - windowMs;
   const startAt = Math.floor(shownFrom / intervalMs) * intervalMs;
 
-  // What it fetches: the last TARGET_CANDLES (+2) candles of this pair and
+  // What it fetches: the last `maxCandles` (+2) candles of this pair and
   // interval, ending at the current candle. That range does not depend on the
   // deal, so every card on the same pair and candle size shares one request,
   // and the key only moves once per candle.
   const endAt = Math.ceil(now / intervalMs) * intervalMs;
-  const fetchFrom = endAt - (TARGET_CANDLES + 2) * intervalMs;
+  const fetchFrom = endAt - (maxCandles + 2) * intervalMs;
 
   const isIntraday = windowMs <= 2 * DAY_MS;
   const refreshMs = Math.min(Math.max(intervalMs, 60_000), 15 * 60_000);
@@ -138,7 +152,7 @@ export function useDealPriceHistory(
         type: interval,
         startAt: String(fetchFrom),
         endAt: String(endAt),
-        limit: TARGET_CANDLES + 2,
+        limit: maxCandles + 2,
       }),
     staleTime: refreshMs,
     refetchInterval: refreshMs,

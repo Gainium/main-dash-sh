@@ -28,9 +28,9 @@ import { botQueries } from '@/lib/api/GraphQLQueries-bot-queries';
 import { useChartFillMarkerStore } from '@/stores/chartFillMarkerStore';
 import { BotTypesEnum, type GridTrailingState, type OrderData } from '@/types';
 import { axisBreaks, brokenScale } from '@/utils/trades/axisBreak';
+import { candleAxis } from '@/utils/trades/candleAxis';
 import {
   buildDealChartRows,
-  timeTicks,
   typicalFillNotional,
   type DealChartRow,
 } from '@/utils/trades/dealChartSeries';
@@ -204,19 +204,30 @@ export function GridBotChart({ bot }: { bot: GridBotChartBot }) {
   );
   const fillSizeByValue = useChartFillMarkerStore((s) => s.sizeByValue);
 
-  const xTicks = useMemo(
-    () => timeTicks(windowStart, windowEnd),
-    [windowStart, windowEnd]
+  const xAxis = useMemo(
+    () =>
+      candleAxis(
+        priceData.filter((p) => p.ohlc).map((p) => p.ts),
+        intervalMs,
+        windowEnd
+      ),
+    [priceData, intervalMs, windowEnd]
   );
   const formatXTick = useCallback(
-    (ts: number) => {
-      if (ts >= windowEnd) return 'now';
-      const d = new Date(ts);
-      return intraday
-        ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-        : d.toLocaleDateString([], { month: 'short', day: 'numeric' });
+    (x: number, index: number) => {
+      const label = (at: number) => {
+        const ts = xAxis.tickTime(at);
+        if (ts === null) return 'now';
+        const d = new Date(ts);
+        return intraday
+          ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+          : d.toLocaleDateString([], { month: 'short', day: 'numeric' });
+      };
+      // Two ticks on the same day: name it once.
+      const text = label(x);
+      return index > 0 && text === label(xAxis.ticks[index - 1]) ? '' : text;
     },
-    [windowEnd, intraday]
+    [xAxis, intraday]
   );
 
   // Y axis: the candles and every line, with a far line's empty stretch cut
@@ -333,7 +344,9 @@ export function GridBotChart({ bot }: { bot: GridBotChartBot }) {
   };
 
   const hasPriceData = priceData.length > 0;
-  const showControls = hasPriceData && (zoomLevels > 1 || canCut);
+  // Kept while zoomed in on a closed market's empty window, to zoom back out.
+  const showControls =
+    (hasPriceData && (zoomLevels > 1 || canCut)) || zoom > 0;
 
   return (
     <div
@@ -383,7 +396,7 @@ export function GridBotChart({ bot }: { bot: GridBotChartBot }) {
             {trailMoves.map((m) => (
               <ReferenceLine
                 key={`trail-${m.at}`}
-                x={m.at}
+                x={xAxis.toX(m.at)}
                 stroke="var(--color-warning, #f59e0b)"
                 strokeOpacity={0.35}
                 strokeDasharray="2 3"
@@ -398,7 +411,7 @@ export function GridBotChart({ bot }: { bot: GridBotChartBot }) {
 
             <DealCandles
               rows={chartData}
-              intervalMs={intervalMs}
+              toX={xAxis.toX}
               toAxis={scale.toAxis}
               padLeft={6}
               padRight={6}
@@ -511,13 +524,13 @@ export function GridBotChart({ bot }: { bot: GridBotChartBot }) {
             />
 
             <XAxis
-              dataKey="ts"
+              dataKey={(r: DealChartRow) => xAxis.toX(r.ts)}
               type="number"
-              scale="time"
-              domain={[windowStart, windowEnd]}
+              scale="linear"
+              domain={xAxis.domain}
               allowDataOverflow
               padding={{ left: 6, right: 6 }}
-              ticks={xTicks}
+              ticks={xAxis.ticks}
               tickFormatter={formatXTick}
               axisLine={false}
               tickLine={false}

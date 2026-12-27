@@ -14,6 +14,7 @@ import {
 } from '@/components/trades/chartParts';
 import { formatAxisPrice } from '@/utils/trades/formatAxisPrice';
 import { axisBreaks, brokenScale } from '@/utils/trades/axisBreak';
+import { candleAxis } from '@/utils/trades/candleAxis';
 import {
   layoutPnlRange,
   roiAtPrice,
@@ -50,7 +51,6 @@ import {
 import {
   buildDealChartRows,
   typicalFillNotional,
-  timeTicks,
   type DealChartRow,
 } from '@/utils/trades/dealChartSeries';
 import {
@@ -665,20 +665,31 @@ const EnhancedCard = React.memo(
     const fillReference = useMemo(() => typicalFillNotional(orders), [orders]);
     const fillSizeByValue = useChartFillMarkerStore((s) => s.sizeByValue);
 
-    // X-axis ticks: evenly spaced over the window, the last one reads "now".
-    const xTicks = useMemo(
-      () => timeTicks(windowStart, windowEnd),
-      [windowStart, windowEnd]
+    // X axis: one slot per candle, so closed-market hours leave no holes.
+    const xAxis = useMemo(
+      () =>
+        candleAxis(
+          priceData.filter((p) => p.ohlc).map((p) => p.ts),
+          intervalMs,
+          windowEnd
+        ),
+      [priceData, intervalMs, windowEnd]
     );
     const formatXTick = useCallback(
-      (ts: number) => {
-        if (ts >= windowEnd) return 'now';
-        const d = new Date(ts);
-        return windowEnd - windowStart <= 2 * 24 * 60 * 60 * 1000
-          ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-          : d.toLocaleDateString([], { month: 'short', day: 'numeric' });
+      (x: number, index: number) => {
+        const label = (at: number) => {
+          const ts = xAxis.tickTime(at);
+          if (ts === null) return 'now';
+          const d = new Date(ts);
+          return windowEnd - windowStart <= 2 * 24 * 60 * 60 * 1000
+            ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+            : d.toLocaleDateString([], { month: 'short', day: 'numeric' });
+        };
+        // Two ticks on the same day: name it once.
+        const text = label(x);
+        return index > 0 && text === label(xAxis.ticks[index - 1]) ? '' : text;
       },
-      [windowStart, windowEnd]
+      [xAxis, windowStart, windowEnd]
     );
 
     // Y-axis domain. Zoom from the TOP anchor (entry / TP / evolving TP / candle
@@ -777,7 +788,9 @@ const EnhancedCard = React.memo(
       fullRange,
     ]);
 
-    const showChartControls = hasPriceData && (zoomLevels > 1 || canCut);
+    // Kept while zoomed in on a closed market's empty window, to zoom back out.
+    const showChartControls =
+      (hasPriceData && (zoomLevels > 1 || canCut)) || zoom > 0;
 
     // Quote-denominated cost basis used as the ROI denominator and the
     // "Cost (Invested)" display. A SHORT spot position holds BASE (its
@@ -1284,7 +1297,7 @@ const EnhancedCard = React.memo(
 
                           <DealCandles
                             rows={chartData}
-                            intervalMs={intervalMs}
+                            toX={xAxis.toX}
                             toAxis={scale.toAxis}
                             padLeft={6}
                             padRight={6}
@@ -1468,14 +1481,14 @@ const EnhancedCard = React.memo(
                         />
 
                         <XAxis
-                            dataKey="ts"
+                            dataKey={(r: DealChartRow) => xAxis.toX(r.ts)}
                             type="number"
-                            scale="time"
-                            domain={[windowStart, windowEnd]}
+                            scale="linear"
+                            domain={xAxis.domain}
                             allowDataOverflow
                             // Room for a fill marker on the first or last candle.
                             padding={{ left: 6, right: 6 }}
-                            ticks={xTicks}
+                            ticks={xAxis.ticks}
                             tickFormatter={formatXTick}
                           axisLine={false}
                           tickLine={false}

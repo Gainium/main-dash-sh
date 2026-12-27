@@ -11,7 +11,7 @@ import type { DealChartRow } from '@/utils/trades/dealChartSeries';
  */
 export const DealCandles = memo(function DealCandles({
   rows,
-  intervalMs,
+  toX,
   toAxis = (p: number) => p,
   padLeft,
   padRight,
@@ -19,7 +19,8 @@ export const DealCandles = memo(function DealCandles({
   downColor,
 }: {
   rows: readonly DealChartRow[];
-  intervalMs: number;
+  /** Candle open time → axis position; a candle is one unit wide. */
+  toX: (ts: number) => number;
   /** Price → plotted value, when the axis has cuts. */
   toAxis?: (price: number) => number;
   /** The x-axis `padding`, which the plot area does not include. */
@@ -38,11 +39,11 @@ export const DealCandles = memo(function DealCandles({
 
   const left = plot.x + padLeft;
   const width = plot.width - padLeft - padRight;
-  const px = (t: number) => left + ((t - x0) / (x1 - x0)) * width;
+  const px = (x: number) => left + ((x - x0) / (x1 - x0)) * width;
   const py = (p: number) =>
     plot.y + plot.height - ((toAxis(p) - y0) / (y1 - y0)) * plot.height;
 
-  const slot = (intervalMs / (x1 - x0)) * width;
+  const slot = width / (x1 - x0);
   const bodyW = Math.max(1, Math.min(9, slot * 0.7));
   const r = (n: number) => Math.round(n * 10) / 10;
 
@@ -53,7 +54,7 @@ export const DealCandles = memo(function DealCandles({
   for (const row of rows) {
     const c = row.ohlc;
     if (!c) continue;
-    const cx = px(row.ts + intervalMs / 2);
+    const cx = px(toX(row.ts) + 0.5);
     if (cx < plot.x || cx > plot.x + plot.width) continue;
     const up = c.close >= c.open;
     const top = py(Math.max(c.open, c.close));
