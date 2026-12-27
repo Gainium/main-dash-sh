@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.164.14] - 2026-12-27
+
+### Fixed
+
+- The live exchange list no longer offers Kraken SPOT & Futures as one entry, because Kraken uses separate API keys for each. Add Kraken SPOT and Kraken USDⓈ-M Futures as two connections.
+
 ## [2.164.13] - 2026-12-27
 
 ### Fixed
