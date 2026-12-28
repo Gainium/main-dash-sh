@@ -2657,6 +2657,17 @@ export const TakeProfitSettings: React.FC<TakeProfitSettingsProps> = ({
       return;
     }
 
+    // Here the fixed price sets the percentage, so raising it would be undone
+    // and redone forever. Too low is a form error instead.
+    if (
+      useFixedTPPrices &&
+      fixedTpPrice &&
+      currentPrice > 0 &&
+      !isTpPercBound
+    ) {
+      return;
+    }
+
     const currentTp = parseFloat(tpPerc || '0');
     if (Number.isFinite(currentTp) && currentTp > 0 && currentTp < minTpToUse) {
       updateFormData('tpPerc', minTpToUse.toString());
@@ -2669,6 +2680,10 @@ export const TakeProfitSettings: React.FC<TakeProfitSettingsProps> = ({
     minTpToUse,
     updateFormData,
     dealKeepsNonPercentType,
+    useFixedTPPrices,
+    fixedTpPrice,
+    currentPrice,
+    isTpPercBound,
   ]);
 
   const interactionDisabledClass = takeProfitLocked
