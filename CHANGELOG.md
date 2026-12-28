@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.164.15] - 2026-12-28
+
+### Fixed
+
+- Terminal order form no longer crashes when a fixed take profit price is very close to the market price
+
 ## [2.164.14] - 2026-12-27
 
 ### Fixed
