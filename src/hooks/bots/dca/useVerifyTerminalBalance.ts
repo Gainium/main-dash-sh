@@ -57,7 +57,11 @@ export const useVerifyTerminalBalance = (
     (dca?.coinm
       ? (aggregated?.base?.free ?? 0) <
         (Number(summary?.totalCapitalBase) || 0) / marginDenom
-      : poolCoversQuote(tradingContext.quoteAsset, provider) &&
+      : poolCoversQuote(
+          tradingContext.quoteAsset,
+          provider,
+          dca?.marginType
+        ) &&
         (aggregated?.quote?.free ?? 0) <
           (Number(summary?.totalCapital) || 0) / marginDenom);
   // Not answered yet: can't judge, so don't block (the engine still checks).

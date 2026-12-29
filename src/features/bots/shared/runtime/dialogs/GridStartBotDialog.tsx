@@ -309,7 +309,7 @@ export const GridStartBotDialog: React.FC<GridStartBotDialogProps> = ({
     open &&
       !!settings.futures &&
       !settings.coinm &&
-      poolCoversQuote(quoteName, provider)
+      poolCoversQuote(quoteName, provider, settings.marginType)
   );
 
   useEffect(() => {

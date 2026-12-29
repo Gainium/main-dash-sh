@@ -1,5 +1,5 @@
 import { useGraphQL } from '@/hooks/useGraphQL';
-import { ExchangeEnum } from '@/types';
+import { BotMarginTypeEnum, ExchangeEnum } from '@/types';
 import { botQueries } from '@/lib/api/GraphQLQueries-bot-queries';
 
 /**
@@ -11,14 +11,32 @@ import { botQueries } from '@/lib/api/GraphQLQueries-bot-queries';
  * every collateral coin margins every USDⓈ-M contract there, so an EEA
  * Credits-mode account trades USDT-quoted perpetuals from USDC. Other venues'
  * USDT-M behaviour in pooled mode is unverified. Mirrors main-app core.
+ *
+ * Bybit linear reports a pool for a unified account in cross margin, where BTC
+ * held as collateral funds USDT and USDC contracts. An isolated order needs
+ * the exact settlement coin, so the pool never covers it.
  */
 export const poolCoversQuote = (
   quoteAsset: string | null | undefined,
-  provider?: string | null
-) =>
-  quoteAsset === 'USD' ||
-  quoteAsset === 'USDC' ||
-  (quoteAsset === 'USDT' && provider === ExchangeEnum.binanceUsdm);
+  provider?: string | null,
+  marginType?: string | null
+): boolean => {
+  if (provider === ExchangeEnum.bybitUsdm) {
+    return (
+      (quoteAsset === 'USDT' || quoteAsset === 'USDC') &&
+      marginType !== BotMarginTypeEnum.isolated
+    );
+  }
+  return (
+    quoteAsset === 'USD' ||
+    quoteAsset === 'USDC' ||
+    (quoteAsset === 'USDT' && provider === ExchangeEnum.binanceUsdm)
+  );
+};
+
+/** Bybit percent-of-balance orders are sized from the USDT/USDC held only. */
+export const poolSizesPercentOrders = (provider?: string | null): boolean =>
+  provider !== ExchangeEnum.bybitUsdm;
 
 /**
  * USD a futures connection can still commit when its collateral is pooled

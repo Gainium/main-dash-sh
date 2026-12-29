@@ -45,6 +45,7 @@ import { type StrategySettingsProps } from '../sections';
 import { useBalanceRefreshControl } from './useBalanceRefreshControl';
 import {
   poolCoversQuote,
+  poolSizesPercentOrders,
   usePooledMarginUsd,
 } from '@/hooks/bots/dca/usePooledMarginUsd';
 
@@ -1036,7 +1037,9 @@ export const useStrategySettingsTab = ({
     resolvedExchangeUuid,
     !!futures &&
       !isPaperTrading &&
-      (!!coinm || poolCoversQuote(resolvedQuoteAsset, resolvedProvider))
+      (!isPercentageReference || poolSizesPercentOrders(resolvedProvider)) &&
+      (!!coinm ||
+        poolCoversQuote(resolvedQuoteAsset, resolvedProvider, marginType))
   );
   const fundingBalances = useMemo(() => {
     if (pooledMarginUsd === null) {
