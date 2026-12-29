@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.164.17] - 2026-12-29
+
+### Security
+
+- Updated the es-toolkit dependency.
+
 ## [2.164.16] - 2026-12-29
 
 ### Fixed
