@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.164.19] - 2026-12-29
+
+### Added
+
+- The password reset page has a checkbox to also remove all API keys and passkeys.
+
 ## [2.164.18] - 2026-12-29
 
 ### Fixed
