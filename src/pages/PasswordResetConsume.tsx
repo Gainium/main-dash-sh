@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { Eye, EyeOff, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { LogoLockup } from '@/components/common/LogoLockup';
@@ -28,6 +29,7 @@ const PasswordResetConsume: React.FC = () => {
   const [confirm, setConfirm] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [passwordValid, setPasswordValid] = useState(false);
+  const [removeAccess, setRemoveAccess] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [otpToken, setOtpToken] = useState<string | null>(null);
 
@@ -52,6 +54,8 @@ const PasswordResetConsume: React.FC = () => {
       const { token: jwt, isOTP } = await resetPassword.mutateAsync({
         token,
         newPassword: password,
+        // Sent only when ticked, so the default works on any backend version.
+        ...(removeAccess && { removeAccess: true }),
       });
       // 2FA account: the password is changed, but signing in still needs
       // the second factor — hand the pre-OTP jwt to the standard 2FA step.
@@ -151,6 +155,30 @@ const PasswordResetConsume: React.FC = () => {
                 confirmPassword={confirm}
                 onChange={setPasswordValid}
               />
+
+              <div className="flex items-start gap-sm">
+                <Checkbox
+                  id="reset-remove-access"
+                  checked={removeAccess}
+                  onCheckedChange={(checked) =>
+                    setRemoveAccess(checked === true)
+                  }
+                  aria-describedby="reset-remove-access-hint"
+                  className="mt-0.5"
+                />
+                <div className="space-y-xs">
+                  <Label htmlFor="reset-remove-access">
+                    Someone else may have had access
+                  </Label>
+                  <p
+                    id="reset-remove-access-hint"
+                    className="text-sm text-muted-foreground"
+                  >
+                    Removes all API keys and passkeys. Integrations using those
+                    keys stop until you create new ones.
+                  </p>
+                </div>
+              </div>
 
               <Button
                 type="submit"

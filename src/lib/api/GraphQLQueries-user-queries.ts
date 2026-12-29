@@ -1228,7 +1228,11 @@ export const userQueries = {
     return { query, variables };
   },
 
-  resetPassword: (input: { token: string; newPassword: string }) => {
+  resetPassword: (input: {
+    token: string;
+    newPassword: string;
+    removeAccess?: boolean;
+  }) => {
     const query = `mutation resetPassword($input: resetPasswordInput!) {
                     resetPassword(input: $input) {
                         status

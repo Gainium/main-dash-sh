@@ -11,6 +11,8 @@ export interface RequestPasswordResetInput {
 export interface ResetPasswordInput {
   token: string;
   newPassword: string;
+  /** Also remove the account's API keys and passkeys. */
+  removeAccess?: boolean;
 }
 
 export interface ResetPasswordResponse {
