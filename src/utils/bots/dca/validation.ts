@@ -454,15 +454,21 @@ export const getDcaOrderGuardMinErrors = ({
     return result;
   }
   const { min, unit } = dcaOrderGuard;
-  if (orderSizeType === OrderSizeTypeEnum.quote && baseOrderSize < min) {
+  if (
+    (orderSizeType === OrderSizeTypeEnum.quote ||
+      orderSizeType === OrderSizeTypeEnum.base) &&
+    baseOrderSize < min
+  ) {
     result.baseOrderSize = `Base order amount must be more than ${min} ${unit}`;
   }
+  // With DCA off no DCA order is placed and its size field is hidden, so a
+  // leftover size must not refuse the trade.
   if (
-    (orderSizeType === OrderSizeTypeEnum.quote &&
-      orderSize < min &&
-      useDca &&
+    useDca &&
+    orderSize < min &&
+    ((orderSizeType === OrderSizeTypeEnum.quote &&
       dcaCondition === DCAConditionEnum.percentage) ||
-    (orderSizeType === OrderSizeTypeEnum.base && orderSize < min)
+      orderSizeType === OrderSizeTypeEnum.base)
   ) {
     result.orderSize = `Order amount must be more than ${min} ${unit}`;
   }
