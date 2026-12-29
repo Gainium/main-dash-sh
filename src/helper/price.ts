@@ -182,6 +182,12 @@ const exchangeFetchedAt = new Map<ExchangeEnum, number>();
 // Exchanges the account has no connection to are refreshed this often.
 const otherExchangesInterval = 5 * 60 * 1000;
 
+/** `paperBybit` -> `bybit`; real exchanges pass through. */
+const toRealExchange = (exchange: string) =>
+  exchange.startsWith('paper')
+    ? `${exchange.charAt(5).toLowerCase()}${exchange.slice(6)}`
+    : exchange;
+
 /** Real exchanges behind the account's connections (paper ones mapped back). */
 const getConnectedExchanges = (): Set<ExchangeEnum> => {
   const result = new Set<ExchangeEnum>();
@@ -189,9 +195,7 @@ const getConnectedExchanges = (): Set<ExchangeEnum> => {
     for (const ex of useExchangesStore.getState().getAllExchanges()) {
       const provider = `${ex.provider ?? ''}`;
       if (!provider) continue;
-      const real = provider.startsWith('paper')
-        ? `${provider.charAt(5).toLowerCase()}${provider.slice(6)}`
-        : provider;
+      const real = toRealExchange(provider);
       result.add(real as ExchangeEnum);
       // okxInverse tickers also fill okxLinear (see toPriceEntries).
       if (real === ExchangeEnum.okxLinear) result.add(ExchangeEnum.okxInverse);
@@ -446,8 +450,14 @@ export async function getPrices(
 
 let timer: NodeJS.Timeout | null = null;
 
+// A sleeping or frozen tab runs no timer, so refresh as soon as it is back.
+const refreshWhenVisible = () => {
+  if (document.visibilityState === 'visible') void getPrices(false, false);
+};
+
 const setTimer = (loadUs: boolean) => {
   timer = setInterval(() => getPrices(loadUs, false), interval);
+  document.addEventListener('visibilitychange', refreshWhenVisible);
 };
 
 const unsubscribePrices = (idCB: string) => {
@@ -456,6 +466,7 @@ const unsubscribePrices = (idCB: string) => {
     if (timer) {
       clearInterval(timer);
       timer = null;
+      document.removeEventListener('visibilitychange', refreshWhenVisible);
     }
   }
 };
@@ -576,5 +587,21 @@ export const getLocalPrices = () => pricesStorage;
  * (previous-session) snapshot is loaded.
  */
 export const getPricesFetchedAt = () => lastUpdate;
+
+// Two missed cycles of the slowest refresh.
+const maxPriceAge = 2 * otherExchangesInterval;
+
+/** Whether this exchange's prices were fetched recently enough to be live. */
+export const areExchangePricesFresh = (exchange: string) => {
+  const real = toRealExchange(exchange) as ExchangeEnum;
+  const fetchedAt = Math.max(
+    exchangeFetchedAt.get(real) ?? 0,
+    // okxInverse tickers also fill okxLinear (see toPriceEntries).
+    real === ExchangeEnum.okxLinear
+      ? (exchangeFetchedAt.get(ExchangeEnum.okxInverse) ?? 0)
+      : 0
+  );
+  return new Date().getTime() - fetchedAt < maxPriceAge;
+};
 
 export default getLatestPrices;

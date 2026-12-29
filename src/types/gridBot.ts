@@ -1,3 +1,4 @@
+import { closedGridValue } from '@/utils/bots/grid/closed-value';
 import {
   friendlyUsd,
   profitUsdForReporting,
@@ -336,6 +337,9 @@ export function transformGridBotToBot(
   let valueCurrent = useLiveStats ? res.liveStats?.value || 0 : 0;
   let valueChange = 0;
   let notUseValueChange = false;
+  // A finished spot grid is valued from its own final figures, so it needs
+  // neither the price feed nor the saved live stats.
+  const closedValue = closedGridValue(res);
   const leverage =
     res.settings.marginType !== BotMarginTypeEnum.inherit
       ? (res.settings.leverage ?? 1)
@@ -406,21 +410,15 @@ export function transformGridBotToBot(
     if (res.settings.futures) {
       valueCurrent = res.profit.totalUsd + initialBalance / leverage;
       valueChange = res.profit.totalUsd;
-    } else {
-      // Profit is denominated in the profit currency: base-profit bots must
-      // be priced before it joins the quote-denominated value.
-      const profitBase = res.settings.profitCurrency === 'base';
-      const profitTotal = res.profit?.total || 0;
-      valueCurrent =
-        (res.currentBalances.base + (profitBase ? profitTotal : 0)) *
-          res.lastPrice +
-        res.currentBalances.quote +
-        (profitBase ? 0 : profitTotal);
-      valueCurrent *= res.lastUsdRate;
     }
   } else {
     notUseValueChange = true;
   }
+  if (closedValue) {
+    valueCurrent = closedValue.valueUsd;
+    notUseValueChange = false;
+  }
+  const useLiveValueChange = useLiveStats && !closedValue;
   if (isCoinmExchange(res.exchange) && res.status === 'closed') {
     usdRateBudget = findUSDRate(
       res.symbol.baseAsset,
@@ -428,14 +426,19 @@ export function transformGridBotToBot(
       res.exchange
     );
   }
-  const valueChangeUsd = useLiveStats
+  const valueChangeUsd = useLiveValueChange
     ? res.liveStats?.valueChange || 0
     : notUseValueChange
       ? 0
       : res.settings.futures
         ? math.round(valueChange, 2)
-        : math.round(math.round(valueCurrent) - math.round(initialBalance), 2);
-  valueChange = useLiveStats
+        : closedValue?.matchesBooked
+          ? math.round(res.profit?.totalUsd || 0, 2)
+          : math.round(
+              math.round(valueCurrent) - math.round(initialBalance),
+              2
+            );
+  valueChange = useLiveValueChange
     ? res.liveStats?.valueChangePerc || 0
     : notUseValueChange
       ? 0
@@ -542,7 +545,7 @@ export function transformGridBotToBot(
   // −$3.82" on a bot whose only movement was +$3.82 booked. Degrade to 0
   // the same way Net PnL does instead of inventing a number.
   const unrealizedPnlUsd =
-    !useLiveStats && notUseValueChange
+    !useLiveValueChange && notUseValueChange
       ? 0
       : math.round(valueChangeUsd - (res.profit?.totalUsd || 0), 2);
   res = {

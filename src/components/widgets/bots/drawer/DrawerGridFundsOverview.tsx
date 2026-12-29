@@ -1,8 +1,10 @@
 import { InfoIcon, Tooltip } from '@/components/ui/tooltip';
-import { getLocalPrices } from '@/helper/price';
+import { PendingLiveValue } from '@/components/ui/pending-live-value';
+import { useLatestPrices, useLivePairPrice } from '@/hooks/useLatestPrices';
 import { findUSDRate } from '@/lib/utils/unrealizedPnL';
 import type { DrawerBot } from '@/types/bots/drawer';
 import type { GridBot } from '@/types/gridBot';
+import { closedGridValue } from '@/utils/bots/grid/closed-value';
 import { round } from '@/utils/bots/grid/math';
 import { DollarSign } from 'lucide-react';
 import { useReportingCurrency } from '@/hooks/useReportingCurrency';
@@ -78,11 +80,7 @@ const calcValue = (
   usdRate: number
 ): number => {
   const profitCurrency = bot.settings?.profitCurrency;
-  const isClosed = bot.status === 'closed' || bot.status === 'archive';
-
-  const profitValue = isClosed
-    ? (bot.profit?.total ?? 0)
-    : bot.profit?.freeTotal || bot.profit?.total || 0;
+  const profitValue = bot.profit?.freeTotal || bot.profit?.total || 0;
 
   const balances =
     fund === 'initial'
@@ -128,6 +126,9 @@ const DrawerGridFundsOverview: React.FC<DrawerGridFundsOverviewProps> = ({
   const quoteAsset = gridBot?.symbol?.quoteAsset ?? 'QUOTE';
   const { formatUsd, currency } = useReportingCurrency();
 
+  const latestPrices = useLatestPrices();
+  const livePair = useLivePairPrice(gridBot?.exchange, gridBot?.settings?.pair);
+
   // Compute all legacy fields using LIVE prices (matching legacy botContent.tsx)
   const data = useMemo(() => {
     if (!gridBot) return null;
@@ -136,7 +137,6 @@ const DrawerGridFundsOverview: React.FC<DrawerGridFundsOverviewProps> = ({
       gridBot.status === 'closed' || gridBot.status === 'archive';
 
     // --- resolve LIVE market price (legacy: latestPrice from websocket) ---
-    const latestPrices = getLocalPrices();
     const livePriceEntry = latestPrices.find(
       (p) =>
         p.symbol === gridBot.settings?.pair && p.exchange === gridBot.exchange
@@ -195,13 +195,10 @@ const DrawerGridFundsOverview: React.FC<DrawerGridFundsOverviewProps> = ({
 
     // --- current funds ---
     // currentFunds.value = calcValue(priceToUse, 'usd', bot, 'current', usdRate)  ← LIVE usdRate
-    const currentValueUsd = calcValue(
-      priceToUse,
-      'usd',
-      gridBot,
-      'current',
-      liveUsdRate
-    );
+    const closedValue = closedGridValue(gridBot, liveUsdRate);
+    const currentValueUsd =
+      closedValue?.valueUsd ??
+      calcValue(priceToUse, 'usd', gridBot, 'current', liveUsdRate);
 
     // --- total P&L ---
     // currentFunds.valueChange = currentFunds.value - initialFunds.value
@@ -216,15 +213,15 @@ const DrawerGridFundsOverview: React.FC<DrawerGridFundsOverviewProps> = ({
         : 0;
 
     // --- current balances (with profit added to profitCurrency side, for display) ---
-    const profitValue = isClosed
-      ? (gridBot.profit?.total ?? 0)
-      : gridBot.profit?.freeTotal || gridBot.profit?.total || 0;
+    const profitValue = gridBot.profit?.freeTotal || gridBot.profit?.total || 0;
     const currentBase =
+      closedValue?.base ??
       (gridBot.currentBalances?.base ?? 0) +
-      (gridBot.settings?.profitCurrency === 'base' ? profitValue : 0);
+        (gridBot.settings?.profitCurrency === 'base' ? profitValue : 0);
     const currentQuote =
+      closedValue?.quote ??
       (gridBot.currentBalances?.quote ?? 0) +
-      (gridBot.settings?.profitCurrency === 'quote' ? profitValue : 0);
+        (gridBot.settings?.profitCurrency === 'quote' ? profitValue : 0);
 
     // --- bot profit (USD mode) ---
     // The bot's own figure when it is already in the reporting currency.
@@ -288,7 +285,7 @@ const DrawerGridFundsOverview: React.FC<DrawerGridFundsOverviewProps> = ({
       initialValueChange,
       initialValueChangePerc,
     };
-  }, [gridBot, baseAsset, quoteAsset, currency]);
+  }, [gridBot, baseAsset, quoteAsset, currency, latestPrices]);
 
   if (!gridBot) {
     return (
@@ -308,6 +305,9 @@ const DrawerGridFundsOverview: React.FC<DrawerGridFundsOverviewProps> = ({
   }
 
   if (!data) return null;
+
+  // A finished bot keeps its last price; an open one follows the feed.
+  const pricePending = !data.isClosed && !livePair.live;
 
   return (
     <DrawerSection
@@ -342,7 +342,9 @@ const DrawerGridFundsOverview: React.FC<DrawerGridFundsOverviewProps> = ({
                   label="Last Price"
                   tooltip="The price at which the bot last made a transaction."
                 >
-                  {formatPrice(data.lastPrice, quoteAsset)}
+                  <PendingLiveValue pending={pricePending}>
+                    {formatPrice(data.lastPrice, quoteAsset)}
+                  </PendingLiveValue>
                 </FundsRow>
                 <FundsRow
                   label="Break Even"
@@ -409,23 +411,27 @@ const DrawerGridFundsOverview: React.FC<DrawerGridFundsOverviewProps> = ({
                   label="Value"
                   tooltip="The fiat value of the funds that the bot holds, including profit and excluding exchange fee."
                 >
-                  {formatUsd(data.currentValueUsd)} {currency.code}
+                  <PendingLiveValue pending={pricePending}>
+                    {formatUsd(data.currentValueUsd)} {currency.code}
+                  </PendingLiveValue>
                 </FundsRow>
                 <FundsRow
                   label="Net PnL"
                   tooltip="Everything this bot has made: what it holds now minus what it started with — booked grid profit plus the change in value of the inventory it still holds."
                 >
-                  <span
-                    className={
-                      data.totalPnL < 0
-                        ? 'text-loss'
-                        : data.totalPnL > 0
-                          ? 'text-profit'
-                          : ''
-                    }
-                  >
-                    {formatUsd(data.totalPnL)} {currency.code}
-                  </span>
+                  <PendingLiveValue pending={pricePending}>
+                    <span
+                      className={
+                        data.totalPnL < 0
+                          ? 'text-loss'
+                          : data.totalPnL > 0
+                            ? 'text-profit'
+                            : ''
+                      }
+                    >
+                      {formatUsd(data.totalPnL)} {currency.code}
+                    </span>
+                  </PendingLiveValue>
                 </FundsRow>
               </div>
             </div>
@@ -503,7 +509,9 @@ const DrawerGridFundsOverview: React.FC<DrawerGridFundsOverviewProps> = ({
               label="Last Price"
               tooltip="The last price at which the bot last transacted for this position."
             >
-              {formatPrice(data.lastPrice, quoteAsset)}
+              <PendingLiveValue pending={pricePending}>
+                {formatPrice(data.lastPrice, quoteAsset)}
+              </PendingLiveValue>
             </FundsRow>
             <FundsRow
               label="Realized Profit"

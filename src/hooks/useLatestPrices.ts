@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import getLatestPrices, {
+  areExchangePricesFresh,
   getLocalPrices,
   getPricesFetchedAt,
 } from '@/helper/price';
@@ -109,9 +110,20 @@ export function usePricesLive(enabled = true): boolean {
 
 const notLive = () => false;
 
+// Prices age without any publish, so also look again when the tab is back.
+const subscribeFreshness = (listener: () => void) => {
+  const unsubscribe = subscribe(listener);
+  document.addEventListener('visibilitychange', listener);
+  return () => {
+    unsubscribe();
+    document.removeEventListener('visibilitychange', listener);
+  };
+};
+
 /**
  * One pair's price from the shared feed, and whether it is live (fetched this
- * session). `price` is undefined when the feed does not carry the pair.
+ * session, and not left behind by a sleeping tab or failing refreshes).
+ * `price` is undefined when the feed does not carry the pair.
  */
 export function useLivePairPrice(
   exchange: string | undefined,
@@ -120,13 +132,18 @@ export function useLivePairPrice(
   const enabled = !!exchange && !!pair;
   const prices = useLatestPrices(enabled);
   const live = usePricesLive(enabled);
+  const fresh = useSyncExternalStore(
+    enabled ? subscribeFreshness : noopSubscribe,
+    () => enabled && areExchangePricesFresh(exchange),
+    notLive
+  );
   const hit = enabled
     ? prices.find((p) => p.symbol === pair && p.exchange === exchange)
     : undefined;
   const price = hit ? Number(hit.price) : undefined;
   return {
     price: price !== undefined && Number.isFinite(price) ? price : undefined,
-    live: live && hit !== undefined,
+    live: live && hit !== undefined && fresh,
   };
 }
 const EMPTY: Prices = [];
