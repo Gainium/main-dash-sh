@@ -394,6 +394,7 @@ const BotChart: React.FC<BotChartProps> = ({
   const [exampleOrders, setExampleOrders] = useState<DCAGrid[]>([]);
   const [liquidationParams, setLiquidationParams] =
     useState<LiquidationParams | null>(null);
+  const [gridLadderEdited, setGridLadderEdited] = useState(false);
   const [riskPosition, setRiskPosition] = useState<PositionChart | null>(null);
 
   // Shared globals for regular bots; the leg's isolated instances when this
@@ -424,6 +425,7 @@ const BotChart: React.FC<BotChartProps> = ({
       // The chart lives OUTSIDE BotFormProvider, so the store is where it
       // learns the form's leverage / direction for the liquidation estimate.
       setLiquidationParams(exampleOrdersStore.getLiquidationParams());
+      setGridLadderEdited(exampleOrdersStore.isGridLadderEdited());
     });
 
     return () => {
@@ -662,9 +664,19 @@ const BotChart: React.FC<BotChartProps> = ({
 
   const orders = useMemo(() => {
     if (!showOrders) return EMPTY_CHART_ORDER_LINES;
-    const base = mergeLiveOrderLines(rawOrders, liveOrderLines);
+    const base = mergeLiveOrderLines(
+      rawOrders,
+      liveOrderLines,
+      gridLadderEdited
+    );
     return liquidationLine ? [...base, liquidationLine] : base;
-  }, [rawOrders, liveOrderLines, showOrders, liquidationLine]);
+  }, [
+    rawOrders,
+    liveOrderLines,
+    gridLadderEdited,
+    showOrders,
+    liquidationLine,
+  ]);
 
   const orderDrawings = useMemo(
     () => (showPastOrders ? rawOrderDrawings : EMPTY_CHART_ORDER_DRAWINGS),

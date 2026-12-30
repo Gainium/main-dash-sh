@@ -7,13 +7,15 @@ const levelKey = (price: number, side: string) =>
  * Overlay a grid bot's live open orders on the preview ladder. A level that
  * already has a live order (same price and side) is drawn once, as the live
  * order; levels without one keep their preview line, so the ladder still
- * fills in as orders are placed.
+ * fills in as orders are placed. While the form has unsaved ladder changes the
+ * live orders belong to the old settings, so only the preview is drawn.
  */
 export const mergeLiveOrderLines = (
   preview: ChartOrderLine[],
-  live: ChartOrderLine[]
+  live: ChartOrderLine[],
+  ladderEdited: boolean
 ): ChartOrderLine[] => {
-  if (!live.length) return preview;
+  if (ladderEdited || !live.length) return preview;
   const taken = new Set(live.map((l) => levelKey(l.price, l.side)));
   return [
     ...preview.filter((l) => !taken.has(levelKey(l.price, l.side))),

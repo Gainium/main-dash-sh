@@ -165,7 +165,7 @@ describe('live orders over the preview (spec 195)', () => {
   it('§1.3 a level with a live order is drawn once, as the live order', () => {
     const preview = [line(7.708, 'buy', 20.32), line(7.788, 'sell', 20.32)];
     const live = [line(7.708, 'buy', 20.32, { lineStyle: 'solid' })];
-    const merged = mergeLiveOrderLines(preview, live);
+    const merged = mergeLiveOrderLines(preview, live, false);
     expect(merged.filter((l) => l.price === 7.708)).toHaveLength(1);
     expect(merged.find((l) => l.price === 7.708)).toBe(live[0]);
   });
@@ -173,7 +173,7 @@ describe('live orders over the preview (spec 195)', () => {
   it('§1.4 levels without a live order keep their preview line', () => {
     const preview = [line(7.708, 'buy', 20.32), line(7.788, 'sell', 20.32)];
     const live = [line(7.708, 'buy', 20.32)];
-    const merged = mergeLiveOrderLines(preview, live);
+    const merged = mergeLiveOrderLines(preview, live, false);
     expect(merged).toContain(preview[1]);
     expect(merged).toHaveLength(2);
   });
@@ -181,11 +181,11 @@ describe('live orders over the preview (spec 195)', () => {
   it('§1.3 only the same price AND side coincide', () => {
     const preview = [line(7.708, 'sell', 20.32), line(7.71, 'buy', 20.32)];
     const live = [line(7.708, 'buy', 20.32)];
-    expect(mergeLiveOrderLines(preview, live)).toHaveLength(3);
+    expect(mergeLiveOrderLines(preview, live, false)).toHaveLength(3);
   });
 
   it('§1.4 no live orders leaves the preview untouched', () => {
     const preview = [line(7.708, 'buy', 20.32)];
-    expect(mergeLiveOrderLines(preview, [])).toBe(preview);
+    expect(mergeLiveOrderLines(preview, [], false)).toBe(preview);
   });
 });

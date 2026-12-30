@@ -75,6 +75,7 @@ import {
   createExampleOrdersStore,
   exampleOrdersStore as sharedExampleOrdersStore,
 } from '@/utils/bots/dca/example-orders';
+import { isGridLadderEdited } from '@/utils/bots/dca/example-orders-core';
 import {
   handleSettingsUpdate,
   type HandleSettingsUpdateResult,
@@ -872,6 +873,25 @@ export const BotFormProvider: React.FC<BotFormProviderProps> = (props) => {
       return;
     }
     const formData = store.getState().formData;
+    const gridSettings = {
+      topPrice: formData.grid.topPrice,
+      lowPrice: formData.grid.lowPrice,
+      budget: formData.grid.budget,
+      levels: formData.grid.levels,
+      useStartPrice: formData.grid.useStartPrice,
+      updatedBudget: formData.grid.updatedBudget,
+      sellDisplacement: formData.grid.sellDisplacement,
+      gridType: formData.grid.gridType,
+      futures: formData.grid.futures,
+      profitCurrency: formData.grid.profitCurrency,
+      orderFixedIn: formData.grid.orderFixedIn,
+      coinm: formData.grid.coinm,
+      futuresStrategy: formData.grid.futuresStrategy,
+      ordersInAdvance: formData.grid.ordersInAdvance,
+      useOrderInAdvance: formData.grid.useOrderInAdvance,
+      feeOrder: formData.grid.feeOrder,
+    };
+    const savedBot = formData.originalBot;
     exampleOrdersStore.setContext({
       settings: {
         indicators: isComboBot
@@ -1014,24 +1034,10 @@ export const BotFormProvider: React.FC<BotFormProviderProps> = (props) => {
       useLimitPrice: isComboBot
         ? formData.combo.useLimitPrice
         : formData.dca.useLimitPrice,
-      gridSettings: {
-        topPrice: formData.grid.topPrice,
-        lowPrice: formData.grid.lowPrice,
-        budget: formData.grid.budget,
-        levels: formData.grid.levels,
-        useStartPrice: formData.grid.useStartPrice,
-        updatedBudget: formData.grid.updatedBudget,
-        sellDisplacement: formData.grid.sellDisplacement,
-        gridType: formData.grid.gridType,
-        futures: formData.grid.futures,
-        profitCurrency: formData.grid.profitCurrency,
-        orderFixedIn: formData.grid.orderFixedIn,
-        coinm: formData.grid.coinm,
-        futuresStrategy: formData.grid.futuresStrategy,
-        ordersInAdvance: formData.grid.ordersInAdvance,
-        useOrderInAdvance: formData.grid.useOrderInAdvance,
-        feeOrder: formData.grid.feeOrder,
-      },
+      gridSettings,
+      gridLadderEdited:
+        savedBot?.type === BotTypesEnum.grid &&
+        isGridLadderEdited(savedBot.settings, gridSettings),
     });
   }, [store, exampleOrdersStore, isComboBot, isSkipExampleOrders]);
 
@@ -1682,6 +1688,9 @@ export const BotFormProvider: React.FC<BotFormProviderProps> = (props) => {
       }
       validationPendingSinceRef.current = null;
       unsubscribe();
+      if (!isSkipExampleOrders) {
+        exampleOrdersStore.setContext({ gridLadderEdited: false });
+      }
     };
   }, [
     store,

@@ -129,6 +129,14 @@ export class ExampleOrdersStore {
       leverage,
     };
   }
+
+  /**
+   * The grid edit form holds unsaved ladder changes, so the orders here are the
+   * edited preview and the bot's live orders no longer match it.
+   */
+  isGridLadderEdited(): boolean {
+    return !!this.context.gridLadderEdited;
+  }
   async updateOrders(params?: UpdateOrdersParams | undefined) {
     if (this.context.botType === BotTypesEnum.dca) {
       await this.createDCAOrders(params);

@@ -159,6 +159,27 @@ export const gridEditAnchorPrice = (
   return anchor.startPrice;
 };
 
+const ladderValue = (value: unknown) => {
+  if (value === undefined || value === null || value === '') return '';
+  if (value === false) return '';
+  const numeric = Number(value);
+  return Number.isNaN(numeric) ? String(value) : numeric;
+};
+
+/**
+ * Whether a grid form's ladder settings differ from the ones it was loaded
+ * with. Compares values, so "20" equals 20 and a missing toggle equals false.
+ * Without a loaded bot (create) there is nothing to differ from.
+ */
+export const isGridLadderEdited = (
+  saved: Partial<BotSettings> | undefined,
+  current: BotSettings
+): boolean =>
+  !!saved &&
+  (Object.keys(current) as (keyof BotSettings)[]).some(
+    (key) => ladderValue(current[key]) !== ladderValue(saved[key])
+  );
+
 export type ExampleOrdersStoreContext = {
   botType: BotTypesEnum;
   settings: DCABotSettings | null;
@@ -177,6 +198,8 @@ export type ExampleOrdersStoreContext = {
   percOrderSize: number;
   /** Grid bots: the saved bot an edit preview is sized against. */
   gridEditAnchor?: GridEditAnchor;
+  /** Grid bots: the form holds unsaved changes to `gridSettings`. */
+  gridLadderEdited?: boolean;
   baseOrderPrice?: string;
   startOrderType?: OrderTypeEnum;
   useLimitPrice?: boolean;
