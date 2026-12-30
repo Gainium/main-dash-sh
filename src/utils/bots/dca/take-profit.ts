@@ -251,6 +251,25 @@ export const getNextMultiTpId = (
   return allocateIdentifier(usedIdentifiers, usedNumericSuffixes, prefix);
 };
 
+/**
+ * The one form a target percentage is stored in. Everything that writes a
+ * target's percentage on its own must go through this, otherwise two writers
+ * disagree and keep replacing each other's value.
+ */
+export const normalizeTargetPercentage = (
+  value: string | number | null | undefined
+): string => {
+  const parsed = Number.parseFloat(String(value ?? '0'));
+  // No upper cap on the TP target value (high-leverage users may target
+  // thousands of %). Keep the lower floor so stop-loss magnitudes (negative
+  // targets) stay bounded.
+  const clamped = Number.isFinite(parsed)
+    ? Math.max(-MAX_TARGET_PERCENTAGE, parsed)
+    : 0;
+
+  return formatNumericString(clamped, 3);
+};
+
 const normalizeTarget = (
   t: MultiTP,
   usedIdentifiers: Set<string>,
@@ -286,15 +305,7 @@ const normalizeTarget = (
     reserveIdentifier(uuid, usedIdentifiers, usedNumericSuffixes, id);
   }
 
-  const rawTarget = Number.parseFloat(String(t.target ?? '0'));
-  // No upper cap on the TP target value (high-leverage users may target
-  // thousands of %). Keep the lower floor so stop-loss magnitudes (negative
-  // targets) stay bounded.
-  const clampedTarget = Number.isFinite(rawTarget)
-    ? Math.max(-MAX_TARGET_PERCENTAGE, rawTarget)
-    : 0;
-
-  const target = formatNumericString(clampedTarget, 3);
+  const target = normalizeTargetPercentage(t.target);
 
   const amount = formatNumericString(
     sanitizeAmountInput(t.amount ?? 0, 0, MAX_TARGET_PERCENTAGE)

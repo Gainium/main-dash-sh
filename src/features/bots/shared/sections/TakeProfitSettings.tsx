@@ -99,6 +99,7 @@ import {
     getNextMultiTpId,
     hasConfiguredMultiTpTargets,
     normalizeMultiTpTargets,
+    normalizeTargetPercentage,
     resolveTpReferencePrice,
     sanitizeAmountInput,
     sanitizeFixedInput,
@@ -1974,10 +1975,10 @@ export const TakeProfitSettings: React.FC<TakeProfitSettingsProps> = ({
 
       // Recalculate percentage from fixed price (always). Percentage validation
       // is performed against the percentage field itself.
-      const calculated = calculatePercentFromValue(
-        isShort,
-        t.fixed,
-        currentPrice
+      // Stored in normalized form, or the normalize effect above would rewrite
+      // it and the two would never settle.
+      const calculated = normalizeTargetPercentage(
+        calculatePercentFromValue(isShort, t.fixed, currentPrice)
       );
       if (calculated !== t.target) {
         changed = true;
