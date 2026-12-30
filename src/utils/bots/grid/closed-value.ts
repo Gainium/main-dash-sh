@@ -22,7 +22,25 @@ export interface ClosedGridInput {
         freeTotalUsd?: number | undefined;
       }
     | undefined;
+  /** Position profit booked since the starting balances were last taken, in
+   *  the profit currency. Set only on a grid restarted after a close. */
+  bookedSinceBaseline?: number | null | undefined;
 }
+
+/**
+ * Booked profit the bot's balances do not hold, in the profit currency.
+ *
+ * Grid profit never enters the balances. A position result does, until the
+ * grid restarts and takes new starting balances: from then on the results of
+ * its earlier runs sit outside them too. The server's twin is
+ * `profitOutsideBalances` in main-app.
+ */
+export const profitOutsideBalances = (
+  bot: Pick<ClosedGridInput, 'profit' | 'bookedSinceBaseline'>
+): number =>
+  typeof bot.bookedSinceBaseline === 'number'
+    ? (bot.profit?.total ?? 0) - bot.bookedSinceBaseline
+    : bot.profit?.freeTotal || bot.profit?.total || 0;
 
 export interface ClosedGridValue {
   valueUsd: number;
@@ -43,8 +61,8 @@ const BOOKED_TOLERANCE = 0.01;
  * What a finished spot grid ended with, at its last price.
  *
  * Closing by selling moves the proceeds into `currentBalances` AND books the
- * inventory result into `profit.total`. Only grid profit (`freeTotal`) sits
- * outside the balances, so adding `total` counts the closing result twice.
+ * inventory result into `profit.total`. Only the profit outside the balances
+ * is added to them, so the closing result is not counted twice.
  *
  * Undefined when the bot is not a finished spot grid or lacks the figures.
  */
@@ -77,8 +95,10 @@ export const closedGridValue = (
       : undefined;
 
   const total = bot.profit?.total ?? 0;
-  let free = bot.profit?.freeTotal || total;
+  const split = typeof bot.bookedSinceBaseline === 'number';
+  let free = profitOutsideBalances(bot);
   if (
+    !split &&
     !bot.profit?.freeTotal &&
     nothingHeld &&
     bot.initialBalances &&
@@ -105,9 +125,14 @@ export const closedGridValue = (
       // Both figures book the closing result, only the USD one after its fee.
       const profitToQuote = profitInBase ? price : 1;
       const closingGross = total - free;
-      const freeUsd = free
-        ? (bot.profit?.freeTotalUsd ?? free * profitToQuote * usdRate)
-        : 0;
+      const freeTotalUsd = bot.profit?.freeTotalUsd;
+      // Earlier runs' results have no USD figure of their own.
+      const earlierRuns = split ? free - (bot.profit?.freeTotal ?? 0) : 0;
+      const freeUsd = !free
+        ? 0
+        : freeTotalUsd === undefined
+          ? free * profitToQuote * usdRate
+          : freeTotalUsd + earlierRuns * profitToQuote * usdRate;
       const closingNet = (bookedUsd - freeUsd) / (usdRate * profitToQuote);
       const feeQuote = (closingGross - closingNet) * profitToQuote;
       const fee =

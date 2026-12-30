@@ -102,6 +102,18 @@ describe('grid Funds Overview', () => {
     });
   });
 
+  test('spec 216 §3.2 a restarted grid counts its earlier runs in Net PnL', async () => {
+    // An earlier run closed with 40; nothing moved since the restart.
+    await mount(
+      makeBot({
+        profit: { total: 47, totalUsd: 47, freeTotal: 7, freeTotalUsd: 7 },
+        bookedSinceBaseline: 0,
+      })
+    );
+    expect(document.body.textContent).toContain('547 USDT');
+    expect(document.body.textContent).not.toContain('507 USDT');
+  });
+
   test('§2.1 an open grid follows the feed without a bot update', async () => {
     await mount(makeBot());
     expect(lastPrice().text).toContain('100.00');

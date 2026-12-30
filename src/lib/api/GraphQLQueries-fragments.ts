@@ -65,6 +65,9 @@ const GRID_TRAILING_STATE_SELECTION = GRID_TRAILING_BACKEND
 // Profit in both currencies. Same reason as the selections above.
 const PROFIT_SPLIT_SELECTION = PROFIT_SPLIT_BACKEND ? 'profitSplitBase' : '';
 
+// Spec 216 restarted grids. Same reason as the selections above.
+const BOOKED_SINCE_BASELINE_SELECTION = IS_CLOUD ? 'bookedSinceBaseline' : '';
+
 const botSettings = `
     name
     pair
@@ -260,6 +263,7 @@ closeEntry {
   side
   entry
 }
+${BOOKED_SINCE_BASELINE_SELECTION}
 exchangeUnassigned
 vars {${varsFragment}}
 notEnoughBalance {${notEnoughBalanceFragment}}

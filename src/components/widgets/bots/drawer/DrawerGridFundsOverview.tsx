@@ -4,7 +4,10 @@ import { useLatestPrices, useLivePairPrice } from '@/hooks/useLatestPrices';
 import { findUSDRate } from '@/lib/utils/unrealizedPnL';
 import type { DrawerBot } from '@/types/bots/drawer';
 import type { GridBot } from '@/types/gridBot';
-import { closedGridValue } from '@/utils/bots/grid/closed-value';
+import {
+  closedGridValue,
+  profitOutsideBalances,
+} from '@/utils/bots/grid/closed-value';
 import { round } from '@/utils/bots/grid/math';
 import { DollarSign } from 'lucide-react';
 import { useReportingCurrency } from '@/hooks/useReportingCurrency';
@@ -80,7 +83,7 @@ const calcValue = (
   usdRate: number
 ): number => {
   const profitCurrency = bot.settings?.profitCurrency;
-  const profitValue = bot.profit?.freeTotal || bot.profit?.total || 0;
+  const profitValue = profitOutsideBalances(bot);
 
   const balances =
     fund === 'initial'
@@ -213,7 +216,7 @@ const DrawerGridFundsOverview: React.FC<DrawerGridFundsOverviewProps> = ({
         : 0;
 
     // --- current balances (with profit added to profitCurrency side, for display) ---
-    const profitValue = gridBot.profit?.freeTotal || gridBot.profit?.total || 0;
+    const profitValue = profitOutsideBalances(gridBot);
     const currentBase =
       closedValue?.base ??
       (gridBot.currentBalances?.base ?? 0) +

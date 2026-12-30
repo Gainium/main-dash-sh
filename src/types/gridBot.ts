@@ -1,4 +1,7 @@
-import { closedGridValue } from '@/utils/bots/grid/closed-value';
+import {
+  closedGridValue,
+  profitOutsideBalances,
+} from '@/utils/bots/grid/closed-value';
 import {
   friendlyUsd,
   profitUsdForReporting,
@@ -388,14 +391,12 @@ export function transformGridBotToBot(
       }
     } else if (res.currentBalances && findPrice && res.symbol) {
       const profitBase = res.settings.profitCurrency === 'base';
+      const outside = profitOutsideBalances(res);
       valueCurrent =
-        (res.currentBalances.base +
-          (profitBase
-            ? ((res.profit.freeTotal || res.profit?.total) ?? 0)
-            : 0)) *
+        (res.currentBalances.base + (profitBase ? outside : 0)) *
           findPrice.price +
         res.currentBalances.quote +
-        (!profitBase ? ((res.profit.freeTotal || res.profit?.total) ?? 0) : 0);
+        (!profitBase ? outside : 0);
 
       if (usdRate) {
         valueCurrent *= usdRate;

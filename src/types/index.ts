@@ -3000,6 +3000,9 @@ export interface Bot extends MainBot<BotSettings> {
     price: number;
     entry: number;
   } | null;
+  /** Position profit booked since the starting balances were last taken, in
+   *  the profit currency. Set only on a grid restarted after a close. */
+  bookedSinceBaseline?: number | null;
   stats: ProfitLossStats;
   liveStats?: GridLiveStats;
   gridTrailing?: GridTrailingState | null;
