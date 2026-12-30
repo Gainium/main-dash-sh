@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.164.26] - 2026-12-30
+
+### Fixed
+
+- Unrealized and Net PnL of a spot grid that was closed and restarted on a new start price now match what the grid holds. Before, the result of an earlier run was taken off Unrealized, so an earlier profit showed as a loss
+
 ## [2.164.25] - 2026-12-30
 
 ### Fixed
