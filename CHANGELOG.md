@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.164.22] - 2026-12-30
+
+### Fixed
+
+- Grid bot: saving an edit that needs different balances now asks how to cover the difference on exchanges that write pairs with a separator, such as Coinbase and KuCoin; before, the edit was saved without asking
+
 ## [2.164.21] - 2026-12-30
 
 ### Fixed
