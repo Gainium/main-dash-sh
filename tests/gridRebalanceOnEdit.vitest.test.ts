@@ -120,4 +120,58 @@ describe('gridEditNeedsRebalance', () => {
       false
     );
   });
+
+  /**
+   * A pair written with a separator: the form keeps `HYPE-USD`, while
+   * `pairMetadata` is keyed without the separator.
+   */
+  describe('pair written with a separator', () => {
+    const dashed = {
+      ...symbol,
+      pair: 'HYPE-USD',
+      exchange: ExchangeEnum.coinbase,
+      baseAsset: { ...symbol.baseAsset, name: 'HYPE' },
+      quoteAsset: { ...symbol.quoteAsset, name: 'USD' },
+    };
+    const dashedForm = (
+      overrides: Partial<BotFormData['grid']> = {},
+      key = 'HYPEUSD'
+    ) =>
+      ({
+        ...formData(overrides),
+        pair: ['HYPE-USD'],
+        pairMetadata: { [key]: dashed },
+      }) as unknown as BotFormData;
+
+    beforeEach(() => {
+      prices.length = 0;
+      prices.push({
+        symbol: 'HYPE-USD',
+        exchange: ExchangeEnum.coinbase,
+        price: 100,
+      });
+    });
+
+    it('asks when the edited grid needs a different balance', () => {
+      expect(gridEditNeedsRebalance(dashedForm({ budget: 3000 }), bot())).toBe(
+        true
+      );
+    });
+
+    it('asks when the range moves so the held coins no longer fit', () => {
+      expect(
+        gridEditNeedsRebalance(dashedForm({ topPrice: 104, lowPrice: 84 }), bot())
+      ).toBe(true);
+    });
+
+    it('still finds metadata stored under the raw pair', () => {
+      expect(
+        gridEditNeedsRebalance(dashedForm({ budget: 3000 }, 'HYPE-USD'), bot())
+      ).toBe(true);
+    });
+
+    it('saves without asking when the balances already match', () => {
+      expect(gridEditNeedsRebalance(dashedForm(), bot())).toBe(false);
+    });
+  });
 });

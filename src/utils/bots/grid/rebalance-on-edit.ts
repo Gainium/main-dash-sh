@@ -6,6 +6,7 @@ import {
   defaultContext,
   getEstimateGridBalance,
 } from '@/utils/bots/dca/example-orders-core';
+import { normalizePairKey } from '@/utils/pairs';
 
 /**
  * Whether saving these grid settings on a live bot changes the balances the
@@ -32,7 +33,11 @@ export const gridEditNeedsRebalance = (
   }
 
   const pair = [formData.pair].flat()[0];
-  const metadata = pair ? formData.pairMetadata?.[pair] : undefined;
+  // Keyed by the normalised pair (`HYPEUSD` for `HYPE-USD`).
+  const metadata = pair
+    ? (formData.pairMetadata?.[normalizePairKey(pair)] ??
+      formData.pairMetadata?.[pair])
+    : undefined;
   if (!metadata) {
     return false;
   }
