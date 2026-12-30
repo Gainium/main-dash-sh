@@ -35,6 +35,14 @@ function updatedMs(bot: MergeableBot): number | undefined {
   return Number.isNaN(ms) ? undefined : ms;
 }
 
+/** Same context, and a status the response asked for. */
+function isInScope(bot: MergeableBot, scope: BotListScope): boolean {
+  const inContext =
+    typeof bot.paperContext !== 'boolean' ||
+    bot.paperContext === scope.paperContext;
+  return inContext && (!bot.status || scope.statuses.includes(bot.status));
+}
+
 /**
  * Merge a bot-list response into a store record.
  *
@@ -80,17 +88,11 @@ export function mergeBotListSnapshot<B extends MergeableBot>(
   }
 
   if (scope?.complete) {
-    const statuses = new Set(scope.statuses);
     for (const id of Object.keys(existing)) {
       if (seen.has(id)) continue;
       // Its absence may only mean the list predates the pending status.
       if (isBotStatusHeld(id)) continue;
-      const held = existing[id];
-      const inContext =
-        typeof held.paperContext !== 'boolean' ||
-        held.paperContext === scope.paperContext;
-      const inStatus = !held.status || statuses.has(held.status);
-      if (inContext && inStatus) removals.add(id);
+      if (isInScope(existing[id], scope)) removals.add(id);
     }
   }
 
@@ -116,5 +118,45 @@ export function botListScope(
     paperContext,
     statuses,
     complete: typeof total !== 'number' || !Number.isFinite(total) || rows >= total,
+  };
+}
+
+/**
+ * Folds the saved (IndexedDB) copy of a bot store into the live one. The read
+ * can finish after the first list response landed, so what is already in
+ * memory wins unless the saved copy is strictly newer (another tab wrote it).
+ * A saved-only bot is restored unless it was just deleted, or a complete list
+ * that landed before the restore covers it and omits it.
+ *
+ * One instance per store: `noteList` while the store is not hydrated, `merge`
+ * from the persist `merge`, `done` once hydration ends.
+ */
+export function createBotRestore<B extends MergeableBot>() {
+  let listsBefore: Array<{ scope: BotListScope; ids: Set<string> }> = [];
+  return {
+    noteList(bots: readonly B[], scope?: BotListScope): void {
+      if (!scope?.complete) return;
+      listsBefore.push({ scope, ids: new Set(bots.map((b) => b?._id)) });
+    },
+    merge(
+      saved: Record<string, B> | undefined,
+      current: Record<string, B>
+    ): Record<string, B> {
+      const merged = { ...current };
+      for (const [id, bot] of Object.entries(saved ?? {})) {
+        const held = current[id];
+        const restore = held
+          ? isIncomingBotStale(bot as never, held as never)
+          : consultBotTombstone(id, updatedMs(bot)) !== 'reject' &&
+            !listsBefore.some(
+              ({ scope, ids }) => !ids.has(id) && isInScope(bot, scope)
+            );
+        if (restore) merged[id] = bot;
+      }
+      return merged;
+    },
+    done(): void {
+      listsBefore = [];
+    },
   };
 }

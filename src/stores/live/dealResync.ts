@@ -8,6 +8,9 @@
  *
  * `requestDealResync()` asks every mounted deal list for a fresh snapshot;
  * `reconcileDeals` then prunes the deals the server no longer returns.
+ *
+ * Bot lists have the same gap (status, balances and profit arrive by socket),
+ * so the reconnect and tab-return triggers refetch them too.
  */
 
 import { create } from 'zustand';
@@ -33,10 +36,25 @@ export const useDealResyncStore = create<DealResyncState>(() => ({
 // useBotSpecificDeals re-snapshots from page 0 on the nonce instead.
 const QUERY_DEAL_LIST_KEYS = ['dcaDealList', 'comboDealList'];
 
+// `signalBotList` is absent: it already polls.
+const QUERY_BOT_LIST_KEYS = [
+  'botList',
+  'dcaBotList',
+  'comboBotList',
+  'hedgeDCABotList',
+  'hedgeComboBotList',
+];
+
 export function requestDealResync(reason: string): void {
   logger.info('[dealResync] Refreshing deal lists', { reason });
   useDealResyncStore.setState((s) => ({ nonce: s.nonce + 1 }));
   invalidateListCaches(QUERY_DEAL_LIST_KEYS);
+}
+
+/** Socket events may have been missed: refresh everything they patch. */
+function resyncAfterGap(reason: string): void {
+  requestDealResync(reason);
+  invalidateListCaches(QUERY_BOT_LIST_KEYS);
 }
 
 /** A tab hidden at least this long may have missed deal events. */
@@ -58,7 +76,7 @@ export function startDealResyncTriggers(): void {
     id: SUBSCRIBER_ID,
     callback: (_event: WebSocketEvent) => {
       if (connectedBefore) {
-        requestDealResync('socket reconnected');
+        resyncAfterGap('socket reconnected');
       }
       connectedBefore = true;
     },
@@ -71,7 +89,7 @@ export function startDealResyncTriggers(): void {
       return;
     }
     if (hiddenAt !== null && Date.now() - hiddenAt >= HIDDEN_RESYNC_AFTER_MS) {
-      requestDealResync('tab visible again');
+      resyncAfterGap('tab visible again');
     }
     hiddenAt = null;
   };

@@ -4,7 +4,11 @@ import type { HedgeBot } from '@/types';
 import { create } from 'zustand';
 import { devtools, persist } from 'zustand/middleware';
 import { consultBotTombstone, isIncomingBotStale } from './staleWriteGuard';
-import { mergeBotListSnapshot, type BotListScope } from './botListMerge';
+import {
+  createBotRestore,
+  mergeBotListSnapshot,
+  type BotListScope,
+} from './botListMerge';
 import { WebSocketDebouncer } from './webSocketDebouncer';
 
 interface HedgeComboBotsStoreState {
@@ -54,6 +58,8 @@ interface HedgeComboBotsStoreState {
   getBotError: (botId: string) => string | null;
 }
 
+const restore = createBotRestore<HedgeBot>();
+
 let wsDebouncer: WebSocketDebouncer<{
   botId: string;
   data: Partial<HedgeBot>;
@@ -82,6 +88,7 @@ export const useHedgeComboBotsStore = create<HedgeComboBotsStoreState>()(
           // status sets, server-capped or paged responses). A bot is removed
           // only when a COMPLETE response for a scope covering it omits it.
           // Stale-replay and tombstone guards live in mergeBotListSnapshot.
+          if (!get()._hasHydrated) restore.noteList(bots, scope);
           const existing = get().bots;
           const merged = mergeBotListSnapshot(existing, bots, scope);
           if (merged === existing && !get().loading && !get().error) return;
@@ -241,7 +248,11 @@ export const useHedgeComboBotsStore = create<HedgeComboBotsStoreState>()(
         partialize: (state) => ({ bots: state.bots }),
         merge: (persistedState, currentState) => ({
           ...currentState,
-          ...(persistedState as Partial<HedgeComboBotsStoreState>),
+          // A list response may have landed before this read finished.
+          bots: restore.merge(
+            (persistedState as Partial<HedgeComboBotsStoreState> | undefined)?.bots,
+            currentState.bots
+          ),
           loading: false,
           loadingById: {},
           error: null,
@@ -251,6 +262,7 @@ export const useHedgeComboBotsStore = create<HedgeComboBotsStoreState>()(
           if (error) {
             logger.error('[HedgeComboBotsStore] Rehydration error:', error);
           }
+          restore.done();
           useHedgeComboBotsStore.getState().setHasHydrated(true);
         },
       }

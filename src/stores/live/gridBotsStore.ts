@@ -4,7 +4,11 @@ import type { Bot } from '@/types';
 import { create } from 'zustand';
 import { devtools, persist } from 'zustand/middleware';
 import { consultBotTombstone, isIncomingBotStale } from './staleWriteGuard';
-import { mergeBotListSnapshot, type BotListScope } from './botListMerge';
+import {
+  createBotRestore,
+  mergeBotListSnapshot,
+  type BotListScope,
+} from './botListMerge';
 import { WebSocketDebouncer } from './webSocketDebouncer';
 
 interface GridBotsStoreState {
@@ -60,6 +64,8 @@ interface GridBotsStoreState {
   getBotError: (botId: string) => string | null;
 }
 
+const restore = createBotRestore<Bot>();
+
 // Create debouncer instance
 let wsDebouncer: WebSocketDebouncer<{
   botId: string;
@@ -98,6 +104,7 @@ export const useGridBotsStore = create<GridBotsStoreState>()(
           // status sets, server-capped or paged responses). A bot is removed
           // only when a COMPLETE response for a scope covering it omits it.
           // Stale-replay and tombstone guards live in mergeBotListSnapshot.
+          if (!get()._hasHydrated) restore.noteList(bots, scope);
           const existing = get().bots;
           const merged = mergeBotListSnapshot(existing, bots, scope);
           if (merged === existing && !get().loading && !get().error) return;
@@ -328,7 +335,11 @@ export const useGridBotsStore = create<GridBotsStoreState>()(
         // Merge persisted data with initial state
         merge: (persistedState, currentState) => ({
           ...currentState,
-          ...(persistedState as Partial<GridBotsStoreState>),
+          // A list response may have landed before this read finished.
+          bots: restore.merge(
+            (persistedState as Partial<GridBotsStoreState> | undefined)?.bots,
+            currentState.bots
+          ),
           // Reset loading/error states on hydration
           loading: false,
           loadingById: {},
@@ -339,6 +350,7 @@ export const useGridBotsStore = create<GridBotsStoreState>()(
           if (error) {
             logger.error('[GridBotsStore] Rehydration error:', error);
           }
+          restore.done();
           useGridBotsStore.getState().setHasHydrated(true);
         },
       }

@@ -4,7 +4,11 @@ import type { DCABot } from '@/types';
 import { create } from 'zustand';
 import { devtools, persist } from 'zustand/middleware';
 import { consultBotTombstone, isIncomingBotStale } from './staleWriteGuard';
-import { mergeBotListSnapshot, type BotListScope } from './botListMerge';
+import {
+  createBotRestore,
+  mergeBotListSnapshot,
+  type BotListScope,
+} from './botListMerge';
 import { WebSocketDebouncer } from './webSocketDebouncer';
 
 interface DcaBotsStoreState {
@@ -60,6 +64,8 @@ interface DcaBotsStoreState {
   getBotError: (botId: string) => string | null;
 }
 
+const restore = createBotRestore<DCABot>();
+
 // Create debouncer instance (shared across all store instances)
 let wsDebouncer: WebSocketDebouncer<{
   botId: string;
@@ -98,6 +104,7 @@ export const useDcaBotsStore = create<DcaBotsStoreState>()(
           // status sets, server-capped or paged responses). A bot is removed
           // only when a COMPLETE response for a scope covering it omits it.
           // Stale-replay and tombstone guards live in mergeBotListSnapshot.
+          if (!get()._hasHydrated) restore.noteList(bots, scope);
           const existing = get().bots;
           const merged = mergeBotListSnapshot(existing, bots, scope);
           if (merged === existing && !get().loading && !get().error) return;
@@ -331,7 +338,11 @@ export const useDcaBotsStore = create<DcaBotsStoreState>()(
         // Merge persisted data with initial state
         merge: (persistedState, currentState) => ({
           ...currentState,
-          ...(persistedState as Partial<DcaBotsStoreState>),
+          // A list response may have landed before this read finished.
+          bots: restore.merge(
+            (persistedState as Partial<DcaBotsStoreState> | undefined)?.bots,
+            currentState.bots
+          ),
           // Reset loading/error states on hydration
           loading: false,
           loadingById: {},
@@ -342,6 +353,7 @@ export const useDcaBotsStore = create<DcaBotsStoreState>()(
           if (error) {
             logger.error('[DcaBotsStore] Rehydration error:', error);
           }
+          restore.done();
           useDcaBotsStore.getState().setHasHydrated(true);
         },
       }

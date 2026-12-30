@@ -4,7 +4,11 @@ import type { HedgeBot } from '@/types';
 import { create } from 'zustand';
 import { devtools, persist } from 'zustand/middleware';
 import { consultBotTombstone, isIncomingBotStale } from './staleWriteGuard';
-import { mergeBotListSnapshot, type BotListScope } from './botListMerge';
+import {
+  createBotRestore,
+  mergeBotListSnapshot,
+  type BotListScope,
+} from './botListMerge';
 import { WebSocketDebouncer } from './webSocketDebouncer';
 
 interface HedgeDcaBotsStoreState {
@@ -63,6 +67,8 @@ interface HedgeDcaBotsStoreState {
   getBotError: (botId: string) => string | null;
 }
 
+const restore = createBotRestore<HedgeBot>();
+
 // Create debouncer instance (shared across all store instances)
 let wsDebouncer: WebSocketDebouncer<{
   botId: string;
@@ -101,6 +107,7 @@ export const useHedgeDcaBotsStore = create<HedgeDcaBotsStoreState>()(
           // status sets, server-capped or paged responses). A bot is removed
           // only when a COMPLETE response for a scope covering it omits it.
           // Stale-replay and tombstone guards live in mergeBotListSnapshot.
+          if (!get()._hasHydrated) restore.noteList(bots, scope);
           const existing = get().bots;
           const merged = mergeBotListSnapshot(existing, bots, scope);
           if (merged === existing && !get().loading && !get().error) return;
@@ -327,7 +334,11 @@ export const useHedgeDcaBotsStore = create<HedgeDcaBotsStoreState>()(
         }),
         merge: (persistedState, currentState) => ({
           ...currentState,
-          ...(persistedState as Partial<HedgeDcaBotsStoreState>),
+          // A list response may have landed before this read finished.
+          bots: restore.merge(
+            (persistedState as Partial<HedgeDcaBotsStoreState> | undefined)?.bots,
+            currentState.bots
+          ),
           loading: false,
           loadingById: {},
           error: null,
@@ -337,6 +348,7 @@ export const useHedgeDcaBotsStore = create<HedgeDcaBotsStoreState>()(
           if (error) {
             logger.error('[HedgeDcaBotsStore] Rehydration error:', error);
           }
+          restore.done();
           useHedgeDcaBotsStore.getState().setHasHydrated(true);
         },
       }
