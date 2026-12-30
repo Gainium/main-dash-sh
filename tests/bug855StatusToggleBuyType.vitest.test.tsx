@@ -12,8 +12,9 @@
  * toggle used to default it to `all` on every call, so a plain Start/Stop of a
  * combo/DCA/hedge bot put a buy mode on the wire that those workers never
  * apply — its only effect was a "Manual buy" event row the user never caused.
- * The default deliberately STAYS on the grid path, where the worker really
- * does consume `buyType` as its swap type. See specs/044.
+ * On the grid path the worker does consume `buyType` as its swap type, so the
+ * same default bought the coins for the whole sell side at market. A grid start
+ * sends it only when the user picked it. See specs/044 and specs/215.
  */
 import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest';
 import { act, createElement, type ReactNode } from 'react';
@@ -167,25 +168,22 @@ describe('bug #855 — status toggle must not invent a manual-buy mode', () => {
     expect('buyType' in input).toBe(false);
   });
 
-  // §1.2b — the deliberate exception. Grid is the one bot type whose worker
-  // actually applies `buyType` (as its `swapType`), so a grid start that did
-  // not come through `GridStartBotDialog` must keep sending the `all` default
-  // it has always sent. Narrowing the fix to combo/DCA/hedge is what keeps
-  // this a log-only change: grid behaviour is untouched.
-  it('still defaults a dialog-less grid start to "all"', async () => {
+  // Spec 215 §1.1, §1.3: a card, row, drawer or bulk start never asked the user
+  // how to fund the grid, so it names no mode and the engine keeps the coins.
+  it('sends no buyType when a grid is started without the dialog', async () => {
     const input = await toggle(BotTypesEnum.grid, {
       id: 'bot-1',
       status: 'open',
     });
-    expect(input['buyType']).toBe(BuyTypeEnum.all);
+    expect('buyType' in input).toBe(false);
   });
 
-  it('still defaults a grid stop to "all"', async () => {
+  it('sends no buyType when a grid is stopped', async () => {
     const input = await toggle(BotTypesEnum.grid, {
       id: 'bot-1',
       status: 'closed',
     });
-    expect(input['buyType']).toBe(BuyTypeEnum.all);
+    expect('buyType' in input).toBe(false);
   });
 
   // §1.1b — the legitimate path is untouched: what the user picked in

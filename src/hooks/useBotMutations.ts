@@ -41,7 +41,7 @@ import { useAuthStore } from '../stores/authStore';
 import { useUIStore } from '../stores/uiStore';
 import {
   BotTypesEnum,
-  BuyTypeEnum,
+  type BuyTypeEnum,
   CloseDCATypeEnum,
   CloseGRIDTypeEnum,
   type Bot,
@@ -290,27 +290,17 @@ export function useBotStatusToggle(type: BotTypesEnum) {
           : type === BotTypesEnum.grid
             ? closeType
             : (closeType ?? CloseDCATypeEnum.leave);
-      // `buyType` is the manual-buy mode picked in the grid start dialog.
-      // Grid is the only bot type whose worker actually consumes it — the
-      // backend forwards it as the worker's swap type — so a grid start keeps
-      // defaulting to `all` when a caller (a list row, a bulk action) starts
-      // one without going through the dialog.
-      //
-      // The combo/DCA/hedge workers never receive it: the backend
-      // destructures `buyType` out of the status input and posts none of it
-      // to those workers. Its only effect there is a `Buy dialog` event row,
-      // which the event log renders as "Manual buy" — so defaulting it
-      // labelled every plain Start/Stop of a combo or DCA bot a manual "Buy
-      // type: all" the user never made. The legacy dashboard sends no
-      // `buyType` at all on those paths; this restores that.
-      const resolvedBuyType =
-        type === BotTypesEnum.grid ? (buyType ?? BuyTypeEnum.all) : buyType;
+      // `buyType` is the funding mode picked in the grid start dialog. Only that
+      // choice may put it on the wire: a start from a list, card, drawer or bulk
+      // action names none, and the engine then starts the grid with the coins it
+      // already holds. A default of `all` here market-bought the whole sell side.
+      // On a combo/DCA/hedge bot its only effect is a "Manual buy" event row.
       const input: ChangeStatusInput = {
         id: `${id}`, // Use template literal like old dashboard
         status: status === 'open' ? 'open' : 'closed', // Toggle between open/closed
         ...(resolvedCloseType ? { closeType: resolvedCloseType } : {}),
         type, // Add type parameter - backend might require it even for DCA bots
-        ...(resolvedBuyType ? { buyType: resolvedBuyType } : {}),
+        ...(buyType ? { buyType } : {}),
         buyAmount,
         buyCount,
         cancelPartiallyFilled,
