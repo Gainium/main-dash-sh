@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.164.24] - 2026-12-30
+
+### Fixed
+
+- Grid: starting a stopped bot from a list, a card, the details panel or in bulk uses the coins you already hold and no longer buys the whole sell side at market
+
 ## [2.164.23] - 2026-12-30
 
 ### Fixed
