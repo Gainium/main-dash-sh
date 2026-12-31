@@ -66,14 +66,19 @@ export const BotStatsOverview: React.FC<BotStatsOverviewProps> = ({ vm }) => {
           sub={fmtUsd(vm.avgDailyUsd)}
           tone={vm.avgDailyPerc >= 0 ? 'up' : 'down'}
         />
-        <Kpi
-          label="Open P&L"
-          value={vm.openPnlPerc === null ? '-' : fmtPct(vm.openPnlPerc)}
-          sub={vm.openPnlUsd === null ? '' : fmtUsd(vm.openPnlUsd)}
-          {...(vm.openPnlPerc === null
-            ? { grey: true }
-            : { tone: vm.openPnlPerc >= 0 ? ('up' as const) : ('down' as const) })}
-        />
+        {vm.period !== 'past' && (
+          <Kpi
+            label={vm.period ? 'Open P&L now' : 'Open P&L'}
+            value={vm.openPnlPerc === null ? '-' : fmtPct(vm.openPnlPerc)}
+            sub={vm.openPnlUsd === null ? '' : fmtUsd(vm.openPnlUsd)}
+            {...(vm.openPnlPerc === null
+              ? { grey: true }
+              : {
+                  tone:
+                    vm.openPnlPerc >= 0 ? ('up' as const) : ('down' as const),
+                })}
+          />
+        )}
         {vm.maxEquityDdPerc !== null && (
           <Kpi
             label={vm.ddLabel ?? 'Max Equity DD'}
@@ -83,7 +88,9 @@ export const BotStatsOverview: React.FC<BotStatsOverviewProps> = ({ vm }) => {
           />
         )}
         <Kpi label="Max Deal Duration" value={vm.maxDealDuration} grey />
-        <Kpi label="Bot Working Time" value={vm.workingTime} grey />
+        {!vm.period && (
+          <Kpi label="Bot Working Time" value={vm.workingTime} grey />
+        )}
       </div>
 
       {/* Grade + the two dials on one row — equal-height grid cells, so the
@@ -121,23 +128,27 @@ export const BotStatsOverview: React.FC<BotStatsOverviewProps> = ({ vm }) => {
       </div>
 
       <Panel title="Performance Metrics">
-        <MetricRow k="Deals" v={vm.wins + vm.losses + vm.open} />
+        <MetricRow k="Deals" v={vm.wins + vm.losses + (vm.period ? 0 : vm.open)} />
         <MetricRow k="Winners" v={vm.wins} tone="up" />
         <MetricRow k="Losers" v={vm.losses} tone="down" />
-        <MetricRow k="Open" v={vm.open} />
+        {vm.period !== 'past' && (
+          <MetricRow k={vm.period ? 'Open now' : 'Open'} v={vm.open} />
+        )}
         <div className="my-1.5 border-t border-border/60" />
         <MetricRow k="Deals / day" v={vm.dealsPerDay.toFixed(2)} />
-        <MetricRow
-          k="Annualized Return"
-          v={vm.annualizedPerc !== null ? fmtPct(vm.annualizedPerc) : '—'}
-          tone={
-            vm.annualizedPerc === null
-              ? 'neutral'
-              : vm.annualizedPerc >= 0
-                ? 'up'
-                : 'down'
-          }
-        />
+        {!vm.period && (
+          <MetricRow
+            k="Annualized Return"
+            v={vm.annualizedPerc !== null ? fmtPct(vm.annualizedPerc) : '—'}
+            tone={
+              vm.annualizedPerc === null
+                ? 'neutral'
+                : vm.annualizedPerc >= 0
+                  ? 'up'
+                  : 'down'
+            }
+          />
+        )}
       </Panel>
     </div>
   );

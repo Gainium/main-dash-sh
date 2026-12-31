@@ -50,12 +50,18 @@ export const BotStatsBreakdown: React.FC<BotStatsBreakdownProps> = ({ vm }) => (
           value={vm.general.avgDailyPerc}
           additionalText={vm.general.avgDailyText}
         />
-        <StatItemWithChip
-          label="Annualized return"
-          value={vm.general.annualizedPerc}
-        />
+        {!vm.period && (
+          <StatItemWithChip
+            label="Annualized return"
+            value={vm.general.annualizedPerc}
+          />
+        )}
         <StatItem
-          label="Total deals (profit:loss:open)"
+          label={
+            vm.period
+              ? 'Total deals (profit:loss)'
+              : 'Total deals (profit:loss:open)'
+          }
           value={vm.general.dealsText}
         />
         <StatItem
@@ -63,12 +69,16 @@ export const BotStatsBreakdown: React.FC<BotStatsBreakdownProps> = ({ vm }) => (
           value={vm.general.maxDealDuration}
         />
         <StatItem label="Deals/day" value={vm.general.dealsPerDay.toFixed(2)} />
-        <StatItemWithChip
-          label="Open P&L"
-          value={vm.general.openPnlPerc}
-          additionalText={vm.general.openPnlText}
-        />
-        <StatItem label="Bot working time" value={vm.general.workingTime} />
+        {vm.period !== 'past' && (
+          <StatItemWithChip
+            label={vm.period ? 'Open P&L now' : 'Open P&L'}
+            value={vm.general.openPnlPerc}
+            additionalText={vm.general.openPnlText}
+          />
+        )}
+        {!vm.period && (
+          <StatItem label="Bot working time" value={vm.general.workingTime} />
+        )}
       </div>
     </StatsSection>
 
@@ -167,7 +177,7 @@ export const BotStatsBreakdown: React.FC<BotStatsBreakdownProps> = ({ vm }) => (
           value={
             Number.isFinite(vm.ratios.profitFactor)
               ? vm.ratios.profitFactor.toFixed(3)
-              : 'Infinity'
+              : '∞'
           }
         />
         {vm.ratios.sharpeRatio !== null && (

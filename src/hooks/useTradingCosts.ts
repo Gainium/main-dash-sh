@@ -95,22 +95,33 @@ interface BotCostsPayload {
 export function useBotTradingCosts({
   botId,
   type,
+  from,
+  to,
   enabled = true,
 }: {
   botId: string | null | undefined;
   type: BotTypesEnum;
+  /** Epoch ms, both ends included: only the deals closed between them. */
+  from?: number | undefined;
+  to?: number | undefined;
   enabled?: boolean;
 }): TradingCosts | null {
   const { shareId } = useShareContext();
   const built = useMemo(
     () =>
       enabled && botId
-        ? botQueries.getBotTradingCosts(type, {
-            id: botId,
-            ...(shareId ? { shareId } : {}),
-          })
+        ? botQueries.getBotTradingCosts(
+            type,
+            {
+              id: botId,
+              ...(shareId ? { shareId } : {}),
+            },
+            from === undefined
+              ? undefined
+              : { from, ...(to === undefined ? {} : { to }) }
+          )
         : null,
-    [enabled, type, botId, shareId]
+    [enabled, type, botId, shareId, from, to]
   );
   // Null for a bot type without trading costs (grid): no request.
   const active = !!built;

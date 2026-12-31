@@ -357,25 +357,27 @@ export const botQueries = {
    * Fees and slippage summed over one bot's finished deals. Newer backends
    * only: a schema without `tradingCosts` rejects the document, so the caller
    * asks once and hides the figures (see `useBotTradingCosts`). Null for a
-   * bot type that has none (grid).
+   * bot type that has none (grid). `range` (ms, inclusive) keeps the deals
+   * closed in it; only for a server that knows period statistics.
    */
   getBotTradingCosts: (
     type: BotTypesEnum,
-    input: { id: string; shareId?: string }
+    input: { id: string; shareId?: string },
+    range?: { from: number; to?: number }
   ) => {
     const field = BOT_BY_ID_FIELD[`${type}`];
     if (!field) return null;
-    const query = `query ${field}($input: getBotInput!) {
+    const query = `query ${field}($input: getBotInput!${range ? ', $from: Float, $to: Float' : ''}) {
                     ${field}(input: $input) {
                         status
                         reason
                         data {
                             _id
-                            tradingCosts {${tradingCostsSelection}}
+                            tradingCosts${range ? '(from: $from, to: $to)' : ''} {${tradingCostsSelection}}
                         }
                     }
                 }`;
-    const variables = { input };
+    const variables = { input, ...range };
     return { query, variables };
   },
 
@@ -460,8 +462,20 @@ export const botQueries = {
    * Lifetime and since-last-stats-reset performance of a DCA / Combo / hedge
    * bot, folded by main-app from its deals. Older backends do not have this
    * field — callers then show the engine's stored stats only.
+   *
+   * `from` / `to` (ms, inclusive) fill `range` with the deals closed between
+   * them. `withRange: false` builds the document for a server without it.
    */
-  getBotWindowStats: (input: { id: string; type: string; shareId?: string }) => {
+  getBotWindowStats: (
+    input: {
+      id: string;
+      type: string;
+      shareId?: string;
+      from?: number;
+      to?: number;
+    },
+    withRange = true
+  ) => {
     const fields = `from closedDeals wins losses winRate
                             realizedProfitUsd grossProfitUsd grossLossUsd profitFactor
                             peakCapitalUsd returnOnPeakCapital maxDrawdownUsd maxDrawdownPerc
@@ -478,6 +492,7 @@ export const botQueries = {
                             resetStatsAfter
                             lifetime { ${fields} }
                             sinceChange { ${fields} }
+                            ${withRange ? `range { ${fields} }` : ''}
                         }
                     }
                 }`;

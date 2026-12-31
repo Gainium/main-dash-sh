@@ -32,6 +32,8 @@ export interface PeriodDatePickerProps {
   presets?: PeriodPreset[];
   /** Disallow selecting dates after this. Defaults to today. */
   maxDate?: Date;
+  /** Disallow selecting dates before this. */
+  minDate?: Date | undefined;
   /**
    * Show start/end time-of-day inputs under the calendar. Without it the
    * range always spans whole days (00:00 → 23:59:59.999).
@@ -122,6 +124,7 @@ export const PeriodDatePicker: React.FC<PeriodDatePickerProps> = ({
   onReset,
   presets = DEFAULT_PRESETS,
   maxDate = new Date(),
+  minDate,
   showTime = false,
   className,
 }) => {
@@ -147,8 +150,11 @@ export const PeriodDatePicker: React.FC<PeriodDatePickerProps> = ({
     );
   };
 
+  const isDisabled = (d: Date): boolean =>
+    isAfter(d, maxDate) || (!!minDate && isBefore(d, minDate));
+
   const handleDayClick = (d: Date) => {
-    if (isAfter(d, maxDate)) return;
+    if (isDisabled(d)) return;
     // Range builder: first click sets from, second click sets to. If
     // clicking before from, restart.
     // With time inputs shown, re-picking a day keeps the times already chosen.
@@ -307,7 +313,7 @@ export const PeriodDatePicker: React.FC<PeriodDatePickerProps> = ({
         </Button>
       </div>
 
-      <div className="grid grid-cols-6 gap-1">
+      <div className={cn('grid grid-cols-6 gap-1', !presets.length && 'hidden')}>
         {presets.map((preset) => {
           const active = isPresetActive(preset);
           return (
@@ -337,7 +343,7 @@ export const PeriodDatePicker: React.FC<PeriodDatePickerProps> = ({
         <div className="grid grid-cols-7 gap-1">
           {grid.map((d) => {
             const inCurrentMonth = d.getMonth() === cursor.getMonth();
-            const disabled = isAfter(d, maxDate);
+            const disabled = isDisabled(d);
             const isFrom = !!draftFrom && isSameDay(d, draftFrom);
             const isTo = !!draftTo && isSameDay(d, draftTo);
             const isEndpoint = isFrom || isTo;

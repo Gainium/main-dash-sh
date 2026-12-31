@@ -17,6 +17,7 @@
 import type { PeriodValue } from '@/components/ui/PeriodDatePicker';
 import { Skeleton } from '@/components/ui/skeleton';
 import { InfoIcon, Tooltip } from '@/components/ui/tooltip';
+import { useAccountTimeZone } from '@/hooks/useAccountTimeZone';
 import { useBotFullStats } from '@/hooks/useBotFullStats';
 import { useBotPairStats } from '@/hooks/useBotPairStats';
 import { useBotWindowStats } from '@/hooks/useBotWindowStats';
@@ -31,6 +32,7 @@ import { BotStatsBreakdown } from './BotStatsBreakdown';
 import { BotStatsOverview } from './BotStatsOverview';
 import { BotPairStatsTable } from './BotPairStatsTable';
 import { BotTradingCostsPanel } from './BotTradingCostsPanel';
+import { StatsPeriodControl } from './StatsPeriodControl';
 import {
   buildBotStatsBreakdown,
   buildBotStatsHeadline,
@@ -41,12 +43,19 @@ import {
   buildPairStatsRowsFromSymbolStats,
 } from './pairStatsViewModel';
 import {
+  rangeBreakdown,
+  rangeHeadline,
   sinceLabel,
   windowBreakdown,
   windowHeadline,
   windowTooltip,
   type StatsWindow,
 } from './botWindowStatsViewModel';
+import {
+  elapsedDays,
+  periodBounds,
+  type StatsPeriod,
+} from './statsPeriod';
 
 export interface BotStatsTabProps {
   botId: string;
@@ -71,6 +80,12 @@ const StatsSkeleton: FC = () => (
   </div>
 );
 
+/** Epoch ms of the bot's creation, null when the bot does not carry it. */
+const createdOf = (bot: BotStatsSourceBot): number | null => {
+  const ms = Number(bot.createdAt) || Date.parse(bot.created ?? '');
+  return Number.isFinite(ms) && ms > 0 ? ms : null;
+};
+
 export const BotStatsTab: FC<BotStatsTabProps> = ({
   botId,
   botType,
@@ -91,14 +106,35 @@ export const BotStatsTab: FC<BotStatsTabProps> = ({
 
   // Lifetime / since-last-change, folded from the deals. Only a bot whose
   // stats were reset by a settings change has two windows to choose from.
-  const { data: windows } = useBotWindowStats({
+  const { data: windows, failed: windowsFailed } = useBotWindowStats({
     botId,
     type: botType,
     shareId: shareId ?? null,
     enabled: active,
   });
   const resetAt = windows?.sinceChange ? windows.resetStatsAfter : null;
-  const [statsWindow, setStatsWindow] = useState<StatsWindow>('lifetime');
+  // One period for the whole tab. An older server knows none: it keeps the
+  // two-way toggle, and the pair table its own range.
+  const [period, setPeriod] = useState<StatsPeriod>({ kind: 'lifetime' });
+  const hasPeriods = windows !== undefined && windows.range !== undefined;
+  const timeZone = useAccountTimeZone();
+  const created = createdOf(bot);
+  const bounds = useMemo(
+    () => periodBounds(period, timeZone),
+    [period, timeZone]
+  );
+  const { data: ranged, failed: rangeFailed } = useBotWindowStats({
+    botId,
+    type: botType,
+    shareId: shareId ?? null,
+    from: bounds?.from,
+    to: bounds?.to,
+    enabled: active && hasPeriods && bounds !== null,
+  });
+  const rangeStats = bounds ? ranged?.range : undefined;
+  const past = bounds !== null && bounds.to < Date.now();
+
+  const statsWindow: StatsWindow = period.kind === 'since' ? 'since' : 'lifetime';
   const windowStats = resetAt
     ? statsWindow === 'lifetime'
       ? windows?.lifetime
@@ -109,15 +145,37 @@ export const BotStatsTab: FC<BotStatsTabProps> = ({
   const headline = useMemo(() => {
     if (!stats) return null;
     const base = buildBotStatsHeadline(stats, bot);
+    if (bounds && rangeStats) {
+      return rangeHeadline(base, rangeStats, {
+        days: elapsedDays(bounds, created, Date.now()),
+        current: !past,
+      });
+    }
     return windowStats ? windowHeadline(base, windowStats, statsWindow) : base;
-  }, [stats, bot, windowStats, statsWindow]);
+  }, [stats, bot, windowStats, statsWindow, bounds, rangeStats, created, past]);
   const breakdown = useMemo(() => {
     if (!stats) return null;
     const base = buildBotStatsBreakdown(stats, bot);
+    if (bounds && rangeStats) {
+      return rangeBreakdown(base, rangeStats, {
+        days: elapsedDays(bounds, created, Date.now()),
+        current: !past,
+      });
+    }
     return windowStats
       ? windowBreakdown(base, windowStats, statsWindow, open)
       : base;
-  }, [stats, bot, windowStats, statsWindow, open]);
+  }, [
+    stats,
+    bot,
+    windowStats,
+    statsWindow,
+    open,
+    bounds,
+    rangeStats,
+    created,
+    past,
+  ]);
   // Per-pair breakdown only earns its space on multi-pair bots. The stored
   // symbolStats seed one row even for a single-pair bot, hence `> 1`.
   const multiPair =
@@ -127,7 +185,8 @@ export const BotStatsTab: FC<BotStatsTabProps> = ({
 
   const [range, setRange] = useState<PeriodValue | null>(null);
   // With no range picked, the since view windows the pairs the same way, and
-  // the table's range chip says so instead of "All time".
+  // the table's range chip says so instead of "All time". Both only matter
+  // against an older server; otherwise the table follows the tab's period.
   const sinceRange = useMemo<PeriodValue | null>(
     () =>
       resetAt && statsWindow === 'since'
@@ -140,17 +199,19 @@ export const BotStatsTab: FC<BotStatsTabProps> = ({
     botId,
     type: botType,
     shareId: shareId ?? null,
-    from: pairRange?.from.getTime(),
+    from: bounds?.from ?? pairRange?.from.getTime(),
     // Only a picked range has an end; the since window runs to now.
-    to: range?.to.getTime(),
+    to: bounds?.to ?? range?.to.getTime(),
     enabled: active && multiPair,
   });
+  // The stored rows are lifetime totals, so they cannot stand in for a period.
+  const pairsFailed = pairStats.unavailable && bounds !== null;
   const pairRows = useMemo(
     () =>
-      pairStats.unavailable
+      pairStats.unavailable && !pairsFailed
         ? buildPairStatsRowsFromSymbolStats(symbolStats)
         : buildPairStatsRows(pairStats.rows),
-    [pairStats.unavailable, pairStats.rows, symbolStats]
+    [pairStats.unavailable, pairsFailed, pairStats.rows, symbolStats]
   );
 
   if (isLoading) return <StatsSkeleton />;
@@ -170,6 +231,59 @@ export const BotStatsTab: FC<BotStatsTabProps> = ({
       </div>
     );
   }
+
+  const body =
+    bounds && !rangeStats ? (
+      rangeFailed || ranged ? (
+        <div className="flex h-32 items-center justify-center text-sm text-muted-foreground">
+          Statistics could not be loaded.
+        </div>
+      ) : (
+        <StatsSkeleton />
+      )
+    ) : (
+      <>
+        {rangeStats?.closedDeals === 0 && (
+          <div className="text-center text-sm text-muted-foreground">
+            No deals closed in this period
+          </div>
+        )}
+        <BotStatsOverview vm={headline} />
+        {/* An older server only has lifetime costs: not for the since view. */}
+        {(hasPeriods || !(resetAt && statsWindow === 'since')) && (
+          <BotTradingCostsPanel
+            botId={botId}
+            botType={botType}
+            from={
+              bounds?.from ??
+              (statsWindow === 'since' ? (resetAt ?? undefined) : undefined)
+            }
+            to={bounds?.to}
+            active={active}
+          />
+        )}
+        <BotStatsBreakdown vm={breakdown} />
+        {multiPair && (
+          <BotPairStatsTable
+            botId={botId}
+            rows={pairRows}
+            isLoading={pairStats.isLoading}
+            range={
+              bounds
+                ? { from: new Date(bounds.from), to: new Date(bounds.to) }
+                : pairRange
+            }
+            // An older backend has no per-pair query, so no range to apply.
+            {...(pairStats.unavailable || hasPeriods
+              ? {}
+              : { onRangeChange: setRange })}
+            fromStoredStats={pairStats.unavailable && !pairsFailed}
+            hideOpen={past}
+            failed={pairsFailed}
+          />
+        )}
+      </>
+    );
 
   // One continuous view, NOT a nested tab set: this already sits behind the
   // drawer's own "Stats" tab, and a second Overview/Stats switcher one level
@@ -191,7 +305,19 @@ export const BotStatsTab: FC<BotStatsTabProps> = ({
       bare
     >
       <div className="flex flex-col gap-md">
-        {resetAt && (
+        {hasPeriods && (
+          <StatsPeriodControl
+            value={period}
+            onChange={setPeriod}
+            resetAt={resetAt}
+            created={created}
+            timeZone={timeZone}
+          />
+        )}
+        {!windows && !windowsFailed && (
+          <Skeleton className="h-8 w-32 self-end rounded-md" />
+        )}
+        {!hasPeriods && resetAt && (
           <div className="flex items-center justify-end gap-xs">
             <div
               role="tablist"
@@ -209,7 +335,7 @@ export const BotStatsTab: FC<BotStatsTabProps> = ({
                   type="button"
                   role="tab"
                   aria-selected={statsWindow === id}
-                  onClick={() => setStatsWindow(id)}
+                  onClick={() => setPeriod({ kind: id })}
                   className={cn(
                     'rounded-sm px-sm py-1 text-xs font-semibold transition-colors',
                     statsWindow === id
@@ -226,27 +352,7 @@ export const BotStatsTab: FC<BotStatsTabProps> = ({
             </Tooltip>
           </div>
         )}
-        <BotStatsOverview vm={headline} />
-        {/* Lifetime totals: kept out of the since-last-change window. */}
-        {!(resetAt && statsWindow === 'since') && (
-          <BotTradingCostsPanel
-            botId={botId}
-            botType={botType}
-            active={active}
-          />
-        )}
-        <BotStatsBreakdown vm={breakdown} />
-        {multiPair && (
-          <BotPairStatsTable
-            botId={botId}
-            rows={pairRows}
-            isLoading={pairStats.isLoading}
-            range={pairRange}
-            // An older backend has no per-pair query, so no range to apply.
-            {...(pairStats.unavailable ? {} : { onRangeChange: setRange })}
-            fromStoredStats={pairStats.unavailable}
-          />
-        )}
+        {body}
       </div>
     </DrawerSection>
   );

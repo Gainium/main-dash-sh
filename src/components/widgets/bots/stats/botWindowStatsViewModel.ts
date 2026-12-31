@@ -63,6 +63,8 @@ export interface BotWindowStatsData {
   resetStatsAfter: number | null;
   lifetime: BotWindowStatsDTO | null;
   sinceChange: BotWindowStatsDTO | null;
+  /** The requested period; left out by a server without period support. */
+  range?: BotWindowStatsDTO | null;
 }
 
 export type StatsWindow = 'lifetime' | 'since';
@@ -184,6 +186,50 @@ export const windowBreakdown = (
   };
 };
 
+export interface RangeContext {
+  /** Days of the period the bot existed for, up to now. */
+  days: number;
+  /** The period still runs, so the bot's open deals belong to its present. */
+  current: boolean;
+}
+
+const perDay = (v: number, { days }: RangeContext): number =>
+  days > 0 ? v / days : 0;
+
+/** The deal-derived figures of a chosen period, as in the lifetime view. */
+export const rangeHeadline = (
+  base: BotStatsHeadlineVM,
+  w: BotWindowStatsDTO,
+  ctx: RangeContext
+): BotStatsHeadlineVM => ({
+  ...windowHeadline(base, w, 'lifetime'),
+  period: ctx.current ? 'current' : 'past',
+  avgDailyPerc: PERC(perDay(w.returnOnPeakCapital, ctx)),
+  avgDailyUsd: roundUsd(perDay(w.realizedProfitUsd, ctx)),
+  dealsPerDay: math.round(perDay(w.closedDeals, ctx), 2),
+  annualizedPerc: null,
+});
+
+export const rangeBreakdown = (
+  base: BotStatsBreakdownVM,
+  w: BotWindowStatsDTO,
+  ctx: RangeContext
+): BotStatsBreakdownVM => {
+  const vm = windowBreakdown(base, w, 'lifetime', 0);
+  return {
+    ...vm,
+    period: ctx.current ? 'current' : 'past',
+    general: {
+      ...vm.general,
+      avgDailyPerc: PERC(perDay(w.returnOnPeakCapital, ctx)),
+      avgDailyText: usd(perDay(w.realizedProfitUsd, ctx)),
+      annualizedPerc: null,
+      dealsText: `${w.closedDeals} (profit - ${w.wins}, loss - ${w.losses})`,
+      dealsPerDay: math.round(perDay(w.closedDeals, ctx), 2),
+    },
+  };
+};
+
 const day = (ms: number): string =>
   new Date(ms).toLocaleDateString(undefined, {
     day: 'numeric',
@@ -198,11 +244,17 @@ export const sinceLabel = (resetStatsAfter: number): string =>
     month: 'short',
   })}`;
 
+/** The info-icon tooltip text of a chosen period. */
+export const rangeTooltip = (timeZone: string): string =>
+  `Deals closed in this period, by the days of your time zone (${timeZone}). Weeks start on Monday. Return and drawdown are over the peak capital the bot used at once during the period, and the drawdown starts again at its beginning.`;
+
 /** The info-icon tooltip text for the active window. */
 export const windowTooltip = (
   window: StatsWindow,
-  resetStatsAfter: number
+  resetStatsAfter: number | null
 ): string =>
-  window === 'lifetime'
-    ? `All deals since the bot started. Settings changed on ${day(resetStatsAfter)}; lifetime figures keep counting across changes. Return and drawdown are over the peak capital the bot used at once. Run-up, ratios, buy-and-hold and DCA usage are only available since the last change.`
-    : `Deals closed since the settings change on ${day(resetStatsAfter)}. A deal opened before the change and closed after it counts here, with its old sizing.`;
+  resetStatsAfter === null
+    ? 'All deals since the bot started. Return is over the starting balance here, and over the peak capital the bot used at once in a shorter period.'
+    : window === 'lifetime'
+      ? `All deals since the bot started. Settings changed on ${day(resetStatsAfter)}; lifetime figures keep counting across changes. Return and drawdown are over the peak capital the bot used at once. Run-up, ratios, buy-and-hold and DCA usage are only available since the last change.`
+      : `Deals closed since the settings change on ${day(resetStatsAfter)}. A deal opened before the change and closed after it counts here, with its old sizing.`;

@@ -13,6 +13,8 @@ import {
 } from '@/components/widgets/bots/stats/botStatsViewModel';
 import {
   confidenceGradeFor,
+  rangeBreakdown,
+  rangeHeadline,
   windowBreakdown,
   windowHeadline,
   windowTooltip,
@@ -171,5 +173,48 @@ describe('Statistics window views', () => {
     const at = Date.UTC(2026, 9, 2, 12);
     expect(windowTooltip('lifetime', at)).toMatch(/keep counting/);
     expect(windowTooltip('since', at)).toMatch(/opened before the change/);
+  });
+});
+
+describe('A chosen period (spec 219 §5, §6)', () => {
+  const headline = buildBotStatsHeadline(engineStats, bot);
+  const breakdown = buildBotStatsBreakdown(engineStats, bot);
+  const past = { days: 30, current: false };
+
+  it('§5 divides the daily figures by the days of the period', () => {
+    const h = rangeHeadline(headline, lifetime, past);
+    expect(h.netUsd).toBe(300);
+    expect(h.avgDailyUsd).toBe(10);
+    expect(h.avgDailyPerc).toBe(0.5);
+    const b = rangeBreakdown(breakdown, lifetime, past);
+    expect(b.general.avgDailyText).toBe('$10');
+    expect(b.general.dealsPerDay).toBe(1.33);
+    expect(b.losers.maxRealizedDdPerc).toBe(-4);
+  });
+
+  it('§5 drops the annualized return and the engine-only figures', () => {
+    expect(rangeHeadline(headline, lifetime, past).annualizedPerc).toBeNull();
+    const b = rangeBreakdown(breakdown, lifetime, past);
+    expect(b.general.annualizedPerc).toBeNull();
+    expect(b.hideEngineOnly).toBe(true);
+    expect(b.ratios.sharpeRatio).toBeNull();
+  });
+
+  it('§5 grades the period by its own deals', () => {
+    const h = rangeHeadline(headline, { ...lifetime, wins: 150 }, past);
+    expect(h.confidenceGrade).toBe('D');
+  });
+
+  it('§6 keeps open deals out of the deal count', () => {
+    const b = rangeBreakdown(breakdown, lifetime, { days: 5, current: true });
+    expect(b.period).toBe('current');
+    expect(b.general.dealsText).toBe('40 (profit - 36, loss - 4)');
+    expect(rangeHeadline(headline, lifetime, past).period).toBe('past');
+  });
+
+  it('§5 has no daily average before the period has begun for the bot', () => {
+    const h = rangeHeadline(headline, lifetime, { days: 0, current: true });
+    expect(h.avgDailyUsd).toBe(0);
+    expect(h.dealsPerDay).toBe(0);
   });
 });

@@ -275,7 +275,13 @@ export interface BotPairStatsTableProps {
   onRangeChange?: (value: PeriodValue | null) => void;
   /** Rows came from the stored per-pair aggregate (backend without the query). */
   fromStoredStats?: boolean;
+  /** Leave out the open deals and their P&L: they are not part of a past period. */
+  hideOpen?: boolean;
+  /** The rows of the chosen period could not be loaded. */
+  failed?: boolean;
 }
+
+const OPEN_COLUMNS = ['openDeals', 'unrealizedProfitUsd'];
 
 /** Rows that never carry some metrics (stored stats, a backtest). */
 const dropEmptyColumns = (rows: BotPairStatsRowVM[]): Col[] =>
@@ -292,14 +298,21 @@ export const BotPairStatsTable: FC<BotPairStatsTableProps> = ({
   range,
   onRangeChange,
   fromStoredStats = false,
+  hideOpen = false,
+  failed = false,
 }) => {
   const backtest = !botId;
   // Against a server without per-pair statistics, or for a backtest, some
   // metrics were never recorded; a column of dashes says nothing, so drop the
   // ones with no data.
   const visibleColumns = useMemo(
-    () => (fromStoredStats || backtest ? dropEmptyColumns(rows) : columns),
-    [fromStoredStats, backtest, rows]
+    () =>
+      fromStoredStats || backtest
+        ? dropEmptyColumns(rows)
+        : hideOpen
+          ? columns.filter((c) => !OPEN_COLUMNS.includes(c.id ?? ''))
+          : columns,
+    [fromStoredStats, backtest, rows, hideOpen]
   );
 
   const rangeChip = useMemo(
@@ -332,7 +345,13 @@ export const BotPairStatsTable: FC<BotPairStatsTableProps> = ({
         initialPageSize={25}
         defaultColumnVisibility={{ maxDealDuration: false }}
         firstToolbarActions={rangeChip}
-        emptyMessage={isLoading ? 'Loading pairs…' : 'No deals in this period.'}
+        emptyMessage={
+          failed
+            ? 'Statistics could not be loaded.'
+            : isLoading
+              ? 'Loading pairs…'
+              : 'No deals in this period.'
+        }
       />
       {!backtest && (
         <p className="mt-2 text-xs text-muted-foreground">
@@ -348,8 +367,10 @@ export const BotPairStatsTable: FC<BotPairStatsTableProps> = ({
               Peak capital is the most the pair had committed at once, across
               all its deals open at the same time; return on capital is realized
               P&L divided by it. Max drawdown is the deepest a single deal went
-              below its entry. Open deals and open P&L show the current position
-              and ignore the period.
+              below its entry.
+              {hideOpen
+                ? ''
+                : ' Open deals and open P&L show the current position and ignore the period.'}
             </>
           )}
         </p>

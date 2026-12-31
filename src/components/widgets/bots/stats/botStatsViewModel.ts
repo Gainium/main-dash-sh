@@ -57,6 +57,9 @@ export interface BotStatsSourceBot {
   unPnlPending?: boolean | undefined;
   /** Open deal count. */
   dealsInBot?: { active?: number; all?: number };
+  /** Creation date: epoch ms on a transformed bot, ISO text on a raw one. */
+  createdAt?: number | undefined;
+  created?: string | undefined;
 }
 
 export interface BotStatsHeadlineVM {
@@ -91,6 +94,12 @@ export interface BotStatsHeadlineVM {
   wins: number;
   losses: number;
   open: number;
+
+  /**
+   * Set when the figures cover a chosen period. Open deals are current state:
+   * a past period hides them, the current one shows them apart, as "now".
+   */
+  period?: 'past' | 'current';
 }
 
 export interface BotStatsBreakdownVM {
@@ -102,6 +111,8 @@ export interface BotStatsBreakdownVM {
    * Set by the Lifetime view, whose figures are folded from deals.
    */
   hideEngineOnly?: boolean;
+  /** See `BotStatsHeadlineVM.period`. */
+  period?: 'past' | 'current';
 
   general: {
     netPerc: number;

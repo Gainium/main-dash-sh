@@ -21,6 +21,9 @@ import { MetricRow, Panel } from '../statsPrimitives';
 export interface BotTradingCostsPanelProps {
   botId: string;
   botType: BotTypesEnum;
+  /** Epoch ms, both ends included; without them, all the bot's deals. */
+  from?: number | undefined;
+  to?: number | undefined;
   /** False while the Stats tab is not the active one — gates the fetch. */
   active?: boolean;
 }
@@ -33,9 +36,17 @@ export interface BotTradingCostsPanelProps {
 export const BotTradingCostsPanel: FC<BotTradingCostsPanelProps> = ({
   botId,
   botType,
+  from,
+  to,
   active = true,
 }) => {
-  const costs = useBotTradingCosts({ botId, type: botType, enabled: active });
+  const costs = useBotTradingCosts({
+    botId,
+    type: botType,
+    from,
+    to,
+    enabled: active,
+  });
   if (!costs || !hasCostFigures(costs)) return null;
 
   const quoteAsset = costs.quoteAsset ?? undefined;
