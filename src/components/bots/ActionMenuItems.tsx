@@ -7,6 +7,7 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
 } from '../ui/dropdown-menu';
+import { Tooltip } from '../ui/tooltip';
 
 /** One entry of a row's ⋯ menu. `BotActionItem` satisfies it. */
 export interface ActionMenuItem {
@@ -18,7 +19,7 @@ export interface ActionMenuItem {
   destructive?: boolean;
   pending?: boolean;
   disabled?: boolean;
-  /** Shown as the item's title when it is disabled. */
+  /** Shown in a tooltip when the item is disabled. */
   disabledReason?: string | undefined;
   checked?: boolean;
 }
@@ -64,11 +65,10 @@ const ActionMenuEntry: React.FC<{
 }> = ({ item, onSelect }) => {
   const Icon = item.pending ? RefreshCw : item.icon;
   const starred = item.id === 'star' && item.checked;
-  return (
+  const menuItem = (
     <DropdownMenuItem
       onClick={item.disabled ? undefined : onSelect}
       disabled={!!item.disabled}
-      title={item.disabledReason}
       className={cn(
         item.destructive && 'text-destructive focus:text-destructive'
       )}
@@ -82,6 +82,15 @@ const ActionMenuEntry: React.FC<{
       />
       {item.label}
     </DropdownMenuItem>
+  );
+  if (!item.disabled || !item.disabledReason) {
+    return menuItem;
+  }
+  // A disabled item takes no pointer events; the wrapper carries the reason.
+  return (
+    <Tooltip tooltip={item.disabledReason} side="left" triggerClassName="block">
+      {menuItem}
+    </Tooltip>
   );
 };
 
