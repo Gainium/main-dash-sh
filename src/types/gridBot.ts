@@ -266,7 +266,7 @@ export const calculateCurrentStats = (
     currentValue =
       currentBalances.base * price +
       currentBalances.quote +
-      bot.profit.total *
+      profitOutsideBalances(bot) *
         (bot.settings.profitCurrency === 'base' ? price : 1); /* *
       (usdRate || 1) */
     newPercent = Math.abs(currentValue - initialValue) / initialValue;
