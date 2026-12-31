@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.164.27] - 2026-12-31
+
+### Fixed
+
+- Hovering a disabled item in a bot's ⋯ menu, such as Archive or Delete on a running bot, shows why it is disabled
+
 ## [2.164.26] - 2026-12-30
 
 ### Fixed
