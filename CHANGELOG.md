@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.164.28] - 2026-12-31
+
+### Fixed
+
+- Spot grid bots: the current drawdown and run-up no longer count the result of sold starting coins twice.
+
 ## [2.164.27] - 2026-12-31
 
 ### Fixed
