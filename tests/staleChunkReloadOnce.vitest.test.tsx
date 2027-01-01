@@ -56,10 +56,18 @@ async function mount(node: ReactNode) {
   return { el, unmount: () => act(() => root.unmount()) };
 }
 
+/** The page reloaded a moment ago: fresh module state, same tab session. */
+async function justReloaded() {
+  reloadOnceForStaleChunk();
+  await vi.waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+  __resetChunkReloadForTests();
+  reload.mockClear();
+}
+
 describe('reloadOnceForStaleChunk (§3.1)', () => {
-  it('reloads once, then refuses within the guard window after the reload', () => {
+  it('reloads once, then refuses within the guard window after the reload', async () => {
     expect(reloadOnceForStaleChunk()).toBe(true);
-    expect(reload).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
     // Same page: the reload is under way — callers must not surface the error.
     expect(reloadOnceForStaleChunk()).toBe(true);
     expect(reload).toHaveBeenCalledTimes(1);
@@ -82,9 +90,7 @@ describe('lazySlot (§3.3)', () => {
   });
 
   it('when the guard refuses to reload, the slot still renders nothing', async () => {
-    reloadOnceForStaleChunk();
-    __resetChunkReloadForTests(); // the reloaded page
-    reload.mockClear();
+    await justReloaded();
     const Panel = lazySlot(() => Promise.reject(chunkError()));
     const { el, unmount } = await mount(
       createElement('main', null, createElement('h1', null, 'Overview'), createElement(Panel))
@@ -117,8 +123,7 @@ describe('lazyPage (§3.4)', () => {
   });
 
   it('when the guard refuses, the error reaches the boundary as before', async () => {
-    reloadOnceForStaleChunk();
-    __resetChunkReloadForTests();
+    await justReloaded();
     const Page = lazyPage(() => Promise.reject(chunkError()));
     const { el, unmount } = await mount(createElement(PageSuspense, null, createElement(Page)));
     expect(el.textContent).toBe('Something went wrong');
@@ -126,8 +131,7 @@ describe('lazyPage (§3.4)', () => {
   });
 
   it('a failed boot preload surfaces to the boundary instead of spinning forever', async () => {
-    reloadOnceForStaleChunk();
-    __resetChunkReloadForTests();
+    await justReloaded();
     const Page = lazyPage(() => Promise.reject(chunkError()));
     void Page.preload().catch(() => undefined); // boot preload under way -> 'await' mode
     const { el, unmount } = await mount(createElement(Page));

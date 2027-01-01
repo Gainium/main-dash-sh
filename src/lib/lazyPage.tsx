@@ -20,6 +20,7 @@ import {
   type ComponentType,
   type ReactNode,
 } from 'react';
+import { refreshPoisonedChunks } from './refreshPoisonedChunks';
 
 type Loader<P> = () => Promise<{ default: ComponentType<P> }>;
 
@@ -28,14 +29,21 @@ type Loader<P> = () => Promise<{ default: ComponentType<P> }>;
  * since been replaced (its hashed chunks are gone), or the network dropped.
  * Reload once onto the current build; a sessionStorage timestamp stops a
  * reload loop when the reloaded page fails again.
+ *
+ * A browser can also hold an HTML page cached under a chunk's URL. A reload
+ * reuses that copy, so it is replaced first, and also when the guard refuses
+ * the reload: then the user's own reload works.
  */
 const CHUNK_RELOAD_KEY = 'gainium:chunk-reload-at';
 const CHUNK_RELOAD_WINDOW_MS = 60_000;
+/** The reload goes ahead after this, even if the refresh is still running. */
+const CHUNK_REFRESH_MAX_MS = 5_000;
 let chunkReloading = false;
 
 /** Returns true when the page is reloading (the caller should not surface the error). */
 export function reloadOnceForStaleChunk(): boolean {
   if (chunkReloading) return true;
+  const refreshed = refreshPoisonedChunks();
   try {
     const last = Number(sessionStorage.getItem(CHUNK_RELOAD_KEY));
     if (last && Date.now() - last < CHUNK_RELOAD_WINDOW_MS) return false;
@@ -44,7 +52,10 @@ export function reloadOnceForStaleChunk(): boolean {
     return false; // no sessionStorage: cannot guard against a loop
   }
   chunkReloading = true;
-  window.location.reload();
+  void Promise.race([
+    refreshed,
+    new Promise((resolve) => setTimeout(resolve, CHUNK_REFRESH_MAX_MS)),
+  ]).then(() => window.location.reload());
   return true;
 }
 
