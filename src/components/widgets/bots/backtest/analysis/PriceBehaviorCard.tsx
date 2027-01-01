@@ -296,6 +296,8 @@ export function PriceBehaviorCard({
               No deals
             </div>
           ) : (
+            // each view's chart has its own key: a reused chart hands its hovered
+            // point to the next view's tooltip, which reads other fields
             <ResponsiveContainer
               width="100%"
               height="100%"
@@ -303,6 +305,7 @@ export function PriceBehaviorCard({
             >
               {view === 'sample' ? (
                 <ComposedChart
+                  key="sample"
                   data={points}
                   margin={{
                     top: 10,
@@ -374,6 +377,7 @@ export function PriceBehaviorCard({
                 </ComposedChart>
               ) : view === 'random' ? (
                 <ComposedChart
+                  key="random"
                   data={points}
                   margin={{
                     top: 10,
@@ -434,6 +438,7 @@ export function PriceBehaviorCard({
                 </ComposedChart>
               ) : (
                 <ComposedChart
+                  key="edge"
                   data={edge}
                   margin={{
                     top: 10,
