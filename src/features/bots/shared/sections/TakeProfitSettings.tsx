@@ -3486,7 +3486,7 @@ export const TakeProfitSettings: React.FC<TakeProfitSettingsProps> = ({
                 {shouldRenderMinTpGuard ? (
                   <SettingsRow
                     name="Minimum take profit"
-                    tooltip="Prevent premature exits by enforcing a minimum profit threshold."
+                    tooltip="When a close signal arrives, the deal closes only if its profit at the last traded price, after estimated fees, is at least this value. This is not a guaranteed result: a market order fills at the order book price, which can be worse, so the realised profit can be lower."
                     colSpan="full"
                     trailing={
                       <Switch
