@@ -42,7 +42,7 @@ export const DEFAULT_EXPERIMENTAL_TOGGLES: ExperimentalToggleDefinition[] = [
     id: 'adaptiveClose',
     label: 'Adaptive Close',
     description:
-      'Dynamically adjusts closing conditions based on market volatility',
+      'If your exchange balance is too low to close the whole deal, closes as much as the available balance allows. The rest is not closed.',
     helpUrl: '/help/adaptive-close',
     featureFlag: 'experimentalAdaptiveClose',
   },

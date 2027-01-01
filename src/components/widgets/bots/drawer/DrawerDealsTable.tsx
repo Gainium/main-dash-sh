@@ -76,6 +76,8 @@ import {
   DealClosedOutsideBadge,
   DealProfitUnknown,
 } from '@/components/trades/DealClosedOutsideBadge';
+import { AdaptiveCloseCutBadge } from '@/components/trades/AdaptiveCloseCutBadge';
+import { adaptiveCloseCutText } from '@/lib/utils/adaptiveCloseCut';
 import {
   dealClosedOutside,
   isDealProfitUnknown,
@@ -1188,7 +1190,8 @@ export const DrawerDealsTable: React.FC<DrawerDealsTableProps> = ({
           const closedOutside = !!dealClosedOutside(trade);
           if (
             (!trade.trailingMode || !trade.trailingLevel) &&
-            !closedOutside
+            !closedOutside &&
+            !adaptiveCloseCutText(trade.ac?.before, trade.ac?.after)
           ) {
             return chip;
           }
@@ -1205,6 +1208,10 @@ export const DrawerDealsTable: React.FC<DrawerDealsTableProps> = ({
                 }
               />
               <DealClosedOutsideBadge deal={trade} />
+              <AdaptiveCloseCutBadge
+                before={trade.ac?.before}
+                after={trade.ac?.after}
+              />
             </div>
           );
         },

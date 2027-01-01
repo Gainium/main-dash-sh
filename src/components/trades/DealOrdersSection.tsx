@@ -54,6 +54,7 @@ import { fundsTriggerView } from '@/utils/deals/fundsTriggerView';
 import { useOrderStore } from '@/stores/live/orderStore';
 import type { ViewOrder } from '@/types/bots';
 import type { SmartViewOrder } from '@/hooks/bots/dca/useDealSmartOrders';
+import { AdaptiveCloseCutBadge } from './AdaptiveCloseCutBadge';
 import { OrderFee, OrderSlippage } from './OrderCostCells';
 import {
   costTone,
@@ -278,6 +279,10 @@ const OrderCard: React.FC<{ item: OrderRowModel; index: number }> = ({
               </span>
               <div className="flex items-center gap-xs flex-wrap">
                 <StatusBadge status={statusKey === 'new' ? statusLabel : statusKey} />
+                <AdaptiveCloseCutBadge
+                  before={order.acBefore}
+                  after={order.acAfter}
+                />
               </div>
             </div>
           </div>
@@ -789,6 +794,10 @@ export const DealOrdersSection: React.FC<DealOrdersSectionProps> = ({
               <span className="text-sm font-medium truncate">
                 {order.orderType || 'LIMIT'}
               </span>
+              <AdaptiveCloseCutBadge
+                before={order.acBefore}
+                after={order.acAfter}
+              />
             </div>
           );
         },

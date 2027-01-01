@@ -289,6 +289,7 @@ export function buildTradeItems({
           // instead of counting on to now (bug #567) — see `dealWorkingMs`.
           closeTime: deal.closeTime,
           closeTrigger: deal.closeTrigger,
+          ac: deal.ac,
           updateTime: deal.updateTime,
           // Add gauge values
           outerGaugePercent: gaugeValues.outerGaugePercent,
@@ -414,6 +415,7 @@ export function buildTradeItems({
           // instead of counting on to now (bug #567) — see `dealWorkingMs`.
           closeTime: deal.closeTime,
           closeTrigger: deal.closeTrigger,
+          ac: deal.ac,
           updateTime: deal.updateTime,
           // Add gauge values
           outerGaugePercent: gaugeValues.outerGaugePercent,
@@ -507,6 +509,7 @@ export function buildTradeItems({
           // instead of counting on to now (bug #567) — see `dealWorkingMs`.
           closeTime: deal.closeTime,
           closeTrigger: deal.closeTrigger,
+          ac: deal.ac,
           updateTime: deal.updateTime,
           // Add gauge values
           outerGaugePercent: gaugeValues.outerGaugePercent,
@@ -595,6 +598,7 @@ export function buildTradeItems({
           // instead of counting on to now (bug #567) — see `dealWorkingMs`.
           closeTime: deal.closeTime,
           closeTrigger: deal.closeTrigger,
+          ac: deal.ac,
           updateTime: deal.updateTime,
           // Add gauge values
           outerGaugePercent: gaugeValues.outerGaugePercent,
@@ -700,6 +704,7 @@ export function buildTradeItems({
           // instead of counting on to now (bug #567) — see `dealWorkingMs`.
           closeTime: deal.closeTime,
           closeTrigger: deal.closeTrigger,
+          ac: deal.ac,
           updateTime: deal.updateTime,
           // Add gauge values
           outerGaugePercent: gaugeValues.outerGaugePercent,

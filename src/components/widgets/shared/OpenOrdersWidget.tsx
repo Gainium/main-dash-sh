@@ -14,6 +14,8 @@ import {
   DealClosedOutsideBadge,
   DealProfitUnknown,
 } from '@/components/trades/DealClosedOutsideBadge';
+import { AdaptiveCloseCutBadge } from '@/components/trades/AdaptiveCloseCutBadge';
+import { adaptiveCloseCutText } from '@/lib/utils/adaptiveCloseCut';
 import {
   dealClosedOutside,
   isDealProfitUnknown,
@@ -199,6 +201,7 @@ export interface DCADeal {
   avgPrice?: number;
   closeTrigger?: string;
   flags?: string[] | null;
+  ac?: { before: number; after: number } | null;
   profit?: {
     total?: number;
     totalUsd?: number;
@@ -335,6 +338,8 @@ export interface OpenTrade extends DealPositionValue {
   closeTrigger?: string;
   /** `deal.flags` — e.g. `closedExternally` / `profitUnknown`. */
   flags?: string[] | undefined;
+  /** `deal.ac` — what Adaptive Close intended to close and closed. */
+  ac?: { before: number; after: number } | null | undefined;
   closePrice?: number;
   gridProfit?: number;
   gridProfitUsd?: number;
@@ -1141,6 +1146,7 @@ const OpenOrdersWidget: React.FC<OpenTradesWidgetProps> = ({
         currentBalances: deal.currentBalances,
         closeTrigger: deal.closeTrigger,
         flags: deal.flags ?? undefined,
+        ac: deal.ac,
         closePrice: deal.lastPrice,
         gridProfit: deal.profit?.gridProfit,
         gridProfitUsd: deal.profit?.gridProfitUsd,
@@ -1757,12 +1763,18 @@ const OpenOrdersWidget: React.FC<OpenTradesWidgetProps> = ({
         cell: ({ getValue, row }) => {
           const status = getValue() as string;
           let chip = <StatusChip status={status} size="xs" />;
-          // A deal closed on the exchange (not by the bot) says so here.
-          if (dealClosedOutside(row.original)) {
+          // A deal closed on the exchange (not by the bot), or for less than it
+          // held, says so here.
+          const { ac } = row.original;
+          if (
+            dealClosedOutside(row.original) ||
+            adaptiveCloseCutText(ac?.before, ac?.after)
+          ) {
             chip = (
               <div className="flex flex-col items-start gap-0.5">
                 {chip}
                 <DealClosedOutsideBadge deal={row.original} />
+                <AdaptiveCloseCutBadge before={ac?.before} after={ac?.after} />
               </div>
             );
           }

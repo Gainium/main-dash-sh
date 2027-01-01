@@ -58,6 +58,9 @@ export interface ViewOrder {
   feeQuote?: number | null | undefined;
   feeEstimated?: boolean | null | undefined;
   feeConverted?: boolean | null | undefined;
+  /** Close size before / after Adaptive Close fitted it to the balance. */
+  acBefore?: number | null | undefined;
+  acAfter?: number | null | undefined;
 }
 
 export interface Position {

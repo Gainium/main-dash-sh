@@ -76,6 +76,7 @@ import {
   DealClosedOutsideBadge,
   DealProfitUnknown,
 } from './DealClosedOutsideBadge';
+import { AdaptiveCloseCutBadge } from './AdaptiveCloseCutBadge';
 import { isDealProfitUnknown } from '@/lib/utils/dealClosedOutside';
 import { Slot } from '@/lib/extensions';
 import { orderDataToViewOrder } from '@/utils/orders/viewOrder';
@@ -1075,6 +1076,10 @@ const EnhancedCard = React.memo(
                   quoteAsset={symbolAssets.quoteAsset}
                 />
                 <DealClosedOutsideBadge deal={trade} />
+                <AdaptiveCloseCutBadge
+                  before={trade.ac?.before}
+                  after={trade.ac?.after}
+                />
               </div>
             </div>
 
@@ -1714,6 +1719,10 @@ const SimpleCard = React.memo(
                   quoteAsset={symbolAssets.quoteAsset}
                 />
                 <DealClosedOutsideBadge deal={trade} />
+                <AdaptiveCloseCutBadge
+                  before={trade.ac?.before}
+                  after={trade.ac?.after}
+                />
               </div>
             </div>
 

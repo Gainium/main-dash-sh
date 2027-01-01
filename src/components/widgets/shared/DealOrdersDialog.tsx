@@ -10,6 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '../../ui/dialog';
+import { AdaptiveCloseCutBadge } from '@/components/trades/AdaptiveCloseCutBadge';
 import logger from '@/lib/loggerInstance';
 import type { ViewOrder } from '@/types/bots';
 import {
@@ -128,7 +129,13 @@ export const DealOrdersDialog: React.FC<DealOrdersDialogProps> = ({
                     key={order.clientOrderId}
                     className="grid grid-cols-8 gap-4 p-3 text-sm hover:bg-muted/50"
                   >
-                    <div>{order.label}</div>
+                    <div className="flex items-center gap-xs">
+                      {order.label}
+                      <AdaptiveCloseCutBadge
+                        before={order.acBefore}
+                        after={order.acAfter}
+                      />
+                    </div>
                     <div>
                       <span
                         className={

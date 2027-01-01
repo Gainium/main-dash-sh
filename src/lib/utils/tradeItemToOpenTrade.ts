@@ -96,6 +96,8 @@ export interface TradeItem {
   closeTime?: number | undefined;
   /** Why a closed deal closed (`DCACloseTriggerEnum`). */
   closeTrigger?: string | undefined;
+  /** `deal.ac` — what Adaptive Close intended to close and closed. */
+  ac?: { before: number; after: number } | null | undefined;
   updateTime?: number | undefined;
   initialPrice?: number | undefined;
   // Gauge properties
@@ -235,6 +237,7 @@ export const transformTradeItemToOpenTrade = (trade: TradeItem): OpenTrade => {
       ? { closeTime: new Date(trade.closeTime).toISOString() }
       : {}),
     ...(trade.closeTrigger && { closeTrigger: trade.closeTrigger }),
+    ...(trade.ac && { ac: trade.ac }),
     initialPrice: trade.initialPrice,
     notes: trade.note || '',
     pair,

@@ -182,6 +182,7 @@ export function comboDealToOpenTrade(
     currentBalances: deal.currentBalances,
     closeTrigger: deal.closeTrigger,
     flags: deal.flags,
+    ac: deal.ac,
     orderBlocked: deal.orderBlocked,
     closePrice: deal.lastPrice,
     gridProfit: deal.profit?.gridProfit,

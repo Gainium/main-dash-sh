@@ -84,6 +84,8 @@ export const orderDataToViewOrder = (
     feeQuote: order.feeQuote,
     feeEstimated: order.feeEstimated,
     feeConverted: order.feeConverted,
+    acBefore: order.acBefore,
+    acAfter: order.acAfter,
   };
 };
 

@@ -215,6 +215,8 @@ export type TransformedTrade = DealPositionValue & {
   closeTrigger?: string;
   /** `deal.flags` — e.g. `closedExternally` / `profitUnknown`. */
   flags?: string[] | undefined;
+  /** `deal.ac` — what Adaptive Close intended to close and closed. */
+  ac?: { before: number; after: number } | null | undefined;
   closePrice?: number;
   gridProfit?: number;
   gridProfitUsd?: number;
@@ -544,6 +546,7 @@ export const transformDealToTrade = (
     currentBalances: deal.currentBalances,
     closeTrigger: deal.closeTrigger,
     flags: deal.flags,
+    ac: deal.ac,
     startBlocked: deal.startBlocked,
     orderBlocked: deal.orderBlocked,
     closePrice: deal.lastPrice,

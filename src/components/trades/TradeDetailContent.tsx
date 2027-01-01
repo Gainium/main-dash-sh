@@ -46,6 +46,7 @@ import {
   DealClosedOutsideBadge,
   DealProfitUnknown,
 } from './DealClosedOutsideBadge';
+import { AdaptiveCloseCutBadge } from './AdaptiveCloseCutBadge';
 import { isDealProfitUnknown } from '@/lib/utils/dealClosedOutside';
 import { usePositionEntriesLabel } from '@/hooks/useSinglePosition';
 import {
@@ -101,6 +102,7 @@ interface TradeDetailContentProps {
     /** `deal.flags` / `deal.closeTrigger` — see `dealClosedOutside`. */
     flags?: string[] | undefined;
     closeTrigger?: string | undefined;
+    ac?: { before: number; after: number } | null | undefined;
     funding?:
       | {
           total: number;
@@ -383,6 +385,10 @@ export const TradeDetailContent: React.FC<TradeDetailContentProps> = ({
               <div className="flex items-center gap-xs text-sm text-muted-foreground">
                 Realized Profit
                 <DealClosedOutsideBadge deal={trade} />
+                <AdaptiveCloseCutBadge
+                  before={trade.ac?.before}
+                  after={trade.ac?.after}
+                />
               </div>
               {profitUnknown ? (
                 <DealProfitUnknown className="text-lg font-semibold" />
