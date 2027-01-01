@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.165.1] - 2027-01-01
+
+### Fixed
+
+- Backtest Analysis: switching the Price behaviour chart between Sample, Random and Edge no longer crashes while a chart tooltip is open
+
 ## [2.165.0] - 2026-12-31
 
 ### Added
